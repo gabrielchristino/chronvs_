@@ -246,7 +246,7 @@ static void send_pending(uint16_t connection, bool *request_weather) {
     if (reply_pending) {
         if (reply_expires_us > esp_timer_get_time() && !send_line(connection, reply_line)) return;
         const bool sent = reply_expires_us > esp_timer_get_time();
-        ESP_LOGI(TAG, "Notification reply %s", sent ? "sent" : "expired");
+        ESP_LOGI(TAG, "Reply or SMS %s", sent ? "sent" : "expired");
         reply_state = sent ? CHRONVS_REPLY_SENT : CHRONVS_REPLY_EXPIRED;
         reply_pending = false;
     }
@@ -429,6 +429,14 @@ bool chronvs_c3_phone_reply(int32_t id, const char *text) {
     return true;
 }
 
+bool chronvs_c3_phone_sms(const char *phone, const char *text) {
+    if (reply_pending || !chronvs_phone_sms_text(reply_line, sizeof(reply_line), phone, text)) return false;
+    reply_expires_us = esp_timer_get_time() + 60000000LL;
+    reply_state = CHRONVS_REPLY_WAITING;
+    reply_pending = true;
+    return true;
+}
+
 chronvs_reply_state_t chronvs_c3_phone_reply_state(void) { return reply_state; }
 
 bool chronvs_c3_phone_connected(void) { return subscribed && !stop_requested; }
@@ -456,7 +464,7 @@ void chronvs_c3_phone_time_cancel(void) {
 /* Apps whose content comes from, or goes to, the phone. */
 static bool phone_app_visible(void) {
     static const char *const ids[] = {"music", "find_phone", "notifications",
-                                      "Calendario", "Relogio", "weather"};
+                                      "Calendario", "Relogio", "weather", "sms"};
     const char *active = chronvs_app_active_id();
     if (!active) return false;
     for (unsigned i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i)

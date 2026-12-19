@@ -46,6 +46,10 @@ static void back(void);
 static void rebuild(void);
 static void finish(void);
 static chronvs_ui_app_input_t input = {.back = back};
+/* Standalone editor (chronvs_notification_view_compose); NULL: reply mode. */
+static const char *(*compose_done)(const char *text);
+static char compose_title[80];
+static unsigned char_limit = REPLY_CHARS;
 /* Scrolling areas own vertical drags; right swipes still go back. */
 static chronvs_ui_app_input_t scroll_input = {.back = back};
 
@@ -205,7 +209,7 @@ static void detail_page(void) {
 static void update_text(void) {
     lv_textarea_set_text(text, editor.text);
     lv_textarea_set_cursor_pos(text, editor.cursor);
-    lv_label_set_text_fmt(status, "%u / %u", Notas_text_length(editor.text), REPLY_CHARS);
+    lv_label_set_text_fmt(status, "%u / %u", Notas_text_length(editor.text), char_limit);
     static const char *letters[] = {"ab", "cd", "ef", "gh", "ij", "kl", "mn", "op", "qr", "st", "uv", "wx", "yz"};
     static const char *upper[] = {"AB", "CD", "EF", "GH", "IJ", "KL", "MN", "OP", "QR", "ST", "UV", "WX", "YZ"};
     static const char *marks[] = {".,", "?!", ":;", "\"'", "()", "[]", "{}", "<>", "+-=", "*/\\", "_@", "#$%", "&|~^`"};
@@ -230,7 +234,16 @@ static void update_text(void) {
 
 static void send_reply(void) {
     Notas_editor_confirm(&editor);
-    if (!editor.text[strspn(editor.text, " ")]) { lv_label_set_text(status, "Escreva a resposta"); return; }
+    if (!editor.text[strspn(editor.text, " ")]) {
+        lv_label_set_text(status, compose_done ? "Escreva o texto" : "Escreva a resposta");
+        return;
+    }
+    if (compose_done) {
+        const char *problem = compose_done(editor.text);
+        if (problem) lv_label_set_text(status, problem);
+        else finish();
+        return;
+    }
     const int32_t target = chronvs_phone_notifications_reply_target(current.id);
     if (target < 0) { lv_label_set_text(status, "Já respondida"); return; }
     if (!chronvs_c3_phone_reply(target, editor.text)) {
@@ -248,8 +261,8 @@ static void send_reply(void) {
 static void emoji_show(bool open);
 
 static bool room_for_one_more(void) {
-    if (Notas_text_length(editor.text) < REPLY_CHARS) return true;
-    lv_label_set_text(status, "Limite de 120 caracteres");
+    if (Notas_text_length(editor.text) < char_limit) return true;
+    lv_label_set_text_fmt(status, "Limite de %u caracteres", char_limit);
     return false;
 }
 
@@ -441,7 +454,8 @@ static void text_event(lv_event_t *event) {
 
 static void reply_page(void) {
     char title[120];
-    snprintf(title, sizeof(title), "Responder a %s", current.title[0] ? current.title : current.source);
+    if (compose_done) snprintf(title, sizeof(title), "%s", compose_title);
+    else snprintf(title, sizeof(title), "Responder a %s", current.title[0] ? current.title : current.source);
     label(title, 48, 230, &chronvs_Notas_font);
     status = label("", 76, 230, &chronvs_Notas_font);
     text = lv_textarea_create(page);
@@ -515,6 +529,7 @@ static void finish(void) {
 
 static void back(void) {
     if (view == REPLY && emoji_panel) { emoji_show(false); return; }
+    if (view == REPLY && compose_done) { finish(); return; }
     if (view == REPLY) view = DETAIL;
     else if (view == DETAIL && top == LIST) view = LIST;
     else { finish(); return; }
@@ -546,6 +561,8 @@ void chronvs_notification_view_open(lv_obj_t *new_host, bool only_unread, int32_
     chronvs_notification_view_close();
     host = new_host;
     unread_only = only_unread;
+    compose_done = NULL;
+    char_limit = REPLY_CHARS;
     close_cb = close;
     id_count = chronvs_phone_notifications_ids(ids, CHRONVS_PHONE_NOTIFICATION_LIMIT, only_unread);
     view = top = LIST;
@@ -564,6 +581,26 @@ void chronvs_notification_view_close(void) {
     host = NULL;
     close_cb = NULL;
     if (view_timer) lv_timer_pause(view_timer);
+}
+
+void chronvs_notification_view_compose(lv_obj_t *new_host, const char *title, const char *initial,
+                                       unsigned limit, const char *(*done)(const char *text),
+                                       void (*close)(void)) {
+    chronvs_notification_view_close();
+    host = new_host;
+    unread_only = false;
+    close_cb = close;
+    compose_done = done;
+    char_limit = limit ? limit : REPLY_CHARS;
+    snprintf(compose_title, sizeof(compose_title), "%s", title);
+    Notas_editor_load(&editor, initial ? initial : "");
+    draft_id = -1; /* The notification draft shared this editor. */
+    symbols = false;
+    id_count = 0;
+    view = top = REPLY;
+    if (!view_timer) view_timer = lv_timer_create(view_poll, 100, NULL);
+    lv_timer_resume(view_timer);
+    rebuild();
 }
 
 bool chronvs_notification_view_active(void) { return page != NULL; }

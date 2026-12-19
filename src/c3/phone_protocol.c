@@ -70,8 +70,8 @@ static unsigned next_code(const unsigned char **text) {
     return code;
 }
 
-size_t chronvs_phone_reply_text(char *out, size_t capacity, int32_t id, const char *message) {
-    int length = snprintf(out, capacity, "{\"t\":\"notify\",\"id\":%ld,\"n\":\"REPLY\",\"msg\":\"", (long)id);
+/* Appends message as a JSON string body plus "}CRLF after out[0..length). */
+static size_t finish_message(char *out, size_t capacity, int length, const char *message) {
     if (length < 0 || (size_t)length >= capacity) return 0;
     size_t used = (size_t)length;
     for (const unsigned char *p = (const unsigned char *)message; *p;) {
@@ -92,4 +92,24 @@ size_t chronvs_phone_reply_text(char *out, size_t capacity, int32_t id, const ch
     }
     memcpy(out + used, "\"}\r\n", 5); /* Four bytes plus the terminator. */
     return used + 4;
+}
+
+size_t chronvs_phone_reply_text(char *out, size_t capacity, int32_t id, const char *message) {
+    const int length = snprintf(out, capacity, "{\"t\":\"notify\",\"id\":%ld,\"n\":\"REPLY\",\"msg\":\"",
+                                (long)id);
+    return finish_message(out, capacity, length, message);
+}
+
+size_t chronvs_phone_sms_text(char *out, size_t capacity, const char *phone, const char *message) {
+    char number[24];
+    size_t digits = 0, kept = 0;
+    for (const char *p = phone; *p && kept + 1 < sizeof(number); ++p) {
+        if (*p >= '0' && *p <= '9') { number[kept++] = *p; ++digits; }
+        else if (*p == '+' && !kept) number[kept++] = '+';
+    }
+    number[kept] = '\0';
+    if (!digits) return 0;
+    const int length = snprintf(out, capacity, "{\"t\":\"notify\",\"n\":\"REPLY\",\"tel\":\"%s\",\"msg\":\"",
+                                number);
+    return finish_message(out, capacity, length, message);
 }

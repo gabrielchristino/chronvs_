@@ -109,6 +109,15 @@ static void test_emoji_restore(void) {
     CHECK(!strcmp(untouched, "Sem emoji"));
 }
 
+static void test_sms(void) {
+    char line[200];
+    CHECK(chronvs_phone_sms_text(line, sizeof(line), "+55 (11) 9-1234", "Oi \"a\" \xf0\x9f\x98\x8a") == strlen(line));
+    CHECK(!strcmp(line, "{\"t\":\"notify\",\"n\":\"REPLY\",\"tel\":\"+551191234\",\"msg\":\"Oi \\\"a\\\" \\ud83d\\ude0a\"}\r\n"));
+    CHECK(chronvs_phone_sms_text(line, sizeof(line), "1+2", "x") > 0 && strstr(line, "\"tel\":\"12\""));
+    CHECK(chronvs_phone_sms_text(line, sizeof(line), "+", "x") == 0);
+    CHECK(chronvs_phone_sms_text(line, 40, "123", "mensagem longa demais") == 0);
+}
+
 static void test_calendar_sync(void) {
     chronvs_phone_feature_t packet;
     CHECK(chronvs_phone_feature_parse("GB({\"t\":\"force_calendar_sync_start\"})", &packet) &&
@@ -209,6 +218,7 @@ static void test_outgoing(void) {
 
 int main(void) {
     test_calendar_sync();
+    test_sms();
     test_emoji_restore();
     test_framing_and_time();
     test_notifications();

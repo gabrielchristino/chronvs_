@@ -21,3 +21,8 @@ const char *chronvs_phone_command_text(unsigned command);
 /* Fits a 120-character reply of emoji (12 escaped bytes each) and the frame. */
 #define CHRONVS_PHONE_REPLY_LINE_BYTES 1536
 size_t chronvs_phone_reply_text(char *out, size_t capacity, int32_t id, const char *message);
+/* New SMS: {"t":"notify","n":"REPLY","tel":...,"msg":...} + CRLF. Gadgetbridge
+ * sends it with SmsManager when it holds the SEND_SMS permission. The number
+ * keeps only digits and a leading '+'. Returns 0 if it does not fit or the
+ * number has no digit. */
+size_t chronvs_phone_sms_text(char *out, size_t capacity, const char *phone, const char *message);

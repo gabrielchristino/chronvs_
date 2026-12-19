@@ -16,3 +16,11 @@ void chronvs_notification_view_open(lv_obj_t *host, bool unread_only, int32_t de
 void chronvs_notification_view_close(void);
 bool chronvs_notification_view_active(void);
 bool chronvs_notification_view_hosted_by(lv_obj_t *host);
+
+/* The same keyboard (letters, symbols, emoji panel) as a standalone editor.
+ * done() gets the text on OK and returns NULL to close the editor (close()
+ * then runs) or a short message to show and keep editing. A right swipe
+ * closes without done(). limit counts characters, emoji included. */
+void chronvs_notification_view_compose(lv_obj_t *host, const char *title, const char *initial,
+                                       unsigned limit, const char *(*done)(const char *text),
+                                       void (*close)(void));

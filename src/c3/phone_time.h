@@ -29,6 +29,8 @@ uint32_t chronvs_c3_phone_commands_sent(void);
 /* Queues one notification reply (UTF-8). False if another is still waiting
  * or the text does not fit. It expires after 60 s without a connection. */
 bool chronvs_c3_phone_reply(int32_t id, const char *text);
+/* Main task: queues a new SMS; shares the reply slot and its state. */
+bool chronvs_c3_phone_sms(const char *phone, const char *text);
 typedef enum { CHRONVS_REPLY_IDLE, CHRONVS_REPLY_WAITING, CHRONVS_REPLY_SENT, CHRONVS_REPLY_EXPIRED } chronvs_reply_state_t;
 chronvs_reply_state_t chronvs_c3_phone_reply_state(void);
 bool chronvs_c3_phone_connected(void);

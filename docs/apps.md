@@ -38,6 +38,14 @@ emoji como um caractere. No C3, `chronvs_Notas_font` recorre a
 `LV_IMGFONT_BPP`, e então à Montserrat 12. Por isso
 `src/c3/lv_conf.h` liga `LV_USE_IMGFONT`.
 
+`chronvs_notification_view_compose()` reaproveita esse teclado como editor
+independente: título, texto inicial, limite de caracteres e `done()`, que
+devolve `NULL` para fechar ou uma mensagem curta para continuar a edição.
+O app **SMS** (`apps/sms_app.c`, só no C3) usa o editor para o nome e para a
+mensagem, e guarda os contatos em `services/phone_contacts.c`.
+`chronvs_c3_phone_sms()` divide com a resposta a mesma vaga de 1.536 bytes
+e o mesmo estado (`chronvs_c3_phone_reply_state()`).
+
 **Música** e **Localizar celular** compartilham a fila de comandos do C3.
 O launcher lista Música, com controles de reprodução e volume. Ajustes
 abre a tela interna Localizar celular, cujo gesto de retorno leva a Ajustes.

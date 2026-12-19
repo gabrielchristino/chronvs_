@@ -1201,6 +1201,17 @@ para a direita na lista volta ao launcher. As notificações não alteram
 os gestos do mostrador nem as bandejas.
 Os nomes no launcher do C3 usam a fonte com acentos, incluindo **Notificações**.
 
+**SMS**, no C3, tem o ícone de balão com "SMS". A lista em arco mostra os
+contatos (até 10) e termina com **Novo contato**, cujo badge `+` é
+destacado. Tocar num contato abre o teclado da resposta com o título
+"SMS para <nome>". **Novo contato** abre o mesmo teclado para o nome
+(limite de 20) e depois um teclado numérico de 4 × 3 círculos, desenhado
+por um único `lv_btnmatrix`, com **Salvar** em pílula. Arrastar da direita
+para a esquerda num contato o exclui, com os limites do gesto de voltar.
+Arrastar para a direita volta: do número ao nome (como foi digitado), do
+teclado ou da lista ao passo anterior. A linha inferior da lista mostra o
+estado do último envio.
+
 **Música**, no launcher, mostra faixa e artista. A primeira fileira oferece
 anterior, reproduzir/pausar e próxima. A segunda tem os botões **−** e **+**
 para baixar ou aumentar o volume de mídia no celular. Arrastar para a

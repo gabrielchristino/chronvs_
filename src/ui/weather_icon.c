@@ -18,7 +18,7 @@ static void line(const canvas_t *c, int x, int y, int x2, int y2, lv_color_t col
     lv_draw_line_dsc_t dsc;
     lv_draw_line_dsc_init(&dsc);
     dsc.color = color;
-    dsc.width = 2;
+    dsc.width = CHRONVS_PX(2);
     dsc.round_start = dsc.round_end = true;
     lv_point_t a = point(c,x,y), b = point(c,x2,y2);
     lv_draw_line(c->ctx,&dsc,&a,&b);
@@ -27,7 +27,7 @@ static void line(const canvas_t *c, int x, int y, int x2, int y2, lv_color_t col
 void chronvs_ui_draw_weather_icon(lv_draw_ctx_t *ctx, const lv_area_t *bounds,
                                   chronvs_weather_icon_t icon) {
     int width = lv_area_get_width(bounds), height = lv_area_get_height(bounds);
-    int size = LV_MIN(44,LV_MIN(width,height));
+    int size = LV_MIN(CHRONVS_PX(44), LV_MIN(width,height));
     if (size <= 0) return;
     canvas_t c = {ctx,bounds->x1+(width-size)/2,bounds->y1+(height-size)/2,size};
     lv_color_t accent = lv_color_hex(CHRONVS_UI_ACCENT), text = lv_color_hex(CHRONVS_UI_TEXT);
@@ -35,7 +35,7 @@ void chronvs_ui_draw_weather_icon(lv_draw_ctx_t *ctx, const lv_area_t *bounds,
     lv_draw_rect_dsc_init(&dsc);
     dsc.radius = LV_RADIUS_CIRCLE;
     dsc.bg_opa = LV_OPA_TRANSP;
-    dsc.border_width = 2;
+    dsc.border_width = CHRONVS_PX(2);
     dsc.border_color = accent;
     if (icon == WEATHER_SUN || icon == WEATHER_PARTLY_CLOUDY) {
         int sx = icon == WEATHER_SUN ? 22 : 15;

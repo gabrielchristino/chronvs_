@@ -16,8 +16,8 @@
 #define COLOR_TEXT        0xF2F2E9
 #define COLOR_TEXT_DIM    0xB7C0B5
 #define COLOR_ACCENT      0xF2B84B
-#define SCREEN_SIZE 412
-#define BACK_SWIPE_DISTANCE 80
+#define SCREEN_SIZE CHRONVS_SCREEN_SIZE
+#define BACK_SWIPE_DISTANCE CHRONVS_PX(80)
 
 static lv_obj_t *Relogio_root;
 static lv_obj_t *stopwatch_page;
@@ -58,7 +58,7 @@ static void Relogio_icon_draw_event(lv_event_t *event) {
     lv_draw_arc_dsc_t ring;
     lv_draw_arc_dsc_init(&ring);
     ring.color = lv_color_hex(COLOR_ACCENT);
-    ring.width = 3;
+    ring.width = CHRONVS_PX(3);
     ring.rounded = true;
     lv_point_t center = {.x = center_x, .y = center_y};
     lv_draw_arc(ctx, &ring, &center, radius, 0, 359);
@@ -84,7 +84,7 @@ static void Relogio_icon_draw_event(lv_event_t *event) {
     lv_draw_line_dsc_t hand;
     lv_draw_line_dsc_init(&hand);
     hand.color = lv_color_hex(COLOR_TEXT);
-    hand.width = 2;
+    hand.width = CHRONVS_PX(2);
     hand.round_start = true;
     hand.round_end = true;
     const lv_point_t hand_start = {.x = center_x, .y = center_y};
@@ -174,12 +174,12 @@ static void Relogio_touch_event(lv_event_t *event) {
         const int16_t dx = point.x - gesture_start_x;
         const int16_t dy = point.y - gesture_start_y;
         const int16_t vertical = dy < 0 ? -dy : dy;
-        if (dx > BACK_SWIPE_DISTANCE && dx > vertical + 20) {
+        if (dx > BACK_SWIPE_DISTANCE && dx > vertical + CHRONVS_PX(20)) {
             returning_to_list = true;
             lv_indev_wait_release(lv_indev_get_act());
             if (!chronvs_Relogio_pages_back()) chronvs_app_open("apps");
         }
-        else if (vertical > 80 && vertical > (dx < 0 ? -dx : dx) + 20) {
+        else if (vertical > CHRONVS_PX(80) && vertical > (dx < 0 ? -dx : dx) + CHRONVS_PX(20)) {
             bool navigated = false;
             if (chronvs_Relogio_pages_editing()) {
                 if (page_vertical_allowed)
@@ -223,19 +223,19 @@ static lv_obj_t *create_Relogio(lv_obj_t *parent) {
 
     lv_obj_t *title = lv_label_create(stopwatch_page);
     lv_label_set_text(title, "Cronometro");
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_font(title, CHRONVS_FONT_24, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(COLOR_ACCENT), 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(34));
 
     status_label = lv_label_create(stopwatch_page);
-    lv_obj_set_style_text_font(status_label, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(status_label, CHRONVS_FONT_12, 0);
     lv_obj_set_style_text_color(status_label, lv_color_hex(COLOR_TEXT_DIM), 0);
-    lv_obj_align(status_label, LV_ALIGN_TOP_MID, 0, 68);
+    lv_obj_align(status_label, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(68));
 
     elapsed_label = lv_label_create(stopwatch_page);
-    lv_obj_set_style_text_font(elapsed_label, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_font(elapsed_label, CHRONVS_FONT_48, 0);
     lv_obj_set_style_text_color(elapsed_label, lv_color_hex(COLOR_TEXT), 0);
-    lv_obj_align(elapsed_label, LV_ALIGN_CENTER, 0, -35);
+    lv_obj_align(elapsed_label, LV_ALIGN_CENTER, 0, CHRONVS_PX(-35));
 
     lv_obj_t *start_button = chronvs_Relogio_action(stopwatch_page, "Iniciar", -66, 264,
                                                 CHRONVS_UI_PAIR_WIDTH, false, start_pause_event, 0);

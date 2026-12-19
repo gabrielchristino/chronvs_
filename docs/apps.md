@@ -5,14 +5,79 @@ aplicativo apenas na primeira abertura. Um app é uma definição estática com 
 nome, desenho de ícone, visibilidade no launcher, função de criação e
 callbacks opcionais de entrada e saída.
 
+O perfil [ESP32-2424S012C-I](esp32-2424s012c.md) usa o mesmo catálogo,
+ciclo de vida, mostrador, launcher, acesso rápido e telas de Relogio,
+Calendario, Notas, Calculadora e Clima. A lista de fontes em
+`src/CMakeLists.txt` seleciona os apps e serviços disponíveis no C3.
+`src/c3/` contém a entrada de firmware, a plataforma e o app **Ajustes**,
+que reúne o ajuste manual de data e hora, a sincronização com o
+Gadgetbridge e o acesso a **Localizar celular**. As telas compartilhadas usam
+`ui/layout.h` para converter as medidas de referência e escolher fontes.
+No C3, layout, desenho e toque usam os pixels físicos de 240 × 240.
+
+**Notificações** é um app do C3 registrado no catálogo. O serviço de
+notificações recebe dados na tarefa Bluetooth e mantém em RAM as dez
+entradas mais recentes, com horário, estado de leitura e a flag `reply`.
+Ele conta as chegadas, o que permite à interface anunciar cada uma.
+`c3/phone_notification_ui.c` tem um único visualizador (lista, detalhe e
+resposta), que pode ficar no app ou numa camada sobre `lv_layer_top()`.
+Essa camada é usada pelo cartão de chegada e pela lista de não lidas ao
+acender a tela. `ui/arc_list.c` reproduz a geometria da gaveta de apps
+para listas finitas, com atualização coalescida em 20 ms. A resposta usa
+`Notas_editor_t`. O texto vira uma linha
+`{"t":"notify","id":N,"n":"REPLY","msg":"..."}`, com não-ASCII em `\uXXXX`.
+O serviço marca `dismissed` (limpa no celular) e `replied` (ação de
+resposta já usada). `chronvs_phone_notifications_reply_target()` escolhe por
+qual id responder, e `chronvs_phone_notifications_delete()` remove a
+notificação de fato, quando o usuário apaga no relógio. A linha de resposta
+fica numa vaga própria da sessão BLE, de 1.536 bytes, e expira em
+60 s. Esse tamanho comporta 120 emojis escapados. O editor do Notas aceita,
+além do Latin-1, os blocos U+2000–U+2FFF e U+1F000–U+1FFFF, contando cada
+emoji como um caractere. No C3, `chronvs_Notas_font` recorre a
+`chronvs_emoji_font`, que devolve imagens `TRUE_COLOR_ALPHA` com
+`LV_IMGFONT_BPP`, e então à Montserrat 12. Por isso
+`src/c3/lv_conf.h` liga `LV_USE_IMGFONT`.
+
+**Música** e **Localizar celular** compartilham a fila de comandos do C3.
+O launcher lista Música, com controles de reprodução e volume. Ajustes
+abre a tela interna Localizar celular, cujo gesto de retorno leva a Ajustes.
+O transporte BLE envia os comandos após a inscrição do Gadgetbridge no
+Nordic UART. Ao deixar essas telas ou apagar o visor, termina a extensão
+interativa e voltam os prazos da janela em andamento. Comandos na fila
+podem iniciar uma nova conexão quando a janela anterior está fechando.
+Alarmes, clima e estado da música chegam à tarefa principal
+por dados compartilhados com proteção, e apenas a tarefa principal
+persiste os alarmes ou atualiza a interface. As entradas de alarmes do
+telefone têm um registro NVS próprio e conservam o formato dos alarmes
+locais existentes.
+
+Os eventos de calendário do Gadgetbridge ficam em `services/phone_calendar.c`,
+separados dos lembretes locais. São até `CHRONVS_PHONE_EVENT_LIMIT` (10) eventos
+de 120 bytes, cerca de 1,2 KiB de RAM estática, com a chave NVS própria
+`phone_events_v1`. A tarefa Bluetooth aplica inclusões e remoções sob lock,
+sem fila, para não perder a rajada de uma sincronização. A tarefa principal
+grava na NVS 2 s após a última mudança e marca o aviso de início. Com o
+banco cheio, entra o evento que começa antes, e os encerrados saem primeiro.
+Eventos terminados há mais de 24 h são descartados. O app Calendario lê
+esses eventos por `apps/Calendario_phone.c`, apenas para leitura, e
+`ui/Relogio_alert.c` mostra o aviso na hora do início. O aviso usa o mesmo
+overlay dos alarmes, fora da numeração de alertas do serviço do Relogio.
+
+As chamadas chegam pela mesma caixa de entrada protegida da música. A tarefa
+principal mantém o estado atual, e `c3/phone_call.c` desenha a tela na camada
+superior. Atender, recusar e encerrar usam a fila de comandos da música.
+Enquanto houver uma chamada, a sessão Bluetooth é tratada como interativa
+e a conexão é mantida.
+
 ## Estrutura
 
 O perfil isolado `hardware_diagnostic` substitui a entrada do runtime por uma
 bancada USB sem inicializar display, LVGL ou apps. Não altera o fluxo padrão.
 Testes, restauração e limites em [`hardware-diagnostic.md`](hardware-diagnostic.md).
 O perfil `bluetooth_diagnostic` usa a mesma substituição de entrada apenas para
-varredura/anúncios BLE. Controlador e Bluedroid são habilitados somente nesse
-perfil; o padrão conserva o Bluetooth desligado.
+varredura/anúncios BLE no S3. O perfil padrão do S3 mantém o Bluetooth
+desligado. O C3 usa NimBLE para a sincronização iniciada em **Ajustes** e
+para janelas automáticas no uso normal.
 Esses perfis são escolhidos com `pio run -e <ambiente>`; seus corpos de código
 ficam excluídos do firmware principal por compilação condicional. Acrescentar
 `-t upload` grava o perfil escolhido. Compilar sozinho não troca o firmware

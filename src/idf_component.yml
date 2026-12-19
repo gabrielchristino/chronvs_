@@ -1,0 +1,9 @@
+dependencies:
+  lvgl/lvgl:
+    version: "8.3.11"
+    rules:
+      - if: "target == esp32c3"
+  espressif/esp_lcd_gc9a01:
+    version: "2.0.4"
+    rules:
+      - if: "target == esp32c3"

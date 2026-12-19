@@ -5,6 +5,12 @@
 
 #include "lvgl.h"
 
+#ifdef CHRONVS_COMPACT_C3
+#define CHRONVS_MAX_APPS 11
+#else
+#define CHRONVS_MAX_APPS 10
+#endif
+
 typedef void (*chronvs_app_icon_create_cb_t)(lv_obj_t *parent);
 
 typedef struct {

@@ -89,6 +89,16 @@ static void test_text(void) {
     assert(!Notas_editor_expire(&e, 100)); assert(Notas_editor_expire(&e, 400));
     assert(!Notas_text_valid("\xC3", 2)); assert(!Notas_text_valid("\x80", 2));
     assert(!Notas_text_valid("\xC0\xAF", 3));
+    /* Emoji (4 bytes) and symbol-block (3 bytes) characters count as one. */
+    assert(Notas_text_valid("ok \xF0\x9F\x98\x80 \xE2\x9D\xA4", 16));
+    assert(!Notas_text_valid("\xF0\x9F\x98", 4)); assert(!Notas_text_valid("\xF0\x90\x80\x80", 5));
+    assert(!Notas_text_valid("\xE3\x81\x82", 4));
+    Notas_editor_load(&e, "a");
+    assert(Notas_editor_insert(&e, "\xF0\x9F\x98\x80") && Notas_editor_insert(&e, "\xE2\x9D\xA4"));
+    assert(Notas_text_length(e.text) == 3 && e.cursor == 3 && strlen(e.text) == 8);
+    assert(Notas_editor_backspace(&e) && !strcmp(e.text, "a\xF0\x9F\x98\x80"));
+    Notas_editor_move(&e, 1); assert(Notas_editor_insert(&e, "b"));
+    assert(!strcmp(e.text, "ab\xF0\x9F\x98\x80"));
 }
 static void test_storage(void) {
     assert(!notes && !initialized && allocations == 0);

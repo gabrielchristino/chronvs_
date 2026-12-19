@@ -1,0 +1,95 @@
+#include "c3/phone_protocol.h"
+#include "c3/phone_time.h"
+
+#include <stdio.h>
+#include <string.h>
+
+bool chronvs_phone_parse_time(const char *line, int64_t *seconds) {
+    static const char prefix[] = "setTime(";
+    if (strncmp(line, prefix, sizeof(prefix) - 1) != 0) return false;
+    const char *p = line + sizeof(prefix) - 1;
+    int64_t value = 0;
+    while (*p >= '0' && *p <= '9') {
+        value = value * 10 + (*p++ - '0');
+        if (value >= 4102444800LL) return false; /* 2100-01-01 UTC. */
+    }
+    if (value < 946684800LL || p[0] != ')' || p[1] != ';') return false;
+    /* Gadgetbridge follows setTime with Espruino settings commands. The
+     * Chronvs keeps its configured time zone and only uses the timestamp. */
+    *seconds = value;
+    return true;
+}
+
+const char *chronvs_phone_feed(chronvs_phone_rx_t *rx, uint8_t byte) {
+    if (byte == '\n') {
+        if (rx->length && rx->line[rx->length - 1] == '\r') --rx->length;
+        rx->line[rx->length] = '\0';
+        const char *line = rx->overflow ? NULL : rx->line;
+        if (rx->overflow) ++rx->dropped;
+        /* Espruino's silent command prefix is optional. */
+        if (line && *line == '\x10') ++line;
+        rx->length = 0;
+        rx->overflow = false;
+        return line;
+    }
+    if (byte == '\0' || rx->length == sizeof(rx->line) - 1) rx->overflow = true;
+    if (!rx->overflow) rx->line[rx->length++] = byte;
+    return NULL;
+}
+
+const char *chronvs_phone_command_text(unsigned command) {
+    /* Gadgetbridge strips the byte before LF, expecting Espruino's CRLF. */
+    static const char *const messages[CHRONVS_PHONE_COMMAND_COUNT] = {
+        [CHRONVS_PHONE_PLAY_PAUSE] = "{\"t\":\"music\",\"n\":\"playpause\"}\r\n",
+        [CHRONVS_PHONE_PREVIOUS] = "{\"t\":\"music\",\"n\":\"previous\"}\r\n",
+        [CHRONVS_PHONE_NEXT] = "{\"t\":\"music\",\"n\":\"next\"}\r\n",
+        [CHRONVS_PHONE_RING] = "{\"t\":\"findPhone\",\"n\":true}\r\n",
+        [CHRONVS_PHONE_STOP_RING] = "{\"t\":\"findPhone\",\"n\":false}\r\n",
+        [CHRONVS_PHONE_VOLUME_DOWN] = "{\"t\":\"music\",\"n\":\"volumedown\"}\r\n",
+        [CHRONVS_PHONE_VOLUME_UP] = "{\"t\":\"music\",\"n\":\"volumeup\"}\r\n",
+        [CHRONVS_PHONE_CALL_ACCEPT] = "{\"t\":\"call\",\"n\":\"ACCEPT\"}\r\n",
+        [CHRONVS_PHONE_CALL_REJECT] = "{\"t\":\"call\",\"n\":\"REJECT\"}\r\n",
+        [CHRONVS_PHONE_CALL_END] = "{\"t\":\"call\",\"n\":\"END\"}\r\n",
+    };
+    return command < CHRONVS_PHONE_COMMAND_COUNT ? messages[command] : NULL;
+}
+
+/* Decodes one UTF-8 character; invalid bytes become '?'. */
+static unsigned next_code(const unsigned char **text) {
+    const unsigned char *p = *text;
+    unsigned code = *p++, extra = code >= 0xf0 ? 3 : code >= 0xe0 ? 2 : code >= 0xc0 ? 1 : 0;
+    if (code >= 0x80 && !extra) code = '?';
+    else if (extra) {
+        code &= 0x3f >> extra;
+        for (; extra; --extra, ++p) {
+            if ((*p & 0xc0) != 0x80) { code = '?'; break; }
+            code = (code << 6) | (*p & 0x3f);
+        }
+    }
+    *text = p;
+    return code;
+}
+
+size_t chronvs_phone_reply_text(char *out, size_t capacity, int32_t id, const char *message) {
+    int length = snprintf(out, capacity, "{\"t\":\"notify\",\"id\":%ld,\"n\":\"REPLY\",\"msg\":\"", (long)id);
+    if (length < 0 || (size_t)length >= capacity) return 0;
+    size_t used = (size_t)length;
+    for (const unsigned char *p = (const unsigned char *)message; *p;) {
+        unsigned code = next_code(&p);
+        char piece[16];
+        if (code == '"' || code == '\\') snprintf(piece, sizeof(piece), "\\%c", (char)code);
+        else if (code >= ' ' && code < 0x7f) snprintf(piece, sizeof(piece), "%c", (char)code);
+        else if (code < ' ') snprintf(piece, sizeof(piece), " ");
+        else if (code < 0x10000) snprintf(piece, sizeof(piece), "\\u%04x", code);
+        else {
+            code -= 0x10000;
+            snprintf(piece, sizeof(piece), "\\u%04x\\u%04x", 0xd800 + (code >> 10), 0xdc00 + (code & 0x3ff));
+        }
+        const size_t piece_length = strlen(piece);
+        if (used + piece_length + 5 > capacity) return 0;
+        memcpy(out + used, piece, piece_length);
+        used += piece_length;
+    }
+    memcpy(out + used, "\"}\r\n", 5); /* Four bytes plus the terminator. */
+    return used + 4;
+}

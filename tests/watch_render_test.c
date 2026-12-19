@@ -18,6 +18,12 @@ void chronvs_system_ui_init(lv_obj_t *surface, lv_timer_t *timer) {
 }
 bool chronvs_Relogio_time(chronvs_time_t *time) { (void)time; return false; }
 void chronvs_apps_add(const chronvs_app_t *app) { (void)app; }
+#ifdef CHRONVS_COMPACT_C3
+bool chronvs_weather_get_snapshot(chronvs_weather_snapshot_t *out) {
+    (void)out;
+    return false;
+}
+#endif
 #ifdef CHRONVS_WATCH_SCENE_CACHE
 void *heap_caps_malloc(size_t size, unsigned caps) {
     assert(size == SCENE_CACHE_BYTES && caps == (MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
@@ -131,18 +137,26 @@ static void test_mother_fallbacks(void) {
 #endif
 
 int main(int argc, char **argv) {
+#if defined(CHRONVS_COMPACT_C3) && defined(CHRONVS_WATCH_CASE_CACHE)
+    assert(argc == 2 || argc == 3);
+#else
     assert(argc == 2);
+#endif
     lv_init();
-    static lv_color_t pixels[412 * 412 / 20];
+    static lv_color_t pixels[DISPLAY_SIZE * DISPLAY_SIZE / 20];
     static lv_disp_draw_buf_t draw;
     static lv_disp_drv_t driver;
-    lv_disp_draw_buf_init(&draw, pixels, NULL, 412 * 412 / 20);
+    lv_disp_draw_buf_init(&draw, pixels, NULL, DISPLAY_SIZE * DISPLAY_SIZE / 20);
     lv_disp_drv_init(&driver);
-    driver.hor_res = driver.ver_res = 412;
+    driver.hor_res = driver.ver_res = DISPLAY_SIZE;
     driver.draw_buf = &draw;
     driver.flush_cb = flush;
     lv_disp_t *display = lv_disp_drv_register(&driver);
     create_watch_app(lv_scr_act());
+#if defined(CHRONVS_COMPACT_C3) && defined(CHRONVS_WATCH_CASE_CACHE)
+    assert(ring_cache_line);
+    if (argc == 3) { lv_mem_free(ring_cache_line); ring_cache_line = NULL; }
+#endif
     lv_refr_now(display);
     pixel_stream = fopen(argv[1], "wb");
     assert(pixel_stream);
@@ -153,7 +167,7 @@ int main(int argc, char **argv) {
         chronvs_time_t time = {.valid=true, .year=26, .month=9,
             .day=1+i%31, .weekday=i%7, .hour=i%24, .minute=i, .second=i};
         chronvs_watch_app_set_time(&time);
-        lv_obj_set_y(clock_face, i < 30 ? 0 : -(int)(i - 29) * 5);
+        lv_obj_set_y(clock_face, i < 30 ? 0 : CHRONVS_PX(-(int)(i - 29) * 5));
         lv_obj_invalidate(clock_face);
         lv_refr_now(display);
 #ifdef CHRONVS_TEST_SCENE_CACHE
@@ -161,12 +175,15 @@ int main(int argc, char **argv) {
         lv_obj_invalidate(clock_face); lv_refr_now(display);
 #endif
     }
-#if defined(CHRONVS_TEST_MOTHER_CACHE) || defined(CHRONVS_TEST_SCENE_CACHE)
+#if defined(CHRONVS_TEST_MOTHER_CACHE) || defined(CHRONVS_TEST_SCENE_CACHE) || defined(CHRONVS_COMPACT_C3)
     lv_obj_set_pos(clock_face, 0, 0);
     for (unsigned i=0;i<60;++i) {
         chronvs_time_t time = {.valid=true,.year=26,.month=10,.day=1+i%31,
             .weekday=i%7,.hour=i%24,.minute=i,.second=59-i};
         chronvs_watch_app_set_time(&time);
+#ifdef CHRONVS_COMPACT_C3
+        chronvs_watch_app_set_ambient_temperature(-20.0f + i % 21 * 4.0f);
+#endif
         lv_obj_invalidate(clock_face); lv_refr_now(display);
 #ifdef CHRONVS_TEST_SCENE_CACHE
         chronvs_watch_app_set_ambient_temperature(-20.0f + i % 21 * 4.0f);
@@ -179,12 +196,12 @@ int main(int argc, char **argv) {
     }
     lv_obj_t *panel = lv_obj_create(lv_scr_act());
     lv_obj_remove_style_all(panel);
-    lv_obj_set_size(panel,412,412);
+    lv_obj_set_size(panel,DISPLAY_SIZE,DISPLAY_SIZE);
     lv_obj_set_style_radius(panel,LV_RADIUS_CIRCLE,0);
     lv_obj_set_style_bg_opa(panel,LV_OPA_COVER,0);
     lv_obj_set_style_bg_color(panel,lv_color_hex(0x26302b),0);
     for (int direction=-1;direction<=1;direction+=2) for (int i=0;i<=10;++i) {
-        lv_obj_set_pos(panel,0,direction*(412-i*41));
+        lv_obj_set_pos(panel,0,direction*(DISPLAY_SIZE-CHRONVS_PX(i*41)));
         lv_obj_invalidate(clock_face); lv_refr_now(display);
     }
     lv_obj_del(panel);

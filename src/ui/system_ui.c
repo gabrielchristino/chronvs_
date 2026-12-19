@@ -14,7 +14,12 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 
+#ifdef CHRONVS_COMPACT_C3
+#include "c3/board.h"
+#include "c3/power_menu.h"
+#else
 #include "Display_SPD2010.h"
+#endif
 #include "core/app_manager.h"
 #include "apps/watch_app.h"
 #include "platform/display_profile.h"
@@ -37,6 +42,11 @@
 #define COLOR_TEXT        0xF2F2E9
 #define COLOR_TEXT_DIM    0xB7C0B5
 #define COLOR_ACCENT      0xF2B84B
+#ifdef CHRONVS_COMPACT_C3
+#define SHORTCUT_FONT (CHRONVS_FONT_18)
+#else
+#define SHORTCUT_FONT (CHRONVS_FONT_12)
+#endif
 
 #define DEFAULT_BRIGHTNESS 70
 #define DIM_BRIGHTNESS 12
@@ -47,13 +57,13 @@
 #define POWER_TIMER_PERIOD_MS 500
 #define CLOCK_REDRAW_PERIOD_MS 1000
 #define CLOCK_HOLD_MS 600
-#define CLOCK_HOLD_SLOP 12
-#define MENU_EDGE_START_Y 90
-#define MENU_DRAG_SLOP 5
+#define CLOCK_HOLD_SLOP CHRONVS_PX(12)
+#define MENU_EDGE_START_Y CHRONVS_PX(90)
+#define MENU_DRAG_SLOP CHRONVS_PX(5)
 #define MENU_DRAG_FRAME_MS 20
-#define MENU_OPEN_COMMIT_DISTANCE 120
+#define MENU_OPEN_COMMIT_DISTANCE CHRONVS_PX(120)
 #define MENU_OPEN_FOLLOW_GAIN 2
-#define APP_SWIPE_COMMIT_DISTANCE 120
+#define APP_SWIPE_COMMIT_DISTANCE CHRONVS_PX(120)
 #define APP_SWIPE_FOLLOW_GAIN 2
 
 typedef enum {
@@ -89,9 +99,14 @@ static chronvs_circle_clip_node_t quick_circle_nodes[9];
 static lv_obj_t *profile_button;
 static lv_obj_t *battery_button;
 static lv_obj_t *app_launcher_button;
+#ifdef CHRONVS_COMPACT_C3
+static lv_obj_t *settings_button;
+static lv_obj_t *power_button;
+#else
 static lv_obj_t *volume_button;
 static lv_obj_t *volume_label;
 static lv_obj_t *volume_icon;
+#endif
 static lv_obj_t *weather_label;
 static lv_obj_t *weather_button;
 static lv_obj_t *weather_symbol;
@@ -115,18 +130,18 @@ static void quick_symbol_draw(lv_event_t *event) {
     rect.bg_color = rect.border_color = color;
     if (lv_event_get_user_data(event)) {
         rect.bg_opa = LV_OPA_TRANSP;
-        rect.border_width = 2;
-        rect.radius = 2;
-        lv_area_t body = {bounds.x1+1,bounds.y1+6,bounds.x1+20,bounds.y1+17};
+        rect.border_width = CHRONVS_PX(2);
+        rect.radius = CHRONVS_PX(2);
+        lv_area_t body = {bounds.x1+CHRONVS_PX(1),bounds.y1+CHRONVS_PX(6),bounds.x1+CHRONVS_PX(20),bounds.y1+CHRONVS_PX(17)};
         lv_draw_rect(ctx, &rect, &body);
         rect.bg_opa = LV_OPA_COVER;
         rect.border_width = 0;
         rect.radius = 1;
-        lv_area_t tip = {bounds.x1+21,bounds.y1+9,bounds.x1+23,bounds.y1+14};
+        lv_area_t tip = {bounds.x1+CHRONVS_PX(21),bounds.y1+CHRONVS_PX(9),bounds.x1+CHRONVS_PX(23),bounds.y1+CHRONVS_PX(14)};
         lv_draw_rect(ctx, &rect, &tip);
     } else {
         rect.radius = LV_RADIUS_CIRCLE;
-        lv_area_t center = {bounds.x1+7,bounds.y1+7,bounds.x1+16,bounds.y1+16};
+        lv_area_t center = {bounds.x1+CHRONVS_PX(7),bounds.y1+CHRONVS_PX(7),bounds.x1+CHRONVS_PX(16),bounds.y1+CHRONVS_PX(16)};
         lv_draw_rect(ctx, &rect, &center);
         static const int8_t rays[8][4] = {
             {11,1,11,4},{11,19,11,22},{1,11,4,11},{19,11,22,11},
@@ -135,11 +150,11 @@ static void quick_symbol_draw(lv_event_t *event) {
         lv_draw_line_dsc_t line;
         lv_draw_line_dsc_init(&line);
         line.color = color;
-        line.width = 2;
+        line.width = CHRONVS_PX(2);
         line.round_start = line.round_end = true;
         for (unsigned i=0; i<8; ++i) {
-            lv_point_t a = {bounds.x1+rays[i][0],bounds.y1+rays[i][1]};
-            lv_point_t b = {bounds.x1+rays[i][2],bounds.y1+rays[i][3]};
+            lv_point_t a = {bounds.x1+CHRONVS_PX(rays[i][0]),bounds.y1+CHRONVS_PX(rays[i][1])};
+            lv_point_t b = {bounds.x1+CHRONVS_PX(rays[i][2]),bounds.y1+CHRONVS_PX(rays[i][3])};
             lv_draw_line(ctx, &line, &a, &b);
         }
     }
@@ -148,8 +163,8 @@ static void quick_symbol_draw(lv_event_t *event) {
 static lv_obj_t *create_quick_symbol(lv_obj_t *parent, bool battery) {
     lv_obj_t *symbol = lv_obj_create(parent);
     lv_obj_remove_style_all(symbol);
-    lv_obj_set_size(symbol, 24, 24);
-    lv_obj_align(symbol, LV_ALIGN_CENTER, 0, -11);
+    lv_obj_set_size(symbol, CHRONVS_PX(24), CHRONVS_PX(24));
+    lv_obj_align(symbol, LV_ALIGN_CENTER, 0, CHRONVS_PX(-11));
     lv_obj_clear_flag(symbol, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(symbol, quick_symbol_draw, LV_EVENT_DRAW_MAIN,
                        battery ? (void *)1 : NULL);
@@ -214,8 +229,12 @@ static void wake_guard_event(lv_event_t *event) {
 static void set_output_brightness(uint8_t brightness) {
     if (brightness == output_brightness) return;
     output_brightness = brightness;
+#ifdef CHRONVS_COMPACT_C3
+    chronvs_c3_backlight(brightness);
+#else
     LCD_Backlight = brightness;
     Set_Backlight(brightness);
+#endif
 }
 
 static uint8_t active_output_brightness(void) {
@@ -270,9 +289,11 @@ static void store_u8(const char *key, uint8_t value) {
 
 static void load_settings(void) {
     esp_err_t result = nvs_flash_init();
+#ifndef CHRONVS_COMPACT_C3
     if (result == ESP_ERR_NVS_NO_FREE_PAGES || result == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         if (nvs_flash_erase() == ESP_OK) result = nvs_flash_init();
     }
+#endif
     if (result != ESP_OK) {
         ESP_LOGW(TAG, "Settings storage unavailable: %s", esp_err_to_name(result));
         return;
@@ -303,15 +324,35 @@ static void load_settings(void) {
         lighting_mode_saved = true;
     }
 #endif
+#ifndef CHRONVS_COMPACT_C3
     if (nvs_get_u8(settings_storage, "volume", &value) == ESP_OK &&
         value <= CHRONVS_SOUND_MAX_VOLUME) chronvs_sound_set_volume(value);
+#else
+    nvs_handle_t compact_storage;
+    if (nvs_open("chronvs_c3", NVS_READONLY, &compact_storage) == ESP_OK) {
+        uint8_t compact;
+        if (nvs_get_u8(compact_storage, "display", &compact) == ESP_OK) {
+            const uint8_t modes[] = {LIGHT_35, LIGHT_50, LIGHT_75, LIGHT_100};
+            if (!lighting_mode_saved) {
+                lighting_mode = compact & 0x10 ? LIGHT_ECO : modes[compact & 3];
+                lighting_mode_saved = true;
+            }
+            uint8_t profile = (compact >> 2) & 3;
+            if (nvs_get_u8(settings_storage, "power", &value) != ESP_OK && profile < 3)
+                selected_profile = profile;
+        }
+        nvs_close(compact_storage);
+    }
+#endif
 }
 
+#ifndef CHRONVS_COMPACT_C3
 static void update_volume(void) {
     const uint8_t level = chronvs_sound_volume();
     lv_label_set_text_fmt(volume_label, "%u", level);
     lv_label_set_text(volume_icon, level == 0 ? LV_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MAX);
 }
+#endif
 
 static void weather_symbol_draw(lv_event_t *event) {
     if (!weather_snapshot.valid) return;
@@ -335,13 +376,14 @@ static void update_weather_cache(void) {
     if (latest.valid) snprintf(text,sizeof(text),"%.0f°",latest.temperature_c);
     if (strcmp(lv_label_get_text(weather_label),text)) lv_label_set_text(weather_label,text);
     lv_obj_set_style_text_font(weather_label,
-        latest.valid ? &lv_font_montserrat_18 : &lv_font_montserrat_12,0);
-    lv_obj_align(weather_label,LV_ALIGN_CENTER,0,latest.valid ? 17 : 0);
+        latest.valid ? CHRONVS_UI_CONTROL_FONT : SHORTCUT_FONT,0);
+    lv_obj_align(weather_label, LV_ALIGN_CENTER, 0, CHRONVS_PX(latest.valid ? 17 : 0));
     if (latest.valid) lv_obj_clear_flag(weather_symbol,LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(weather_symbol,LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(weather_symbol);
 }
 
+#ifndef CHRONVS_COMPACT_C3
 static void volume_event(lv_event_t *event) {
     (void)event;
     if (menu_suppress_click || wake_only_contact || display_state != DISPLAY_ACTIVE) return;
@@ -352,6 +394,7 @@ static void volume_event(lv_event_t *event) {
     update_volume();
     store_u8("volume", level);
 }
+#endif
 
 static void update_brightness_label(void) {
     if (brightness_label == NULL) return;
@@ -425,6 +468,13 @@ static void brightness_event(lv_event_t *event) {
 
 static void update_battery_eco_button(void) {
     if (battery_button == NULL || battery_eco_label == NULL) return;
+#ifdef CHRONVS_COMPACT_C3
+    if (eco_enabled) lv_obj_add_state(battery_button, LV_STATE_CHECKED);
+    else lv_obj_clear_state(battery_button, LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(battery_eco_label,
+                                lv_color_hex(eco_enabled ? COLOR_PANEL : COLOR_TEXT), 0);
+    return;
+#endif
 #ifdef CHRONVS_BRIGHTNESS_CONTINUOUS_REFERENCE
     lv_obj_set_style_bg_color(battery_button,
         lv_color_hex(eco_enabled ? COLOR_PANEL_EDGE : COLOR_PANEL), 0);
@@ -433,8 +483,8 @@ static void update_battery_eco_button(void) {
 #else
     if (eco_enabled) lv_obj_add_state(battery_button, LV_STATE_CHECKED);
     else lv_obj_clear_state(battery_button, LV_STATE_CHECKED);
-    lv_obj_align(battery_symbol, LV_ALIGN_CENTER, 0, eco_enabled ? -18 : -11);
-    lv_obj_align(battery_label, LV_ALIGN_CENTER, 0, eco_enabled ? 2 : 13);
+    lv_obj_align(battery_symbol, LV_ALIGN_CENTER, 0, CHRONVS_PX(eco_enabled ? -18 : -11));
+    lv_obj_align(battery_label, LV_ALIGN_CENTER, 0, CHRONVS_PX(eco_enabled ? 2 : 13));
     lv_obj_set_style_text_color(battery_label, lv_color_hex(eco_enabled ? COLOR_PANEL :
         battery_percent <= 15 ? 0xE47470 : battery_percent <= 35 ? COLOR_ACCENT : COLOR_TEXT), 0);
 #endif
@@ -482,18 +532,33 @@ static void weather_event(lv_event_t *event) {
     if (chronvs_app_open("weather")) animate_menu(false);
 }
 
+#ifdef CHRONVS_COMPACT_C3
+static void power_event(lv_event_t *event) {
+    if (lv_event_get_code(event) != LV_EVENT_CLICKED || menu_suppress_click ||
+        wake_only_contact || display_state != DISPLAY_ACTIVE) return;
+    chronvs_c3_power_menu_request();
+}
+
+static void settings_event(lv_event_t *event) {
+    if (lv_event_get_code(event) != LV_EVENT_CLICKED || menu_suppress_click ||
+        wake_only_contact || display_state != DISPLAY_ACTIVE) return;
+    if (chronvs_app_open("settings")) animate_menu(false);
+}
+
+#endif
+
 static lv_obj_t *create_round_slot(lv_obj_t *parent, int16_t x, int16_t y,
                                    bool enabled) {
     lv_obj_t *button = lv_btn_create(parent);
     chronvs_ui_style_control(button, !enabled);
-    lv_obj_set_size(button, CHRONVS_UI_CIRCLE_SIZE, CHRONVS_UI_CIRCLE_SIZE);
-    lv_obj_align(button, LV_ALIGN_CENTER, x, y);
+    lv_obj_set_size(button, CHRONVS_PX(CHRONVS_UI_CIRCLE_SIZE), CHRONVS_PX(CHRONVS_UI_CIRCLE_SIZE));
+    lv_obj_align(button, LV_ALIGN_CENTER, CHRONVS_PX(x), CHRONVS_PX(y));
 
     if (!enabled) {
         lv_obj_clear_flag(button, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_bg_color(button, lv_color_hex(COLOR_PANEL), 0);
-        lv_obj_set_style_border_color(button, lv_color_hex(COLOR_PANEL_EDGE), 0);
-        lv_obj_set_style_border_width(button, 2, 0);
+        lv_obj_set_style_border_color(button, lv_color_hex(CHRONVS_UI_OUTLINE), 0);
+        lv_obj_set_style_border_width(button, CHRONVS_PX(2), 0);
     }
     return button;
 }
@@ -510,17 +575,25 @@ static int16_t clamp_menu_y(int32_t y) {
 }
 
 static void menu_set_y(void *object, int32_t y) {
-    lv_obj_set_y((lv_obj_t *)object, (lv_coord_t)y);
+    lv_obj_t *panel = object;
+    lv_obj_set_y(panel, (lv_coord_t)y);
+#ifdef CHRONVS_COMPACT_C3
+    /* The glass already clips a fully open panel. An antialiased software
+     * edge there would blend with the lighter watch underneath. */
+    const lv_coord_t radius = y == 0 ? 0 : LV_RADIUS_CIRCLE;
+    if (lv_obj_get_style_radius(panel, 0) != radius)
+        lv_obj_set_style_radius(panel, radius, 0);
+#endif
 }
 
 static void menu_animation_ready(lv_anim_t *animation) {
     lv_obj_t *panel = (lv_obj_t *)animation->var;
     if (menu_open) {
-        lv_obj_set_y(panel, 0);
+        menu_set_y(panel, 0);
         lv_obj_clear_flag(panel, LV_OBJ_FLAG_HIDDEN);
     }
     else {
-        lv_obj_set_y(panel, -menu_height());
+        menu_set_y(panel, -menu_height());
         lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
 #ifndef CHRONVS_PANEL_NO_CLOSE_REDRAW
         /* P6 reference: the candidate relies on LVGL's move/hide invalidation. */
@@ -534,7 +607,12 @@ static void set_menu_interactive(bool interactive) {
         settings_panel, brightness_control, profile_button,
         battery_button,
         app_launcher_button,
-        volume_button, weather_button,
+        weather_button,
+#ifdef CHRONVS_COMPACT_C3
+        settings_button, power_button,
+#else
+        volume_button,
+#endif
     };
     for (size_t index = 0; index < sizeof(objects) / sizeof(objects[0]); ++index) {
         if (interactive) lv_obj_add_flag(objects[index], LV_OBJ_FLAG_CLICKABLE);
@@ -584,7 +662,7 @@ static void place_menu_at(int16_t y) {
         return;
     }
     last_menu_drag_tick = now;
-    lv_obj_set_y(settings_panel, clamp_menu_y(y));
+    menu_set_y(settings_panel, clamp_menu_y(y));
 }
 
 static void place_app_preview_above(lv_coord_t y) {
@@ -686,7 +764,7 @@ static void create_quick_settings(void) {
     brightness_control = lv_slider_create(settings_panel);
     chronvs_ui_style_slider(brightness_control);
     lv_obj_set_size(brightness_control, 170, 6);
-    lv_obj_align(brightness_control, LV_ALIGN_TOP_MID, 0, 70);
+    lv_obj_align(brightness_control, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(70));
     lv_obj_set_ext_click_area(brightness_control, 17);
     lv_obj_add_flag(brightness_control, LV_OBJ_FLAG_EVENT_BUBBLE | LV_OBJ_FLAG_PRESS_LOCK);
     lv_obj_clear_flag(brightness_control, LV_OBJ_FLAG_SCROLLABLE);
@@ -705,17 +783,20 @@ static void create_quick_settings(void) {
 #ifdef CHRONVS_BRIGHTNESS_CONTINUOUS_REFERENCE
     brightness_label = lv_label_create(settings_panel);
 #ifdef CHRONVS_BRIGHTNESS_ARC_REFERENCE
-    lv_obj_set_style_text_font(brightness_label, &lv_font_montserrat_18, 0);
-    lv_obj_align(brightness_label, LV_ALIGN_TOP_MID, 0, 48);
+    lv_obj_set_style_text_font(brightness_label, CHRONVS_FONT_18, 0);
+    lv_obj_align(brightness_label, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(48));
 #else
-    lv_obj_set_style_text_font(brightness_label, &lv_font_montserrat_12, 0);
-    lv_obj_align(brightness_label, LV_ALIGN_TOP_MID, 0, 36);
+    lv_obj_set_style_text_font(brightness_label, CHRONVS_FONT_12, 0);
+    lv_obj_align(brightness_label, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(36));
 #endif
     lv_obj_set_style_text_color(brightness_label, lv_color_hex(COLOR_ACCENT), 0);
 #else
     brightness_symbol = create_quick_symbol(brightness_control, false);
     brightness_label = lv_label_create(brightness_control);
-    lv_obj_align(brightness_label, LV_ALIGN_CENTER, 0, 13);
+#ifdef CHRONVS_COMPACT_C3
+    lv_obj_set_style_text_font(brightness_label, CHRONVS_UI_CONTROL_FONT, 0);
+#endif
+    lv_obj_align(brightness_label, LV_ALIGN_CENTER, 0, CHRONVS_PX(13));
 #endif
     update_brightness_label();
 
@@ -726,7 +807,7 @@ static void create_quick_settings(void) {
 
     profile_label = lv_label_create(profile_button);
     lv_label_set_text(profile_label, power_profile_short_labels[selected_profile]);
-    lv_obj_set_style_text_font(profile_label, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_font(profile_label, CHRONVS_FONT_24, 0);
     lv_obj_set_style_text_color(profile_label, lv_color_hex(COLOR_TEXT), 0);
     lv_obj_center(profile_label);
 
@@ -735,19 +816,25 @@ static void create_quick_settings(void) {
     lv_obj_add_flag(battery_button, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(battery_button, eco_event, LV_EVENT_CLICKED, NULL);
 
+#ifdef CHRONVS_COMPACT_C3
+    battery_eco_label = lv_label_create(battery_button);
+    lv_label_set_text(battery_eco_label, "ECO");
+    lv_obj_set_style_text_font(battery_eco_label, CHRONVS_UI_CONTROL_FONT, 0);
+    lv_obj_center(battery_eco_label);
+#else
 #ifndef CHRONVS_BRIGHTNESS_CONTINUOUS_REFERENCE
     battery_symbol = create_quick_symbol(battery_button, true);
 #endif
     battery_label = lv_label_create(battery_button);
     lv_label_set_text(battery_label, "--%");
-    lv_obj_set_style_text_font(battery_label, &lv_font_montserrat_18, 0);
+    lv_obj_set_style_text_font(battery_label, CHRONVS_FONT_18, 0);
 #ifdef CHRONVS_BRIGHTNESS_CONTINUOUS_REFERENCE
     lv_obj_set_style_text_color(battery_label, lv_color_hex(COLOR_TEXT), 0);
-    lv_obj_align(battery_label, LV_ALIGN_CENTER, 0, -8);
+    lv_obj_align(battery_label, LV_ALIGN_CENTER, 0, CHRONVS_PX(-8));
 #endif
 
     battery_eco_label = lv_label_create(battery_button);
-    lv_obj_set_style_text_font(battery_eco_label, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(battery_eco_label, CHRONVS_FONT_12, 0);
 #ifdef CHRONVS_BRIGHTNESS_CONTINUOUS_REFERENCE
     lv_obj_set_style_text_color(battery_eco_label, lv_color_hex(COLOR_ACCENT), 0);
 #endif
@@ -756,6 +843,7 @@ static void create_quick_settings(void) {
                  16);
 #else
                  21);
+#endif
 #endif
     update_battery_eco_button();
     update_brightness_control();
@@ -766,21 +854,33 @@ static void create_quick_settings(void) {
     lv_obj_add_event_cb(app_launcher_button, app_launcher_event, LV_EVENT_CLICKED, NULL);
     lv_obj_t *app_launcher_label = lv_label_create(app_launcher_button);
     lv_label_set_text(app_launcher_label, "APPS");
-    lv_obj_set_style_text_font(app_launcher_label, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(app_launcher_label, SHORTCUT_FONT, 0);
     lv_obj_set_style_text_color(app_launcher_label, lv_color_hex(COLOR_TEXT), 0);
     lv_obj_center(app_launcher_label);
 
+#ifdef CHRONVS_COMPACT_C3
+    power_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[2].x,
+                                     chronvs_ui_hex_offsets[2].y - 72, true);
+    lv_obj_add_flag(power_button, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_event_cb(power_button, power_event, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *power_icon = lv_label_create(power_button);
+    lv_label_set_text(power_icon, LV_SYMBOL_POWER);
+    lv_obj_set_style_text_font(power_icon, CHRONVS_FONT_24, 0);
+    lv_obj_set_style_text_color(power_icon, lv_color_hex(COLOR_TEXT), 0);
+    lv_obj_center(power_icon);
+#else
     volume_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[2].x,
                                      chronvs_ui_hex_offsets[2].y - 72, true);
     lv_obj_add_flag(volume_button, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(volume_button, volume_event, LV_EVENT_CLICKED, NULL);
     volume_icon = lv_label_create(volume_button);
-    lv_obj_set_style_text_font(volume_icon, &lv_font_montserrat_18, 0);
-    lv_obj_align(volume_icon, LV_ALIGN_CENTER, 0, -11);
+    lv_obj_set_style_text_font(volume_icon, CHRONVS_FONT_18, 0);
+    lv_obj_align(volume_icon, LV_ALIGN_CENTER, 0, CHRONVS_PX(-11));
     volume_label = lv_label_create(volume_button);
-    lv_obj_set_style_text_font(volume_label, &lv_font_montserrat_18, 0);
-    lv_obj_align(volume_label, LV_ALIGN_CENTER, 0, 13);
+    lv_obj_set_style_text_font(volume_label, CHRONVS_FONT_18, 0);
+    lv_obj_align(volume_label, LV_ALIGN_CENTER, 0, CHRONVS_PX(13));
     update_volume();
+#endif
 
     weather_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[4].x,
                                                chronvs_ui_hex_offsets[4].y - 72, false);
@@ -788,17 +888,18 @@ static void create_quick_settings(void) {
     lv_obj_add_event_cb(weather_button,weather_event,LV_EVENT_CLICKED,NULL);
     weather_symbol = lv_obj_create(weather_button);
     lv_obj_remove_style_all(weather_symbol);
-    lv_obj_set_size(weather_symbol,30,30);
-    lv_obj_align(weather_symbol,LV_ALIGN_CENTER,0,-12);
+    lv_obj_set_size(weather_symbol, CHRONVS_PX(30), CHRONVS_PX(30));
+    lv_obj_align(weather_symbol, LV_ALIGN_CENTER, 0, CHRONVS_PX(-12));
     lv_obj_clear_flag(weather_symbol,LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(weather_symbol,LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(weather_symbol,weather_symbol_draw,LV_EVENT_DRAW_MAIN,NULL);
     weather_label = lv_label_create(weather_button);
     lv_label_set_text(weather_label,"CLIMA");
-    lv_obj_set_style_text_font(weather_label,&lv_font_montserrat_12,0);
+    lv_obj_set_style_text_font(weather_label,SHORTCUT_FONT,0);
     lv_obj_set_style_text_color(weather_label,lv_color_hex(COLOR_TEXT),0);
     lv_obj_center(weather_label);
 
+#ifndef CHRONVS_COMPACT_C3
     static const uint8_t placeholder_indices[] = {
 #ifdef CHRONVS_BRIGHTNESS_CONTINUOUS_REFERENCE
         5,
@@ -812,6 +913,17 @@ static void create_quick_settings(void) {
                           chronvs_ui_hex_offsets[placeholder_indices[index]].x,
                           chronvs_ui_hex_offsets[placeholder_indices[index]].y - 72, false);
     }
+#else
+    settings_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[6].x,
+                                        chronvs_ui_hex_offsets[6].y - 72, true);
+    lv_obj_add_flag(settings_button, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_event_cb(settings_button, settings_event, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *settings_glyph = lv_label_create(settings_button);
+    lv_label_set_text(settings_glyph, LV_SYMBOL_SETTINGS);
+    lv_obj_set_style_text_font(settings_glyph, CHRONVS_FONT_24, 0);
+    lv_obj_set_style_text_color(settings_glyph, lv_color_hex(COLOR_TEXT), 0);
+    lv_obj_center(settings_glyph);
+#endif
 
 #ifdef CHRONVS_PANEL_NO_CONTENT
     omit_panel_labels(settings_panel);
@@ -901,7 +1013,7 @@ static void clock_touch_event(lv_event_t *event) {
         lv_indev_get_point(lv_indev_get_act(), &point);
         const int16_t dx = point.x - gesture_start_x;
         const int16_t dy = point.y - gesture_start_y;
-        if (dy < -MENU_DRAG_SLOP && -dy > (dx < 0 ? -dx : dx) + 12) {
+        if (dy < -MENU_DRAG_SLOP && -dy > (dx < 0 ? -dx : dx) + CHRONVS_PX(12)) {
             const int16_t height = lv_disp_get_ver_res(NULL);
             int16_t distance = -dy;
             if (distance > height / APP_SWIPE_FOLLOW_GAIN) {
@@ -913,14 +1025,14 @@ static void clock_touch_event(lv_event_t *event) {
             mark_activity();
         }
         else if (gesture_start_y <= MENU_EDGE_START_Y &&
-                 dy > MENU_DRAG_SLOP && dx < dy + 30 && dx > -dy - 30) {
+                 dy > MENU_DRAG_SLOP && dx < dy + CHRONVS_PX(30) && dx > -dy - CHRONVS_PX(30)) {
             if (!menu_dragging) begin_menu_drag(true);
             menu_dragging = true;
             menu_open = true;
             place_menu_at(point.y * MENU_OPEN_FOLLOW_GAIN - menu_height());
             mark_activity();
         }
-        else if (dx > 45 || dx < -45) {
+        else if (dx > CHRONVS_PX(45) || dx < -CHRONVS_PX(45)) {
             clock_swipe_candidate = false;
         }
     }
@@ -942,7 +1054,7 @@ static void clock_touch_event(lv_event_t *event) {
         }
         else if (menu_dragging) {
             lv_indev_get_point(lv_indev_get_act(), &point);
-            lv_obj_set_y(settings_panel,
+            menu_set_y(settings_panel,
                          clamp_menu_y(point.y * MENU_OPEN_FOLLOW_GAIN -
                                       menu_height()));
             if (point.y >= MENU_OPEN_COMMIT_DISTANCE) {
@@ -1003,6 +1115,14 @@ void chronvs_system_ui_init(lv_obj_t *touch_surface,
 bool chronvs_system_ui_display_is_off(void) {
     return display_state == DISPLAY_OFF;
 }
+#ifdef CHRONVS_COMPACT_C3
+bool chronvs_system_ui_display_is_active(void) {
+    return display_state == DISPLAY_ACTIVE;
+}
+void chronvs_system_ui_display_sleep(void) {
+    if (!menu_open && !menu_dragging) set_display_state(DISPLAY_OFF);
+}
+#endif
 
 #ifdef CHRONVS_PANEL_AUTOTEST
 chronvs_ui_panel_probe_t chronvs_system_ui_panel_probe(void) {

@@ -14,7 +14,11 @@ static uint32_t revision;
 bool chronvs_Notas_init(void) {
     if (initialized) return true;
     if (!notes) notes = heap_caps_calloc(Notas_NOTE_LIMIT, sizeof(*notes),
+#ifdef CHRONVS_COMPACT_C3
+                                        MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+#else
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#endif
     if (!notes) return false;
     if (nvs_open("mnemo", NVS_READWRITE, &storage) != ESP_OK) return false;
     for (unsigned i = 0; i < Notas_NOTE_LIMIT; ++i) {

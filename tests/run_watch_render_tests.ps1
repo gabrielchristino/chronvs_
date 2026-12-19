@@ -1,9 +1,32 @@
+param([switch]$Compact)
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
     New-Item -ItemType Directory -Force '.pio/host-tests' | Out-Null
     $lvglRoot = '.vendor-reference/example/ESP-IDF-5.3.2/ESP32-S3-Touch-LCD-1.46-Test/components/lvgl__lvgl'
     $sources = @(rg --files "$lvglRoot/src" -g '*.c')
+    if ($Compact) {
+        $exe = '.pio/host-tests/watch-render-compact.exe'
+        $arguments = @('-std=c11', '-O2', '-DLV_ASSERT_HANDLER=abort();', '-include', 'stdlib.h',
+            '-DLV_CONF_INCLUDE_SIMPLE', '-DCHRONVS_COMPACT_C3', '-I', 'src/c3',
+            '-I', 'src', '-I', 'tests/Relogio_stubs', '-I', $lvglRoot, 'tests/watch_render_test.c') +
+            $sources + @('-Wl,--wrap=lv_draw_mask_radius_init', '-lm', '-o', $exe)
+        ($arguments | ForEach-Object { '"' + $_.Replace('\','/') + '"' }) |
+            Set-Content '.pio/host-tests/watch-render-compact.rsp'
+        & gcc '@.pio/host-tests/watch-render-compact.rsp'
+        if ($LASTEXITCODE) { throw 'Compact watch render compilation failed' }
+        $cached = '.pio/host-tests/watch-cached-compact.rgb565'
+        $vector = '.pio/host-tests/watch-vector-compact.rgb565'
+        & "./$exe" $cached
+        if ($LASTEXITCODE) { throw 'Compact cache draw failed' }
+        & "./$exe" $vector vector
+        if ($LASTEXITCODE) { throw 'Compact vector draw failed' }
+        if ((Get-FileHash $cached).Hash -ne (Get-FileHash $vector).Hash) {
+            throw 'Compact watch pixels differ from vector drawing'
+        }
+        Write-Output 'Compact watch pixels match the vector drawing.'
+        return
+    }
     $results = @()
     foreach ($size in @(4, 8)) {
         $exe = ".pio/host-tests/watch-render-$size.exe"

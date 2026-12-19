@@ -8,6 +8,9 @@
 typedef enum { LIST, HOUR, MINUTE, DAYS, DETAIL } alarm_view_t;
 static lv_obj_t *surface, *timer_text, *value_text, *arc, *error_text, *create_button;
 static lv_obj_t *alarm_list;
+#ifdef CHRONVS_COMPACT_C3
+static uint32_t shown_phone_alarm_revision;
+#endif
 static unsigned page, selected;
 static alarm_view_t view;
 static uint8_t hour, minute, days;
@@ -72,7 +75,7 @@ static void arc_changed(lv_event_t *e) {
     /* Text is coalesced by the app's 20 ms UI timer. */
 }
 static void title(const char *text) {
-    lv_obj_t *label = chronvs_Relogio_label(surface, text, 34, &lv_font_montserrat_24);
+    lv_obj_t *label = chronvs_Relogio_label(surface, text, 34, CHRONVS_FONT_24);
     lv_obj_set_style_text_color(label, lv_color_hex(0xF2B84B), 0);
 }
 static void make_days(bool editable) {
@@ -91,8 +94,8 @@ static void rebuild(void) {
     if (page == 1) {
         title("Timer");
         if (chronvs_timer_running()) {
-            timer_text = chronvs_Relogio_label(surface, "", 150, &lv_font_montserrat_48);
-            chronvs_Relogio_label(surface, "EM CONTAGEM", 112, &lv_font_montserrat_12);
+            timer_text = chronvs_Relogio_label(surface, "", 150, CHRONVS_FONT_48);
+            chronvs_Relogio_label(surface, "EM CONTAGEM", 112, CHRONVS_FONT_12);
             chronvs_Relogio_action(surface, "Cancelar", 0, 264, CHRONVS_UI_ACTION_WIDTH, true, timer_action, 0);
         } else {
             const unsigned values[] = {1,5,10,15,30,60,120};
@@ -106,14 +109,19 @@ static void rebuild(void) {
     }
     if (view == LIST) {
         title("Alarmes");
-        unsigned count = 0;
-        for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) if (chronvs_alarm_get(i)) ++count;
-        if (!count) chronvs_Relogio_label(surface, "Nenhum alarme", 170, &lv_font_montserrat_18);
+        unsigned local_count = 0;
+        bool any = false;
+        for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) {
+            if (!chronvs_alarm_get(i)) continue;
+            any = true;
+            if (i < CHRONVS_LOCAL_ALARM_LIMIT) ++local_count;
+        }
+        if (!any) chronvs_Relogio_label(surface, "Nenhum alarme", 170, CHRONVS_FONT_18);
         lv_obj_t *list = lv_obj_create(surface);
         alarm_list = list;
         lv_obj_remove_style_all(list);
-        lv_obj_set_size(list, 260, 205);
-        lv_obj_align(list, LV_ALIGN_TOP_MID, 0, 88);
+        lv_obj_set_size(list, CHRONVS_PX(260), CHRONVS_PX(205));
+        lv_obj_align(list, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(88));
         lv_obj_set_scroll_dir(list, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
         lv_obj_add_flag(list, LV_OBJ_FLAG_EVENT_BUBBLE);
@@ -122,28 +130,29 @@ static void rebuild(void) {
             const chronvs_alarm_t *alarm = chronvs_alarm_get(i);
             if (!alarm) continue;
             char text[24];
-            snprintf(text, sizeof(text), "%02u:%02u", alarm->hour, alarm->minute);
+            snprintf(text, sizeof(text), "%02u:%02u%s", alarm->hour, alarm->minute,
+                     i >= CHRONVS_LOCAL_ALARM_LIMIT ? "  Celular" : "");
             chronvs_Relogio_button(list, text, 0, row++ * 64, 248, 56, open_alarm, i);
         }
         lv_obj_t *new_button = chronvs_Relogio_action(surface, "Novo alarme", 0, 314, 180, false, open_alarm, -1);
-        if (count == CHRONVS_ALARM_LIMIT) {
+        if (local_count == CHRONVS_LOCAL_ALARM_LIMIT) {
             lv_obj_add_state(new_button, LV_STATE_DISABLED);
-            chronvs_Relogio_label(surface, "Limite de 12 alarmes", 370, &lv_font_montserrat_12);
+            chronvs_Relogio_label(surface, "Limite de 12 alarmes", 370, CHRONVS_FONT_12);
         }
     } else if (view == HOUR || view == MINUTE) {
         title(view == HOUR ? "Escolha a hora" : "Escolha o minuto");
         arc = lv_arc_create(surface);
-        lv_obj_set_size(arc, 260, 260);
-        lv_obj_align(arc, LV_ALIGN_TOP_MID, 0, 82);
+        lv_obj_set_size(arc, CHRONVS_PX(260), CHRONVS_PX(260));
+        lv_obj_align(arc, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(82));
         lv_arc_set_rotation(arc, 135);
         lv_arc_set_bg_angles(arc, 0, 270);
         lv_arc_set_range(arc, 0, view == HOUR ? 23 : 59);
         lv_arc_set_value(arc, view == HOUR ? hour : minute);
         chronvs_ui_style_arc(arc);
         lv_obj_add_event_cb(arc, arc_changed, LV_EVENT_VALUE_CHANGED, NULL);
-        value_text = chronvs_Relogio_label(surface, "", 176, &lv_font_montserrat_48);
-        chronvs_Relogio_label(surface, view == HOUR ? "00 - 23" : "00 - 59", 238, &lv_font_montserrat_12);
-        chronvs_Relogio_label(surface, "Deslize para cima", 370, &lv_font_montserrat_12);
+        value_text = chronvs_Relogio_label(surface, "", 176, CHRONVS_FONT_48);
+        chronvs_Relogio_label(surface, view == HOUR ? "00 - 23" : "00 - 59", 238, CHRONVS_FONT_12);
+        chronvs_Relogio_label(surface, "Deslize para cima", 370, CHRONVS_FONT_12);
     } else {
         if (view == DETAIL) {
             const chronvs_alarm_t *alarm = chronvs_alarm_get(selected);
@@ -153,6 +162,15 @@ static void rebuild(void) {
         char text[24];
         snprintf(text, sizeof(text), "%02u:%02u", hour, minute);
         title(text);
+#ifdef CHRONVS_COMPACT_C3
+        if (view == DETAIL && selected >= CHRONVS_LOCAL_ALARM_LIMIT) {
+            if (chronvs_alarm_phone_once(selected))
+                chronvs_Relogio_label(surface, "Uma vez", 170, CHRONVS_FONT_24);
+            else make_days(false);
+            chronvs_Relogio_label(surface, "Edite no Gadgetbridge", 326, CHRONVS_FONT_18);
+            return;
+        }
+#endif
         make_days(view == DAYS);
         create_button = chronvs_Relogio_action(surface, view == DAYS ? "Criar" : "Excluir", 0,
                                             314, CHRONVS_UI_ACTION_WIDTH, view == DETAIL,
@@ -218,6 +236,14 @@ bool chronvs_Relogio_pages_can_swipe_back(lv_obj_t *target) {
 }
 void chronvs_Relogio_pages_refresh(void) {
     if (!page || chronvs_system_ui_display_is_off()) return;
+#ifdef CHRONVS_COMPACT_C3
+    const uint32_t revision = chronvs_alarm_phone_revision();
+    if (page == 2 && (view == LIST || (view == DETAIL && selected >= CHRONVS_LOCAL_ALARM_LIMIT)) &&
+        shown_phone_alarm_revision != revision) {
+        shown_phone_alarm_revision = revision;
+        dirty = true;
+    }
+#endif
     if (page == 1 && previous_running != chronvs_timer_running()) dirty = true;
     if (dirty) rebuild();
     if (timer_text) {

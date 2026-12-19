@@ -10,7 +10,21 @@ static const char *const groups[Notas_KEY_GROUPS] = {
     "+-=", "*/\\", "_@", "#$%", "&|~^`"
 };
 
-static unsigned width(unsigned char c) { return c < 128 ? 1 : 2; }
+static unsigned width(unsigned char c) { return c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4; }
+
+/* Accepted multi-byte forms: Latin-1 letters (C3 xx), the symbol block
+ * U+2000-U+2FFF (E2 xx xx) and the emoji plane U+1F000-U+1FFFF (F0 9F xx xx).
+ * Returns the sequence length, or 0 when the bytes are not one of these. */
+static unsigned sequence(const unsigned char *s, size_t available) {
+    const unsigned n = width(s[0]);
+    if (n == 1 || n > available) return 0;
+    if (n == 2 && s[0] != 0xC3) return 0;
+    if (n == 3 && s[0] != 0xE2) return 0;
+    if (n == 4 && (s[0] != 0xF0 || s[1] != 0x9F)) return 0;
+    for (unsigned i = 1; i < n; ++i)
+        if (s[i] < 0x80 || s[i] > 0xBF) return 0;
+    return n;
+}
 
 bool Notas_text_valid(const char *text, size_t capacity) {
     unsigned count = 0;
@@ -20,10 +34,10 @@ bool Notas_text_valid(const char *text, size_t capacity) {
         if (++count > Notas_MAX_CHARS) return false;
         if (c < 128) { if (c != '\n' && (c < 32 || c > 126)) return false; }
         else {
-            /* The keyboard repertoire is Latin-1, encoded canonically in UTF-8. */
-            if (c != 0xC3 || i >= capacity || (unsigned char)text[i] < 0x80 ||
-                (unsigned char)text[i] > 0xBF) return false;
-            ++i;
+            /* Latin-1 letters from the keyboard, plus emoji from the reply panel. */
+            const unsigned n = sequence((const unsigned char *)text + i - 1, capacity - i + 1);
+            if (!n) return false;
+            i += n - 1;
         }
     }
     return false;

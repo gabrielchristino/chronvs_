@@ -1,5 +1,18 @@
 cmake_minimum_required(VERSION 3.16.0)
 
+option(CHRONVS_C3 "Build for the ESP32-2424S012C" OFF)
+if(CHRONVS_C3)
+    set(SDKCONFIG_DEFAULTS "${CMAKE_SOURCE_DIR}/sdkconfig.c3.defaults")
+    include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+    idf_build_set_property(DEPENDENCIES_LOCK "${CMAKE_SOURCE_DIR}/dependencies.c3.lock")
+    project(chronvs_c3)
+    idf_component_get_property(chronvs_lvgl lvgl__lvgl COMPONENT_LIB)
+    target_compile_definitions(${chronvs_lvgl} PUBLIC
+        LV_KCONFIG_IGNORE
+        LV_CONF_PATH=${CMAKE_SOURCE_DIR}/src/c3/lv_conf.h)
+    return()
+endif()
+
 option(CHRONVS_TAILTINY "Build the dedicated headless TailTiny runtime" OFF)
 if(CHRONVS_TAILTINY)
     if(NOT EXISTS "${CMAKE_SOURCE_DIR}/.vendor-tailtiny/components/tailtiny/CMakeLists.txt")

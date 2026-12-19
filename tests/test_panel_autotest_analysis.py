@@ -8,15 +8,23 @@ analyze = runpy.run_path(str(Path(__file__).resolve().parents[1] /
                             "scripts/analyze_panel_autotest.py"))["summarize"]
 
 
-def run_lines():
+def run_lines(include_scroll=False):
     gestures = ("quick_open", "quick_close", "quick_cancel_open", "launcher_open",
                 "launcher_cancel_close", "launcher_close", "launcher_cancel_open")
+    if include_scroll:
+        gestures += ("launcher_scroll_up", "launcher_scroll_down")
     lines = []
+    index = 0
     for repeat in range(1, 4):
         for speed in ("slow", "fast"):
             for name in gestures:
-                lines.append(f"I (0) panel_test: RESULT n={len(lines)+1} name={name} "
-                             f"speed={speed} repeat={repeat} pass=1 preferences_ok=1 frames=2 "
+                index += 1
+                if include_scroll:
+                    samples = ",".join(["100"] * 19 + ["150"])
+                    lines.append(f"I (0) panel_test: FRAME_US n={index} values={samples}")
+                lines.append(f"I (0) panel_test: RESULT n={index} name={name} "
+                             f"speed={speed} repeat={repeat} pass=1 preferences_ok=1 "
+                             f"frames={20 if include_scroll else 2} "
                              "render_avg_us=100 flush_avg_us=20 frame_max_us=150 "
                              "touch_gap_max_ms=10 press_ms=300")
     return lines
@@ -36,6 +44,16 @@ class PanelAnalysisTests(unittest.TestCase):
         report = self.report(run_lines() + [DONE])
         self.assertTrue(report["complete"])
         self.assertEqual(len(report["groups"]), 14)
+
+    def test_compact_run_checks_scroll_and_frame_samples(self):
+        lines = run_lines(include_scroll=True)
+        done = DONE.replace("42", "54")
+        report = self.report(lines + [done])
+        self.assertTrue(report["complete"])
+        scroll = report["groups"]["launcher_scroll_up/slow"]
+        self.assertEqual(scroll["frame_p95_us"], 100)
+        self.assertEqual(scroll["frame_max_us"], 150)
+        self.assertFalse(self.report(lines[1:] + [done])["complete"])
 
     def test_missing_done_or_result(self):
         self.assertFalse(self.report(run_lines())["complete"])

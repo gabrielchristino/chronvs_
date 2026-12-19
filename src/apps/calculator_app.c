@@ -62,7 +62,7 @@ static void update_display(void) {
     }
     lv_label_set_text(display, *text ? text : "0");
     lv_obj_set_style_text_font(display,
-        calculation_error ? &lv_font_montserrat_18 : &lv_font_montserrat_24, 0);
+        calculation_error ? CHRONVS_FONT_18 : CHRONVS_FONT_24, 0);
 }
 
 static void key_event(lv_event_t *event) {
@@ -107,8 +107,8 @@ static void key_event(lv_event_t *event) {
 static void draw_icon(lv_event_t *event) {
     lv_area_t area;
     lv_obj_get_coords(lv_event_get_target(event), &area);
-    const int x = area.x1 + (lv_area_get_width(&area) - 36) / 2;
-    const int y = area.y1 + (lv_area_get_height(&area) - 36) / 2;
+    const int x = area.x1 + (lv_area_get_width(&area) - CHRONVS_PX(36)) / 2;
+    const int y = area.y1 + (lv_area_get_height(&area) - CHRONVS_PX(36)) / 2;
     lv_draw_ctx_t *context = lv_event_get_draw_ctx(event);
     /* Open mathematical marks give this app a silhouette unlike a page. */
     static const lv_point_t strokes[][2] = {
@@ -119,12 +119,12 @@ static void draw_icon(lv_event_t *event) {
     };
     lv_draw_line_dsc_t line;
     lv_draw_line_dsc_init(&line);
-    line.width = 3;
+    line.width = CHRONVS_PX(3);
     line.round_start = line.round_end = true;
     for (unsigned i = 0; i < sizeof(strokes) / sizeof(strokes[0]); ++i) {
         line.color = lv_color_hex(i < 2 || i >= 5 ? CHRONVS_UI_ACCENT : CHRONVS_UI_TEXT);
-        lv_point_t start = {x + strokes[i][0].x, y + strokes[i][0].y};
-        lv_point_t end = {x + strokes[i][1].x, y + strokes[i][1].y};
+        lv_point_t start = {x + CHRONVS_PX(strokes[i][0].x), y + CHRONVS_PX(strokes[i][0].y)};
+        lv_point_t end = {x + CHRONVS_PX(strokes[i][1].x), y + CHRONVS_PX(strokes[i][1].y)};
         lv_draw_line(context, &line, &start, &end);
     }
 }
@@ -142,10 +142,10 @@ static lv_obj_t *create(lv_obj_t *parent) {
     lv_obj_t *root = lv_obj_create(parent);
     chronvs_Relogio_surface(root);
 
-    display = chronvs_Relogio_label(root, "0", 44, &lv_font_montserrat_24);
-    lv_obj_set_width(display, 240);
-    lv_obj_set_height(display, 29);
-    lv_obj_align(display, LV_ALIGN_TOP_MID, 0, 44);
+    display = chronvs_Relogio_label(root, "0", 44, CHRONVS_FONT_24);
+    lv_obj_set_width(display, CHRONVS_PX(240));
+    lv_obj_set_height(display, CHRONVS_PX(29));
+    lv_obj_align(display, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(44));
     lv_obj_set_style_text_align(display, LV_TEXT_ALIGN_RIGHT, 0);
     lv_label_set_long_mode(display, LV_LABEL_LONG_CLIP);
 

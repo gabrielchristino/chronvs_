@@ -36,10 +36,10 @@ static void draw_pending(lv_event_t *event) {
     const unsigned char *text = (const unsigned char *)editor.text + offset;
     uint32_t character = text[0] < 128 ? text[0] : ((text[0] & 31u) << 6) | (text[1] & 63u);
     lv_coord_t width = lv_font_get_glyph_width(&chronvs_Notas_font, character, 0);
-    lv_point_t start = {area.x1 + position.x, area.y1 + position.y + 23};
+    lv_point_t start = {area.x1 + position.x, area.y1 + position.y + lv_font_get_line_height(&chronvs_Notas_font) - 1};
     lv_point_t end = {start.x + (width > 1 ? width - 1 : 1), start.y};
     lv_draw_line_dsc_t line; lv_draw_line_dsc_init(&line);
-    line.color = lv_color_hex(CHRONVS_UI_ACCENT); line.width = 2;
+    line.color = lv_color_hex(CHRONVS_UI_ACCENT); line.width = CHRONVS_PX(2);
     lv_draw_line(lv_event_get_draw_ctx(event), &line, &start, &end);
 }
 
@@ -69,15 +69,15 @@ static lv_obj_t *label(lv_obj_t *parent, const char *text, int x, int y, int wid
     lv_obj_t *obj = lv_label_create(parent);
     lv_obj_set_style_text_color(obj, lv_color_hex(CHRONVS_UI_TEXT), 0);
     lv_label_set_text(obj, text);
-    if (width) lv_obj_set_width(obj, width);
-    lv_obj_set_pos(obj, x, y);
+    if (width) lv_obj_set_width(obj, CHRONVS_PX(width));
+    lv_obj_set_pos(obj, CHRONVS_PX(x), CHRONVS_PX(y));
     return obj;
 }
 static lv_obj_t *button(lv_obj_t *parent, const char *text, int x, int y, int w, int h,
                         lv_event_cb_t cb, intptr_t value, bool outline) {
     lv_obj_t *obj = lv_btn_create(parent);
     chronvs_ui_style_control(obj, outline);
-    lv_obj_set_size(obj, w, h); lv_obj_set_pos(obj, x, y);
+    lv_obj_set_size(obj, CHRONVS_PX(w), CHRONVS_PX(h)); lv_obj_set_pos(obj, CHRONVS_PX(x), CHRONVS_PX(y));
     lv_obj_clear_flag(obj, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_obj_add_event_cb(obj, cb, LV_EVENT_ALL, (void *)value);
     lv_obj_t *caption = lv_label_create(obj);
@@ -88,10 +88,10 @@ static void new_page(void) {
     if (page) lv_obj_del(page);
     textarea = status = keyboard = shift_key = dialog = NULL;
     page = lv_obj_create(root); lv_obj_remove_style_all(page);
-    lv_obj_set_size(page, 412, 412);
+    lv_obj_set_size(page, CHRONVS_SCREEN_SIZE, CHRONVS_SCREEN_SIZE);
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *title = label(page, "Notas", 140, 34, 132);
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_font(title, CHRONVS_FONT_24, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(CHRONVS_UI_ACCENT), 0);
     lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
 }
@@ -118,7 +118,7 @@ static void show_list(void) {
     new_page();
     bool ready = chronvs_Notas_init();
     lv_obj_t *list = lv_obj_create(page); lv_obj_remove_style_all(list);
-    lv_obj_set_pos(list, 66, 90); lv_obj_set_size(list, 280, 210);
+    lv_obj_set_pos(list, CHRONVS_PX(66), CHRONVS_PX(90)); lv_obj_set_size(list, CHRONVS_PX(280), CHRONVS_PX(210));
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
     unsigned order[Notas_NOTE_LIMIT], count = 0;
@@ -139,7 +139,7 @@ static void show_list(void) {
                                row_event, order[i], false);
         lv_obj_t *caption = lv_obj_get_child(row, 0);
         lv_obj_set_style_text_font(caption, &chronvs_Notas_font, 0);
-        lv_obj_set_width(caption, 244); lv_label_set_long_mode(caption, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(caption, CHRONVS_PX(244)); lv_label_set_long_mode(caption, LV_LABEL_LONG_DOT);
         lv_obj_center(caption);
     }
     if (!count) {
@@ -150,7 +150,7 @@ static void show_list(void) {
     if (!ready || count == Notas_NOTE_LIMIT) lv_obj_add_state(create, LV_STATE_DISABLED);
     char count_text[32]; snprintf(count_text, sizeof(count_text), "%u / %u notas", count, Notas_NOTE_LIMIT);
     lv_obj_t *counter = label(page, count_text, 136, 376, 140);
-    lv_obj_set_style_text_font(counter, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(counter, CHRONVS_FONT_12, 0);
     lv_obj_set_style_text_align(counter, LV_TEXT_ALIGN_CENTER, 0);
     chronvs_ui_app_input_bind(page, &input_state);
 }
@@ -165,9 +165,11 @@ static void update_editor(bool text_changed) {
         lv_label_get_letter_pos(lv_textarea_get_label(textarea), editor.cursor, &position);
         int scroll = lv_obj_get_scroll_y(textarea);
         int height = lv_obj_get_content_height(textarea);
+        const int line_height = lv_font_get_line_height(&chronvs_Notas_font);
+        const int line_step = line_height + CHRONVS_PX(1);
         if (position.y < scroll) scroll = position.y;
-        else if (position.y + 24 > scroll + height)
-            scroll = ((position.y + 24 - height + 24) / 25) * 25;
+        else if (position.y + line_height > scroll + height)
+            scroll = ((position.y + line_height - height + line_step - 1) / line_step) * line_step;
         lv_obj_scroll_to_y(textarea, scroll, LV_ANIM_OFF);
     }
     char message[64];
@@ -201,7 +203,7 @@ static void text_event(lv_event_t *event) {
         update_editor(false);
         lv_obj_scroll_to_y(textarea, start_scroll, LV_ANIM_OFF);
     } else if (code == LV_EVENT_PRESSING) {
-        if (abs(point.x-text_start.x) > 10 || abs(point.y-text_start.y) > 10) text_dragged = true;
+        if (abs(point.x-text_start.x) > CHRONVS_PX(10) || abs(point.y-text_start.y) > CHRONVS_PX(10)) text_dragged = true;
     } else if (code == LV_EVENT_RELEASED) {
         if (!text_dragged && !reading) {
             lv_obj_t *text_label = lv_textarea_get_label(textarea);
@@ -221,7 +223,7 @@ static void toolbar_event(lv_event_t *event) {
         Notas_editor_confirm(&editor); reading = !reading;
         if (reading) lv_obj_add_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_height(textarea, reading ? 218 : 112);
+        lv_obj_set_height(textarea, CHRONVS_PX(reading ? 218 : 112));
         update_editor(true);
     } else if (action == 3) {
         Notas_editor_shift(&editor); update_editor(false);
@@ -243,7 +245,7 @@ static void delete_event(lv_event_t *event) {
     }
     if (action == 2) { lv_obj_del(dialog); dialog = NULL; return; }
     Notas_editor_confirm(&editor);
-    dialog = lv_obj_create(page); lv_obj_remove_style_all(dialog); lv_obj_set_size(dialog, 412, 412);
+    dialog = lv_obj_create(page); lv_obj_remove_style_all(dialog); lv_obj_set_size(dialog, CHRONVS_SCREEN_SIZE, CHRONVS_SCREEN_SIZE);
     lv_obj_set_style_bg_color(dialog, lv_color_hex(CHRONVS_UI_PANEL), 0);
     lv_obj_set_style_bg_opa(dialog, LV_OPA_COVER, 0);
     lv_obj_t *message = label(dialog, "Excluir esta nota?", 76, 148, 260);
@@ -260,18 +262,18 @@ static void open_editor(int index) {
     button(page, LV_SYMBOL_TRASH, 286, 42, 36, 36, delete_event, 0, true);
     button(page, LV_SYMBOL_KEYBOARD, 90, 42, 36, 36, toolbar_event, 2, true);
     status = label(page, "", 110, 66, 192);
-    lv_obj_set_style_text_font(status, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_font(status, CHRONVS_FONT_12, 0);
     lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_CENTER, 0);
     textarea = lv_textarea_create(page); lv_obj_remove_style_all(textarea);
-    lv_obj_set_pos(textarea, 66, 82); lv_obj_set_size(textarea, 280, 112);
-    lv_obj_set_style_pad_all(textarea, 6, 0);
+    lv_obj_set_pos(textarea, CHRONVS_PX(66), CHRONVS_PX(82)); lv_obj_set_size(textarea, CHRONVS_PX(280), CHRONVS_PX(112));
+    lv_obj_set_style_pad_all(textarea, CHRONVS_PX(6), 0);
     lv_obj_set_style_text_font(textarea, &chronvs_Notas_font, 0);
     lv_obj_set_style_text_color(textarea, lv_color_hex(CHRONVS_UI_TEXT), 0);
     lv_obj_set_style_text_line_space(textarea, 1, 0);
-    lv_obj_set_style_border_width(textarea, 1, 0);
+    lv_obj_set_style_border_width(textarea, CHRONVS_PX(1), 0);
     lv_obj_set_style_border_color(textarea, lv_color_hex(CHRONVS_UI_SURFACE), 0);
-    lv_obj_set_style_radius(textarea, 10, 0);
-    lv_obj_set_style_border_width(textarea, 2, LV_PART_CURSOR);
+    lv_obj_set_style_radius(textarea, CHRONVS_PX(10), 0);
+    lv_obj_set_style_border_width(textarea, CHRONVS_PX(2), LV_PART_CURSOR);
     lv_obj_set_style_border_side(textarea, LV_BORDER_SIDE_LEFT, LV_PART_CURSOR);
     lv_obj_set_style_border_color(textarea, lv_color_hex(CHRONVS_UI_ACCENT), LV_PART_CURSOR);
     lv_obj_set_style_anim_time(textarea, 0, LV_PART_CURSOR);
@@ -283,7 +285,7 @@ static void open_editor(int index) {
     lv_obj_clear_flag(textarea, LV_OBJ_FLAG_SCROLL_ELASTIC | LV_OBJ_FLAG_SCROLL_MOMENTUM);
     lv_obj_add_event_cb(textarea, text_event, LV_EVENT_ALL, NULL);
     keyboard = lv_obj_create(page); lv_obj_remove_style_all(keyboard);
-    lv_obj_set_pos(keyboard, 54, 204); lv_obj_set_size(keyboard, 304, 188);
+    lv_obj_set_pos(keyboard, CHRONVS_PX(54), CHRONVS_PX(204)); lv_obj_set_size(keyboard, CHRONVS_PX(304), CHRONVS_PX(188));
     lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_SCROLLABLE);
     for (unsigned i = 0; i < Notas_LETTER_KEYS; ++i) {
         int row = i / 6;
@@ -291,21 +293,21 @@ static void open_editor(int index) {
         lv_obj_t *key = button(keyboard, "", (row == 2 ? 26 : 0)+column*52, row*48,
                                44, 44, key_event, i, false);
         lv_obj_t *caption = lv_obj_get_child(key, 0);
-        lv_obj_set_style_text_font(caption, &lv_font_montserrat_18, 0);
+        lv_obj_set_style_text_font(caption, CHRONVS_FONT_18, 0);
         lv_obj_t *sub = lv_label_create(key);
-        lv_obj_set_style_text_font(sub, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_font(sub, CHRONVS_FONT_12, 0);
         lv_label_set_text(sub, "");
     }
     shift_key = button(keyboard, LV_SYMBOL_UP, 78, 96, 44, 44, toolbar_event, 3, true);
     lv_obj_t *punctuation = button(keyboard, ".,?!", 130, 96, 44, 44, key_event, 13, false);
-    lv_obj_set_style_text_font(punctuation, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(punctuation, CHRONVS_FONT_14, 0);
     lv_obj_t *social = button(keyboard, "@#&", 182, 96, 44, 44, key_event, 14, false);
-    lv_obj_set_style_text_font(social, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(social, CHRONVS_FONT_14, 0);
     button(keyboard, LV_SYMBOL_BACKSPACE, 234, 96, 44, 44, toolbar_event, 0, true);
     button(keyboard, "_", 78, 144, 44, 44, toolbar_event, 4, true);
     button(keyboard, LV_SYMBOL_NEW_LINE, 130, 144, 44, 44, toolbar_event, 1, true);
     lv_obj_t *mode = button(keyboard, "#+=", 182, 144, 44, 44, toolbar_event, 5, true);
-    lv_obj_set_style_text_font(mode, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(mode, CHRONVS_FONT_14, 0);
     update_editor(true);
     chronvs_ui_app_input_bind(page, &input_state);
 }
@@ -319,12 +321,12 @@ static void update_keys(void) {
         lv_obj_t *caption = lv_obj_get_child(key, 0), *sub = lv_obj_get_child(key, 1);
         const char *text = symbols ? marks[i] : shifted ? upper[i] : letters[i];
         if (strcmp(lv_label_get_text(caption), text)) lv_label_set_text(caption, text);
-        lv_obj_set_style_text_font(caption, symbols ? &lv_font_montserrat_12 : &lv_font_montserrat_18, 0);
-        lv_obj_align(caption, !symbols && i >= 3 ? LV_ALIGN_TOP_MID : LV_ALIGN_CENTER, 0, !symbols && i >= 3 ? 3 : 0);
+        lv_obj_set_style_text_font(caption, symbols ? CHRONVS_FONT_12 : CHRONVS_FONT_18, 0);
+        lv_obj_align(caption, !symbols && i >= 3 ? LV_ALIGN_TOP_MID : LV_ALIGN_CENTER, 0, CHRONVS_PX(!symbols && i >= 3 ? 3 : 0));
         char number[2] = {i == 12 ? '0' : (char)('1'+(int)i-3), 0};
         const char *digit = !symbols && i >= 3 ? number : "";
         if (strcmp(lv_label_get_text(sub), digit)) lv_label_set_text(sub, digit);
-        lv_obj_align(sub, LV_ALIGN_BOTTOM_MID, 0, -3);
+        lv_obj_align(sub, LV_ALIGN_BOTTOM_MID, 0, CHRONVS_PX(-3));
     }
     lv_obj_t *mode = lv_obj_get_child(lv_obj_get_child(keyboard, 19), 0);
     const char *mode_text = symbols ? "abc" : "#+=";
@@ -348,21 +350,21 @@ static void poll(lv_timer_t *timer) {
 }
 static void create_icon(lv_obj_t *parent) {
     lv_obj_t *paper = lv_obj_create(parent); lv_obj_remove_style_all(paper);
-    lv_obj_set_size(paper, 28, 36); lv_obj_center(paper);
-    lv_obj_set_style_radius(paper, 4, 0);
-    lv_obj_set_style_border_width(paper, 2, 0);
+    lv_obj_set_size(paper, CHRONVS_PX(28), CHRONVS_PX(36)); lv_obj_center(paper);
+    lv_obj_set_style_radius(paper, CHRONVS_PX(4), 0);
+    lv_obj_set_style_border_width(paper, CHRONVS_PX(2), 0);
     lv_obj_set_style_border_color(paper, lv_color_hex(CHRONVS_UI_ACCENT), 0);
     lv_obj_clear_flag(paper, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     for (unsigned i = 0; i < 3; ++i) {
         lv_obj_t *line = lv_obj_create(paper); lv_obj_remove_style_all(line);
-        lv_obj_set_pos(line, 5, 8+i*7); lv_obj_set_size(line, i == 2 ? 9 : 16, 2);
+        lv_obj_set_pos(line, CHRONVS_PX(5), CHRONVS_PX(8+i*7)); lv_obj_set_size(line, CHRONVS_PX(i == 2 ? 9 : 16), CHRONVS_PX(2));
         lv_obj_set_style_bg_color(line, lv_color_hex(CHRONVS_UI_TEXT), 0);
         lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
         lv_obj_clear_flag(line, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     }
 }
 static lv_obj_t *create(lv_obj_t *parent) {
-    root = lv_obj_create(parent); lv_obj_remove_style_all(root); lv_obj_set_size(root, 412, 412);
+    root = lv_obj_create(parent); lv_obj_remove_style_all(root); lv_obj_set_size(root, CHRONVS_SCREEN_SIZE, CHRONVS_SCREEN_SIZE);
     lv_obj_set_style_bg_color(root, lv_color_hex(CHRONVS_UI_PANEL), 0);
     lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);

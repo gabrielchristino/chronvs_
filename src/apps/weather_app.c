@@ -13,6 +13,9 @@
 #include "ui/weather_icon.h"
 
 static lv_obj_t *temperature, *condition, *apparent, *humidity, *range, *age, *status, *symbol;
+#ifdef CHRONVS_COMPACT_C3
+static lv_obj_t *location, *source;
+#endif
 static lv_timer_t *refresh;
 static chronvs_weather_snapshot_t snapshot;
 static chronvs_weather_state_t shown_state;
@@ -45,7 +48,11 @@ static void render(void) {
         set_text(temperature,text);
         set_text(condition,chronvs_weather_condition(snapshot.weather_code));
         snprintf(text,sizeof(text),"Sensação %.0f°C",snapshot.apparent_temperature_c);
+#ifdef CHRONVS_COMPACT_C3
+        set_text(apparent,snapshot.from_phone ? "" : text);
+#else
         set_text(apparent,text);
+#endif
         snprintf(text,sizeof(text),"Umidade %u%%",snapshot.humidity_percent);
         set_text(humidity,text);
         snprintf(text,sizeof(text),"Mín %.0f°   /   Máx %.0f°",snapshot.minimum_c,snapshot.maximum_c);
@@ -55,10 +62,19 @@ static void render(void) {
         set_text(condition,"Sem dados");
         set_text(apparent,""); set_text(humidity,""); set_text(range,"");
     }
+#ifdef CHRONVS_COMPACT_C3
+    set_text(location, snapshot.from_phone
+        ? (snapshot.location[0] ? snapshot.location : "Celular") : "São Paulo");
+    set_text(source, snapshot.from_phone ? "Gadgetbridge" : "Open-Meteo");
+#endif
     shown_state = chronvs_weather_state();
+#ifdef CHRONVS_COMPACT_C3
+    set_text(status, snapshot.valid ? "" : "Aguardando o celular");
+#else
     set_text(status,shown_state == CHRONVS_WEATHER_FETCHING ? "Atualizando..." :
         shown_state == CHRONVS_WEATHER_ERROR || *chronvs_weather_error() ?
             (snapshot.valid ? "Falha ao atualizar" : chronvs_weather_error()) : "");
+#endif
     lv_obj_invalidate(symbol);
     dirty = false;
 }
@@ -83,7 +99,7 @@ static void poll(lv_timer_t *timer) {
 
 static lv_obj_t *label(lv_obj_t *parent, const char *text, int y, int width, const lv_font_t *font) {
     lv_obj_t *obj = chronvs_Relogio_label(parent,text,y,font);
-    lv_obj_set_width(obj,width);
+    lv_obj_set_width(obj, CHRONVS_PX(width));
     lv_obj_set_style_text_align(obj,LV_TEXT_ALIGN_CENTER,0);
     lv_label_set_long_mode(obj,LV_LABEL_LONG_CLIP);
     return obj;
@@ -92,23 +108,31 @@ static lv_obj_t *label(lv_obj_t *parent, const char *text, int y, int width, con
 static lv_obj_t *create(lv_obj_t *parent) {
     lv_obj_t *root = lv_obj_create(parent);
     chronvs_Relogio_surface(root);
-    lv_obj_t *title = label(root,"CLIMA",34,180,&lv_font_montserrat_24);
+    lv_obj_t *title = label(root,"CLIMA",34,180,CHRONVS_FONT_24);
     lv_obj_set_style_text_color(title,lv_color_hex(CHRONVS_UI_ACCENT),0);
+#ifdef CHRONVS_COMPACT_C3
+    location = label(root,"São Paulo",68,260,&chronvs_Notas_font);
+#else
     label(root,"São Paulo",68,200,&chronvs_Notas_font);
+#endif
     symbol = lv_obj_create(root);
     lv_obj_remove_style_all(symbol);
-    lv_obj_set_size(symbol,56,48);
-    lv_obj_align(symbol,LV_ALIGN_TOP_MID,0,99);
+    lv_obj_set_size(symbol, CHRONVS_PX(56), CHRONVS_PX(48));
+    lv_obj_align(symbol, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(99));
     lv_obj_clear_flag(symbol,LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(symbol,draw_symbol,LV_EVENT_DRAW_MAIN,NULL);
-    temperature = label(root,"--°C",151,280,&lv_font_montserrat_48);
+    temperature = label(root,"--°C",151,280,CHRONVS_FONT_48);
     condition = label(root,"Sem dados",210,300,&chronvs_Notas_font);
     apparent = label(root,"",241,280,&chronvs_Notas_font);
     humidity = label(root,"",266,280,&chronvs_Notas_font);
     range = label(root,"",291,280,&chronvs_Notas_font);
     age = label(root,"Sem dados",324,270,&chronvs_Notas_font);
     status = label(root,"",349,240,&chronvs_Notas_font);
-    label(root,"Open-Meteo",380,140,&lv_font_montserrat_12);
+#ifdef CHRONVS_COMPACT_C3
+    source = label(root,"Open-Meteo",380,165,CHRONVS_FONT_12);
+#else
+    label(root,"Open-Meteo",380,140,CHRONVS_FONT_12);
+#endif
     chronvs_ui_app_input_bind(root,&input);
     refresh = lv_timer_create(poll,250,NULL);
     lv_timer_pause(refresh);
@@ -121,8 +145,12 @@ static void show(void) {
     input.consumed = false;
     chronvs_weather_init();
     chronvs_weather_get_snapshot(&snapshot);
+#ifndef CHRONVS_COMPACT_C3
     /* Reopening during an existing request joins it; never queues a second one. */
     chronvs_weather_request_update();
+#endif
+    /* On the C3, being on screen keeps the Bluetooth link, and each
+     * connection asks Gadgetbridge for the latest reading. */
     lv_timer_resume(refresh);
     poll(refresh);
 }

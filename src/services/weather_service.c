@@ -17,9 +17,11 @@
 
 #define REQUEST_TIMEOUT_US 15000000LL
 static const char *TAG = "weather";
+#ifndef CHRONVS_COMPACT_C3
 static const char *URL = "https://api.open-meteo.com/v1/forecast?latitude=-23.5505&longitude=-46.6333"
     "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code"
     "&daily=temperature_2m_max,temperature_2m_min&timezone=America%2FSao_Paulo&forecast_days=1";
+#endif
 
 /* Fixed-width record, without bool or implicit snapshot padding. */
 typedef struct {
@@ -36,6 +38,7 @@ static chronvs_weather_state_t state;
 static const char *last_error = "";
 static bool initialized, pending;
 
+#ifndef CHRONVS_COMPACT_C3
 static void log_memory(const char *phase) {
     ESP_LOGI(TAG, "%s: internal=%u, largest DMA=%u, PSRAM=%u", phase,
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
@@ -48,6 +51,7 @@ static esp_err_t http_event(esp_http_client_event_t *event) {
     if (event->event_id == HTTP_EVENT_ON_CONNECTED) log_memory("TLS connected");
     return ESP_OK;
 }
+#endif
 #endif
 
 static void load_cache(void) {
@@ -130,6 +134,9 @@ static bool persist(const chronvs_weather_snapshot_t *snapshot) {
     return err == ESP_OK;
 }
 
+#ifndef CHRONVS_COMPACT_C3
+/* The C3 has no PSRAM and too little internal RAM for TLS beside the UI and
+ * Bluetooth: its weather comes only from Gadgetbridge. */
 static int remaining_ms(int64_t deadline) {
     int64_t remaining = deadline - esp_timer_get_time();
     return remaining > 0 ? (int)((remaining + 999) / 1000) : 0;
@@ -137,7 +144,11 @@ static int remaining_ms(int64_t deadline) {
 
 static const char *fetch(chronvs_weather_snapshot_t *snapshot) {
     char *body = heap_caps_malloc(CHRONVS_WEATHER_RESPONSE_LIMIT + 1,
+#ifdef CHRONVS_COMPACT_C3
+                                  MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+#else
                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#endif
     if (!body) return "Memória insuficiente";
     const char *error = "Sem Wi-Fi";
     const int64_t deadline = esp_timer_get_time() + REQUEST_TIMEOUT_US;
@@ -217,6 +228,31 @@ static void finish(const chronvs_weather_snapshot_t *snapshot, const char *error
     xSemaphoreGive(lock);
 }
 
+#endif
+
+#ifdef CHRONVS_COMPACT_C3
+bool chronvs_weather_accept_phone(const chronvs_weather_snapshot_t *snapshot) {
+    if (!initialized || !chronvs_weather_snapshot_valid(snapshot)) return false;
+    xSemaphoreTake(lock, portMAX_DELAY);
+    const bool accept = state != CHRONVS_WEATHER_FETCHING;
+    if (accept) {
+        cached = *snapshot;
+        state = CHRONVS_WEATHER_SUCCESS;
+        pending = true;
+        last_error = "";
+    }
+    xSemaphoreGive(lock);
+    /* Main task: keep the reading across reboots, as the Wi-Fi path did. */
+    if (accept) persist(snapshot);
+    return accept;
+}
+
+bool chronvs_weather_request_update(void) {
+    /* Each Bluetooth window asks Gadgetbridge for weather; nothing to start. */
+    return false;
+}
+#else
+
 static void weather_task(void *argument) {
     (void)argument;
     chronvs_weather_snapshot_t candidate = {0};
@@ -248,3 +284,4 @@ bool chronvs_weather_request_update(void) {
     finish(NULL, "Memória insuficiente");
     return false;
 }
+#endif

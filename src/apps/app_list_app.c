@@ -7,6 +7,9 @@
 
 #include "apps/app_catalog.h"
 #include "lvgl.h"
+#ifdef CHRONVS_COMPACT_C3
+#include "ui/Notas_font.h"
+#endif
 #include "ui/control_style.h"
 #include "ui/app_input.h"
 #include "ui/system_ui.h"
@@ -30,20 +33,22 @@
 #define COLOR_TEXT_DIM    0xB7C0B5
 #define COLOR_ACCENT      0xF2B84B
 
-#define SCREEN_CENTER 206
+#define SCREEN_CENTER CHRONVS_PX(206)
 #define LIST_TOP 0
-#define ROW_HEIGHT 82
-#define ROW_TOP 174
-#define ARC_RADIUS 166
-#define SCREEN_SIZE 412
-#define CLOSE_PULL_COMMIT_DISTANCE 120
-#define CLOSE_PULL_START_Y 60
+#define ROW_HEIGHT CHRONVS_PX(82)
+#define ROW_TOP CHRONVS_PX(174)
+#define ARC_RADIUS CHRONVS_PX(166)
+#define FADE_START CHRONVS_PX(130)
+#define FADE_END CHRONVS_PX(178)
+#define SCREEN_SIZE CHRONVS_SCREEN_SIZE
+#define CLOSE_PULL_COMMIT_DISTANCE CHRONVS_PX(120)
+#define CLOSE_PULL_START_Y CHRONVS_PX(60)
 #define DRAG_FRAME_MS 20
-#define TAP_SLOP 8
+#define TAP_SLOP CHRONVS_PX(8)
 #define SCROLL_TAP_GUARD_MS 150
 #define SCROLL_INPUT_SMOOTH_MS 50
-#define SCROLL_INPUT_MAX_LAG_PX 48
-#define SCROLL_RELEASE_MAX_STEP 16
+#define SCROLL_INPUT_MAX_LAG_PX CHRONVS_PX(48)
+#define SCROLL_RELEASE_MAX_STEP CHRONVS_PX(16)
 #define MAX_APP_ROWS 16
 
 typedef struct {
@@ -209,12 +214,12 @@ static void update_curve(lv_timer_t *timer) {
     if (scroll != rebased) lv_obj_scroll_to_y(list, rebased, LV_ANIM_OFF);
     scroll = rebased;
     for (size_t i = 0; i < row_count; ++i) {
-        int dy = LIST_TOP + lv_obj_get_y(rows[i]) + 32 - scroll - SCREEN_CENTER;
+        int dy = LIST_TOP + lv_obj_get_y(rows[i]) + CHRONVS_PX(32) - scroll - SCREEN_CENTER;
         if (dy < 0) dy = -dy;
         const int clamped = dy > ARC_RADIUS ? ARC_RADIUS : dy;
-        const int x = SCREEN_CENTER - 32 - (int)sqrtf(ARC_RADIUS * ARC_RADIUS - clamped * clamped);
-        lv_opa_t opacity = dy >= 178 ? LV_OPA_TRANSP :
-            dy <= 130 ? LV_OPA_COVER : (178 - dy) * LV_OPA_COVER / 48;
+        const int x = SCREEN_CENTER - CHRONVS_PX(32) - (int)sqrtf(ARC_RADIUS * ARC_RADIUS - clamped * clamped);
+        lv_opa_t opacity = dy >= FADE_END ? LV_OPA_TRANSP :
+            dy <= FADE_START ? LV_OPA_COVER : (FADE_END - dy) * LV_OPA_COVER / (FADE_END - FADE_START);
 #ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST
         if ((cost_mode & CHRONVS_SCROLL_NO_FADE) && opacity) opacity=LV_OPA_COVER;
 #endif
@@ -354,7 +359,7 @@ static void app_list_touch_event(lv_event_t *event) {
         lv_indev_get_point(lv_indev_get_act(), &point);
         const int16_t dy = point.y - gesture_start_y;
         if (gesture_start_y <= CLOSE_PULL_START_Y &&
-            dy > 20) {
+            dy > CHRONVS_PX(20)) {
             close_pull_active = true;
             tap_candidate = false;
             /* Keep the watch stationary underneath; only the launcher moves. */
@@ -420,6 +425,7 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
     lv_obj_set_style_border_width(root, 0, 0);
     lv_obj_set_style_radius(root, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(root, true, 0);
+#ifndef CHRONVS_COMPACT_C3
     chronvs_circle_fill_bind(root,
 #ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST
         &reference_fill
@@ -427,6 +433,7 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
         NULL
 #endif
     );
+#endif
 #ifdef CHRONVS_PANEL_SELECTIVE_CLIP
     chronvs_circle_clip_init(&circle_clip, root);
 #endif
@@ -471,7 +478,7 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
         lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
         lv_obj_set_style_border_width(row, 0, 0);
-        lv_obj_set_size(row, 290, 64);
+        lv_obj_set_size(row, CHRONVS_PX(290), CHRONVS_PX(64));
         lv_obj_set_pos(row, 0, y);
         rows[visible_index] = row;
         row_contexts[visible_index].id = app->id;
@@ -482,15 +489,15 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
 
         lv_obj_t *badge = lv_obj_create(row);
         lv_obj_remove_style_all(badge);
-        lv_obj_set_size(badge, 60, 60);
-        lv_obj_align(badge, LV_ALIGN_LEFT_MID, 2, 0);
+        lv_obj_set_size(badge, CHRONVS_PX(60), CHRONVS_PX(60));
+        lv_obj_align(badge, LV_ALIGN_LEFT_MID, CHRONVS_PX(2), 0);
         lv_obj_set_style_radius(badge, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_color(badge, lv_color_hex(COLOR_PANEL_EDGE), 0);
         lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
         lv_obj_clear_flag(badge, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_t *icon = lv_obj_create(badge);
         lv_obj_remove_style_all(icon);
-        lv_obj_set_size(icon, 44, 44);
+        lv_obj_set_size(icon, CHRONVS_PX(44), CHRONVS_PX(44));
         lv_obj_center(icon);
         lv_obj_clear_flag(icon, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
@@ -500,7 +507,7 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
         else {
             lv_obj_t *fallback = lv_label_create(icon);
             lv_label_set_text(fallback, "?");
-            lv_obj_set_style_text_font(fallback, &lv_font_montserrat_18, 0);
+            lv_obj_set_style_text_font(fallback, CHRONVS_FONT_18, 0);
             lv_obj_set_style_text_color(fallback, lv_color_hex(COLOR_ACCENT), 0);
             lv_obj_center(fallback);
         }
@@ -514,11 +521,15 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
 
         lv_obj_t *name = lv_label_create(row);
         lv_label_set_text(name, app->name != NULL ? app->name : app->id);
-        lv_obj_set_style_text_font(name, &lv_font_montserrat_24, 0);
+#ifdef CHRONVS_COMPACT_C3
+        lv_obj_set_style_text_font(name, &chronvs_Notas_font, 0);
+#else
+        lv_obj_set_style_text_font(name, CHRONVS_FONT_24, 0);
+#endif
         lv_obj_set_style_text_color(name, lv_color_hex(COLOR_TEXT), 0);
         lv_obj_set_width(name, 214);
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-        lv_obj_align(name, LV_ALIGN_LEFT_MID, 76, 0);
+        lv_obj_align(name, LV_ALIGN_LEFT_MID, CHRONVS_PX(76), 0);
 #ifdef CHRONVS_PANEL_SELECTIVE_CLIP
         chronvs_circle_clip_bind(&circle_clip, row, &circle_nodes[visible_index][0], true);
         chronvs_circle_clip_bind(&circle_clip, badge, &circle_nodes[visible_index][1], false);
@@ -530,7 +541,7 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
     if (visible_index == 0) {
         lv_obj_t *empty_label = lv_label_create(root);
         lv_label_set_text(empty_label, "NENHUM APP INSTALADO");
-        lv_obj_set_style_text_font(empty_label, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_font(empty_label, CHRONVS_FONT_12, 0);
         lv_obj_set_style_text_color(empty_label, lv_color_hex(COLOR_TEXT_DIM), 0);
         lv_obj_center(empty_label);
 #ifdef CHRONVS_PANEL_SELECTIVE_CLIP

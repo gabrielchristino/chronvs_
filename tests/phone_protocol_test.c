@@ -1,0 +1,226 @@
+/* Host test for the compact C3 Gadgetbridge (Bangle.js) protocol parsers. */
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "c3/phone_emoji_text.h"
+#include "c3/phone_features.h"
+#include "c3/phone_notification_protocol.h"
+#include "c3/phone_protocol.h"
+#include "c3/phone_time.h"
+
+static int failures;
+#define CHECK(condition) do { if (!(condition)) { \
+    printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); ++failures; } } while (0)
+
+static chronvs_phone_rx_t rx;
+
+/* Feeds a raw stream in BLE-sized chunks and returns the last complete line. */
+static const char *feed(const char *stream) {
+    static char last[4096];
+    last[0] = '\0';
+    for (const char *p = stream; *p; ++p) {
+        const char *line = chronvs_phone_feed(&rx, (uint8_t)*p);
+        if (line) snprintf(last, sizeof(last), "%s", line);
+    }
+    return last;
+}
+
+static bool feature(const char *line, chronvs_phone_feature_t *out) {
+    memset(out, 0x5a, sizeof(*out));
+    return chronvs_phone_feature_parse(line, out);
+}
+
+static void test_framing_and_time(void) {
+    CHECK(!strcmp(feed("\x10GB({\"t\":\"notify-\",\"id\":1})\r\n"), "GB({\"t\":\"notify-\",\"id\":1})"));
+    int64_t seconds = 0;
+    CHECK(chronvs_phone_parse_time(feed("\x10setTime(1766000000);E.setTimeZone(-3.0);\n"), &seconds));
+    CHECK(seconds == 1766000000);
+    CHECK(!chronvs_phone_parse_time("setTime(12);", &seconds));
+    char big[5000];
+    memset(big, 'a', sizeof(big) - 2);
+    big[sizeof(big) - 2] = '\n';
+    big[sizeof(big) - 1] = '\0';
+    CHECK(!strcmp(feed(big), ""));
+    CHECK(!strcmp(feed("ok\n"), "ok"));
+}
+
+static void test_notifications(void) {
+    chronvs_phone_notification_t message;
+    CHECK(chronvs_phone_parse_notification(
+        "GB({\"t\":\"notify\",\"id\":42,\"src\":\"WhatsApp\",\"title\":\"Ana\",\"body\":\"Ol\\u00e1\","
+        "\"actions\":[{\"id\":1}]})", &message) == CHRONVS_NOTIFICATION_PUT);
+    CHECK(message.id == 42 && !strcmp(message.source, "WhatsApp") && !strcmp(message.title, "Ana"));
+    CHECK(!strcmp(message.body, "Ol\xc3\xa1"));
+    CHECK(chronvs_phone_parse_notification("GB({\"t\":\"notify-\",\"id\":42})", &message) ==
+          CHRONVS_NOTIFICATION_REMOVE && message.id == 42);
+    CHECK(chronvs_phone_parse_notification("GB({\"t\":\"calendar\",\"id\":1})", &message) ==
+          CHRONVS_NOTIFICATION_IGNORED);
+    CHECK(!message.reply);
+    CHECK(chronvs_phone_parse_notification(
+        "GB({\"t\":\"notify\",\"id\":7,\"src\":\"WhatsApp\",\"sender\":\"Bia\",\"body\":\"Oi\",\"reply\":true})",
+        &message) == CHRONVS_NOTIFICATION_PUT);
+    CHECK(message.reply && !strcmp(message.title, "Bia"));
+    CHECK(chronvs_phone_parse_notification(
+        "GB({\"t\":\"notify\",\"id\":8,\"src\":\"ntfy\",\"title\":\"Chronvs teste\",\"body\":\"Teste\"})",
+        &message) == CHRONVS_NOTIFICATION_PUT && !message.reply);
+    CHECK(chronvs_phone_parse_notification("GB({\"t\":\"notify~\",\"id\":7,\"body\":\"Novo\"})", &message) ==
+          CHRONVS_NOTIFICATION_UPDATE && message.id == 7 && !strcmp(message.body, "Novo"));
+}
+
+static void test_reply(void) {
+    char line[640];
+    size_t length = chronvs_phone_reply_text(line, sizeof(line), 7, "Ol\xc3\xa1 \"a\"\\ \xf0\x9f\x98\x80");
+    CHECK(length == strlen(line));
+    CHECK(!strcmp(line, "{\"t\":\"notify\",\"id\":7,\"n\":\"REPLY\",\"msg\":\"Ol\\u00e1 \\\"a\\\"\\\\ \\ud83d\\ude00\"}\r\n"));
+    CHECK(chronvs_phone_reply_text(line, sizeof(line), -12, "") > 0);
+    CHECK(!strcmp(line, "{\"t\":\"notify\",\"id\":-12,\"n\":\"REPLY\",\"msg\":\"\"}\r\n"));
+    char small[50];
+    CHECK(chronvs_phone_reply_text(small, sizeof(small), 7, "texto longo demais para caber") == 0);
+    char big[200];
+    memset(big, 'x', 160);
+    big[160] = 0;
+    CHECK(chronvs_phone_reply_text(line, sizeof(line), 1, big) > 160);
+    /* The longest reply: 120 emoji, each escaped as a surrogate pair. */
+    static char emoji[121 * 4], widest[CHRONVS_PHONE_REPLY_LINE_BYTES];
+    for (unsigned i = 0; i < 120; ++i) memcpy(emoji + i * 4, "\xf0\x9f\x98\x80", 4);
+    emoji[480] = 0;
+    CHECK(chronvs_phone_reply_text(widest, sizeof(widest), INT32_MIN, emoji) > 1440);
+}
+
+static void test_emoji_restore(void) {
+    /* What Gadgetbridge sends for "Pedido ❤️🍔 🐯🦁🦊 😉 🚀" with Text as Bitmaps off. */
+    char text[97] = "Pedido <3\xef\xb8\x8f:hamburger: :tiger::lion_face::fox_face: ;-) :rocket:";
+    chronvs_phone_emoji_restore(text, sizeof(text));
+    CHECK(!strcmp(text, "Pedido \xe2\x9d\xa4\xef\xb8\x8f\xf0\x9f\x8d\x94 \xf0\x9f\x90\xaf\xf0\x9f\xa6\x81"
+                        "\xf0\x9f\xa6\x8a \xf0\x9f\x98\x89 :rocket:"));
+    char plain[32] = "12:30:45 x<30 O:-) :+1:";
+    chronvs_phone_emoji_restore(plain, sizeof(plain));
+    CHECK(!strcmp(plain, "12:30:45 x<30 \xf0\x9f\x98\x87 \xf0\x9f\x91\x8d"));
+    /* Growth drops whole characters from the end. */
+    char tight[6] = ":):)";
+    chronvs_phone_emoji_restore(tight, sizeof(tight));
+    CHECK(!strcmp(tight, "\xf0\x9f\x98\x8a:"));
+    char full[8] = "ab:)c\xc3\xa9";
+    chronvs_phone_emoji_restore(full, sizeof(full));
+    CHECK(!strcmp(full, "ab\xf0\x9f\x98\x8a" "c"));
+    char untouched[16] = "Sem emoji";
+    chronvs_phone_emoji_restore(untouched, sizeof(untouched));
+    CHECK(!strcmp(untouched, "Sem emoji"));
+}
+
+static void test_calendar_sync(void) {
+    chronvs_phone_feature_t packet;
+    CHECK(chronvs_phone_feature_parse("GB({\"t\":\"force_calendar_sync_start\"})", &packet) &&
+          packet.kind == CHRONVS_PHONE_FEATURE_CALENDAR_SYNC);
+    char line[160];
+    const int32_t ids[] = {12, -3, 2147483647};
+    CHECK(chronvs_phone_calendar_sync_text(line, sizeof(line), ids, 3) == strlen(line));
+    CHECK(!strcmp(line, "{\"t\":\"force_calendar_sync\",\"ids\":[12,-3,2147483647]}\r\n"));
+    CHECK(chronvs_phone_calendar_sync_text(line, sizeof(line), ids, 0) > 0);
+    CHECK(!strcmp(line, "{\"t\":\"force_calendar_sync\",\"ids\":[]}\r\n"));
+    char small[30];
+    CHECK(chronvs_phone_calendar_sync_text(small, sizeof(small), ids, 3) == 0);
+}
+
+static void test_existing_features(void) {
+    chronvs_phone_feature_t f;
+    CHECK(feature("GB({\"t\":\"alarm\",\"d\":[{\"h\":7,\"m\":30,\"rep\":1,\"on\":true}]})", &f));
+    CHECK(f.kind == CHRONVS_PHONE_FEATURE_ALARMS && f.data.alarms[0].hour == 7 &&
+          f.data.alarms[0].days == 2 && f.data.alarms[0].enabled);
+    CHECK(feature("GB({\"t\":\"weather\",\"temp\":300.15,\"hi\":303.15,\"lo\":293.15,\"hum\":60,"
+                  "\"code\":800,\"loc\":\"S\\u00e3o Paulo\"})", &f));
+    CHECK(f.kind == CHRONVS_PHONE_FEATURE_WEATHER && f.data.weather.weather_code == 0);
+    CHECK(feature("GB({\"t\":\"musicinfo\",\"track\":\"Faixa\",\"artist\":\"Artista\"})", &f));
+    CHECK(f.kind == CHRONVS_PHONE_FEATURE_TRACK && !strcmp(f.data.music.track, "Faixa"));
+    CHECK(feature("GB({\"t\":\"musicstate\",\"state\":\"play\"})", &f) && f.data.active);
+    CHECK(feature("GB({\"t\":\"find\",\"n\":true})", &f) && f.kind == CHRONVS_PHONE_FEATURE_FIND);
+}
+
+static void test_calendar(void) {
+    chronvs_phone_feature_t f;
+    CHECK(feature("GB({\"t\":\"calendar\",\"id\":1234,\"type\":0,\"timestamp\":1766152800,"
+                  "\"durationInSeconds\":3600,\"title\":\"Reuni\\u00e3o\",\"description\":\"Pauta longa\","
+                  "\"location\":\"Sala 2\",\"calName\":\"Trabalho\",\"color\":-16776961,\"allDay\":false})", &f));
+    CHECK(f.kind == CHRONVS_PHONE_FEATURE_CALENDAR);
+    CHECK(f.data.event.id == 1234 && f.data.event.start == 1766152800u && f.data.event.duration == 3600);
+    CHECK(!f.data.event.all_day && !f.data.event.alerted);
+    CHECK(!strcmp(f.data.event.title, "Reuni\xc3\xa3o") && !strcmp(f.data.event.location, "Sala 2"));
+
+    CHECK(feature("GB({\"t\":\"calendar\",\"id\":7,\"timestamp\":1766102400,\"allDay\":true})", &f));
+    CHECK(f.data.event.all_day && f.data.event.duration == 0 && !strcmp(f.data.event.title, "Evento"));
+    CHECK(!f.data.event.location[0]);
+
+    /* Long titles are truncated on a UTF-8 boundary. */
+    CHECK(feature("GB({\"t\":\"calendar\",\"id\":8,\"timestamp\":1766102400,\"title\":\""
+                  "\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1"
+                  "\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1"
+                  "\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\\u00e1\"})", &f));
+    CHECK(strlen(f.data.event.title) == 62);
+
+    CHECK(!feature("GB({\"t\":\"calendar\",\"timestamp\":1766102400})", &f));
+    CHECK(!feature("GB({\"t\":\"calendar\",\"id\":1,\"timestamp\":12})", &f));
+    CHECK(!feature("GB({\"t\":\"calendar\",\"id\":1,\"timestamp\":1766102400,\"durationInSeconds\":-5})", &f));
+    CHECK(!feature("GB({\"t\":\"calendar\",\"id\":1,\"timestamp\":1766102400,\"allDay\":\"x\"})", &f));
+
+    CHECK(feature("GB({\"t\":\"calendar-\",\"id\":1234})", &f));
+    CHECK(f.kind == CHRONVS_PHONE_FEATURE_CALENDAR_REMOVE && f.data.id == 1234);
+    CHECK(!feature("GB({\"t\":\"calendar-\"})", &f));
+}
+
+static void test_calls(void) {
+    chronvs_phone_feature_t f;
+    CHECK(feature("GB({\"t\":\"call\",\"cmd\":\"incoming\",\"name\":\"Jo\\u00e3o\",\"number\":\"+5511999990000\"})", &f));
+    CHECK(f.kind == CHRONVS_PHONE_FEATURE_CALL && f.data.call.state == CHRONVS_CALL_INCOMING);
+    CHECK(!strcmp(f.data.call.name, "Jo\xc3\xa3o") && !strcmp(f.data.call.number, "+5511999990000"));
+    static const struct { const char *command; uint8_t state; } cases[] = {
+        {"outgoing", CHRONVS_CALL_OUTGOING}, {"start", CHRONVS_CALL_ACTIVE},
+        {"accept", CHRONVS_CALL_ACTIVE}, {"end", CHRONVS_CALL_ENDED},
+        {"reject", CHRONVS_CALL_ENDED}, {"ignore", CHRONVS_CALL_ENDED},
+    };
+    for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        char line[128];
+        snprintf(line, sizeof(line), "GB({\"t\":\"call\",\"cmd\":\"%s\",\"name\":\"\",\"number\":\"\"})",
+                 cases[i].command);
+        CHECK(feature(line, &f) && f.data.call.state == cases[i].state && !f.data.call.name[0]);
+    }
+    CHECK(!feature("GB({\"t\":\"call\",\"cmd\":\"hold\"})", &f));
+    CHECK(!feature("GB({\"t\":\"call\",\"name\":\"X\"})", &f));
+}
+
+static void test_outgoing(void) {
+    unsigned count = 0;
+    for (unsigned i = 0; i < CHRONVS_PHONE_COMMAND_COUNT; ++i) {
+        const char *text = chronvs_phone_command_text(i);
+        CHECK(text != NULL);
+        if (!text) continue;
+        const size_t length = strlen(text);
+        /* Gadgetbridge drops the byte before LF; what remains must be JSON. */
+        CHECK(length > 4 && text[length - 2] == '\r' && text[length - 1] == '\n');
+        CHECK(text[0] == '{' && text[length - 3] == '}');
+        CHECK(!strchr(text, '\n') || strchr(text, '\n') == text + length - 1);
+        ++count;
+    }
+    CHECK(count == 10);
+    CHECK(!strcmp(chronvs_phone_command_text(CHRONVS_PHONE_CALL_REJECT), "{\"t\":\"call\",\"n\":\"REJECT\"}\r\n"));
+    CHECK(!strcmp(chronvs_phone_command_text(CHRONVS_PHONE_CALL_ACCEPT), "{\"t\":\"call\",\"n\":\"ACCEPT\"}\r\n"));
+    CHECK(chronvs_phone_command_text(CHRONVS_PHONE_COMMAND_COUNT) == NULL);
+}
+
+int main(void) {
+    test_calendar_sync();
+    test_emoji_restore();
+    test_framing_and_time();
+    test_notifications();
+    test_existing_features();
+    test_calendar();
+    test_calls();
+    test_outgoing();
+    test_reply();
+    if (failures) {
+        printf("%d phone protocol check(s) failed\n", failures);
+        return 1;
+    }
+    puts("Phone protocol tests passed");
+    return 0;
+}

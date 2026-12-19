@@ -1,6 +1,7 @@
 #include "platform/panel_autotest.h"
 #if defined(CHRONVS_PANEL_AUTOTEST) && !defined(CHRONVS_LAUNCHER_SCROLL_AUTOTEST)
 #include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 #include "lvgl.h"
 #include "esp_log.h"
@@ -8,6 +9,7 @@
 #include "core/app_manager.h"
 #include "services/sound_service.h"
 #include "ui/system_ui.h"
+#include "ui/layout.h"
 #include "platform/display_profile.h"
 #ifdef CHRONVS_PANEL_AUTOTEST_WEATHER
 #include "esp_heap_caps.h"
@@ -22,18 +24,23 @@ typedef struct {
     int16_t from, to;
     bool quick, expect_open;
     const char *app;
+    bool scroll;
 } gesture_t;
 static const gesture_t gestures[] = {
-    {"quick_open",20,230,true,true,"watch"},
-    {"quick_close",200,60,true,false,"watch"},
-    {"quick_cancel_open",20,90,true,false,"watch"},
-    {"launcher_open",300,60,false,true,"apps"},
-    {"launcher_cancel_close",30,100,false,true,"apps"},
-    {"launcher_close",30,230,false,false,"watch"},
-    {"launcher_cancel_open",300,245,false,false,"watch"},
+    {"quick_open",20,230,true,true,"watch",false},
+    {"quick_close",200,60,true,false,"watch",false},
+    {"quick_cancel_open",20,90,true,false,"watch",false},
+    {"launcher_open",300,60,false,true,"apps",false},
+    {"launcher_cancel_close",30,100,false,true,"apps",false},
+    {"launcher_close",30,230,false,false,"watch",false},
+    {"launcher_cancel_open",300,245,false,false,"watch",false},
+#ifdef CHRONVS_COMPACT_C3
+    {"launcher_scroll_up",310,100,false,true,"apps",true},
+    {"launcher_scroll_down",100,310,false,true,"apps",true},
+#endif
 };
 enum { CASES = sizeof(gestures)/sizeof(gestures[0]), TOTAL = CASES*2*3 };
-static const gesture_t wake = {"wake",206,206,false,false,"watch"};
+static const gesture_t wake = {"wake",206,206,false,false,"watch",false};
 static lv_indev_t *pointer;
 static void (*previous_read)(lv_indev_drv_t *,lv_indev_data_t *);
 static void (*previous_flush)(lv_disp_drv_t *,const lv_area_t *,lv_color_t *);
@@ -44,12 +51,23 @@ static bool running, started, waking, press_seen, end_seen, release_seen, abort_
 static unsigned completed, failed, moves;
 static uint32_t startup_tick, case_tick, press_tick, release_tick, movement_ms, last_read_tick;
 static uint32_t press_gap_max, frames, slices, frame_max;
+#ifdef CHRONVS_COMPACT_C3
+static uint32_t frame_samples[128];
+#endif
 static int min_y, max_y, previous_y;
 static bool position_seen;
 static uint64_t render_us, flush_us, pixels, frame_flush;
 static int64_t frame_start;
 static chronvs_ui_panel_probe_t preferences;
 static uint8_t volume;
+
+static uint8_t current_volume(void) {
+#ifdef CHRONVS_COMPACT_C3
+    return 0;
+#else
+    return chronvs_sound_volume();
+#endif
+}
 
 static void finish(bool abort) {
     if (abort) ++failed;
@@ -65,7 +83,7 @@ static void finish(bool abort) {
 static void read_script(lv_indev_drv_t *drv,lv_indev_data_t *data) {
     (void)drv;
     data->state = LV_INDEV_STATE_REL;
-    data->point = (lv_point_t){206,206};
+    data->point = (lv_point_t){CHRONVS_PX(206), CHRONVS_PX(206)};
     if (!running || !started || !gesture || release_seen) return;
     /* Never deliver a scripted touch to an alarm or the power menu. The wake
      * guard is allowed to consume the initial wake-only contact. */
@@ -73,7 +91,7 @@ static void read_script(lv_indev_drv_t *drv,lv_indev_data_t *data) {
         abort_requested = true; return;
     }
     const uint32_t now = lv_tick_get();
-    data->point.y = gesture->to;
+    data->point.y = CHRONVS_PX(gesture->to);
     if (end_seen) { release_seen = true; release_tick = now; return; }
     if (!press_seen) { press_seen = true; press_tick = now; last_read_tick = now; }
     const uint32_t gap = now-last_read_tick;
@@ -83,7 +101,8 @@ static void read_script(lv_indev_drv_t *drv,lv_indev_data_t *data) {
     const uint32_t elapsed = held > 90 ? held-90 : 0;
     const uint32_t position = elapsed > movement_ms ? movement_ms : elapsed;
     data->state = LV_INDEV_STATE_PR;
-    data->point.y = gesture->from + (int32_t)(gesture->to-gesture->from)*(int32_t)position/(int32_t)movement_ms;
+    const int y = gesture->from + (int32_t)(gesture->to-gesture->from)*(int32_t)position/(int32_t)movement_ms;
+    data->point.y = CHRONVS_PX(y);
     if (elapsed >= movement_ms) end_seen = true; /* Force endpoint PR before REL. */
 }
 
@@ -101,6 +120,9 @@ static void flush(lv_disp_drv_t *drv,const lv_area_t *area,lv_color_t *colors) {
 static void monitor(lv_disp_drv_t *drv,uint32_t elapsed,uint32_t px) {
     const uint32_t duration = (uint32_t)(esp_timer_get_time()-frame_start);
     if (running && started && !waking) {
+#ifdef CHRONVS_COMPACT_C3
+        if (frames < sizeof(frame_samples) / sizeof(frame_samples[0])) frame_samples[frames] = duration;
+#endif
         ++frames; pixels += px;
         if (duration > frame_max) frame_max = duration;
         if (duration >= frame_flush) render_us += duration-frame_flush;
@@ -109,6 +131,13 @@ static void monitor(lv_disp_drv_t *drv,uint32_t elapsed,uint32_t px) {
 }
 
 static void begin(const gesture_t *next) {
+    if (next->scroll && (!gesture || !gesture->scroll)) {
+        chronvs_app_open("apps");
+        lv_refr_now(NULL);
+    } else if (!next->scroll && gesture && gesture->scroll) {
+        chronvs_app_open("watch");
+        lv_refr_now(NULL);
+    }
     gesture = next;
     case_tick = lv_tick_get();
     press_seen = end_seen = release_seen = false;
@@ -187,24 +216,35 @@ void chronvs_panel_autotest_poll(void) {
     lv_obj_t *apps=launcher();
     const bool visible=gesture->quick ? !probe.hidden : apps && !lv_obj_has_flag(apps,LV_OBJ_FLAG_HIDDEN);
     const int y=gesture->quick ? probe.y : apps ? lv_obj_get_y(apps) : 0;
+    int position = y;
+    if (gesture->scroll && apps) position = lv_obj_get_scroll_y(lv_obj_get_child(apps, 0));
     if (!waking && visible) {
-        if (position_seen && y!=previous_y) ++moves;
-        if (y<min_y) min_y=y;
-        if (y>max_y) max_y=y;
-        previous_y=y; position_seen=true;
+        if (position_seen && position!=previous_y) ++moves;
+        if (position<min_y) min_y=position;
+        if (position>max_y) max_y=position;
+        previous_y=position; position_seen=true;
     }
     if (!release_seen || lv_tick_elaps(release_tick)<650) return;
     if (waking) {
-        waking=false; preferences=probe; volume=chronvs_sound_volume();
+        waking=false; preferences=probe; volume=current_volume();
         begin(&gestures[0]); return;
     }
     const bool same_preferences=probe.brightness==preferences.brightness &&
-        probe.profile==preferences.profile && probe.eco==preferences.eco && chronvs_sound_volume()==volume;
-    const bool correct_panel=gesture->quick ? (gesture->expect_open ? !probe.hidden && probe.y==0 : probe.hidden && probe.y==-412) :
+        probe.profile==preferences.profile && probe.eco==preferences.eco && current_volume()==volume;
+    const bool correct_panel=gesture->quick ? (gesture->expect_open ? !probe.hidden && probe.y==0 : probe.hidden && probe.y == -CHRONVS_SCREEN_SIZE) :
         probe.hidden && (gesture->expect_open ? apps && !lv_obj_has_flag(apps,LV_OBJ_FLAG_HIDDEN) && y==0 : !apps || lv_obj_has_flag(apps,LV_OBJ_FLAG_HIDDEN));
     const char *active=chronvs_app_active_id();
     const bool passed=correct_panel && active && !strcmp(active,gesture->app) &&
-        same_preferences && !chronvs_system_ui_display_is_off() && frames && moves && max_y-min_y>=10;
+        same_preferences && !chronvs_system_ui_display_is_off() && frames && moves && max_y-min_y>=CHRONVS_PX(10);
+#ifdef CHRONVS_COMPACT_C3
+    char samples[sizeof(frame_samples) / sizeof(frame_samples[0]) * 11 + 1] = "";
+    char *out = samples;
+    const unsigned count = LV_MIN(frames, sizeof(frame_samples) / sizeof(frame_samples[0]));
+    for (unsigned i = 0; i < count; ++i) {
+        out += snprintf(out, sizeof(samples) - (out - samples), "%s%" PRIu32, i ? "," : "", frame_samples[i]);
+    }
+    if (count) ESP_LOGI("panel_test", "FRAME_US n=%u values=%s", completed + 1, samples);
+#endif
     ESP_LOGI("panel_test","RESULT n=%u name=%s speed=%s repeat=%u pass=%u frames=%" PRIu32
         " slices=%" PRIu32 " px_avg=%" PRIu64 " render_avg_us=%" PRIu64 " flush_avg_us=%" PRIu64
         " frame_max_us=%" PRIu32 " press_ms=%" PRIu32 " touch_gap_max_ms=%" PRIu32

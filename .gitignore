@@ -6,6 +6,11 @@ managed_components/
 .vendor-reference/
 .vendor-tailtiny/
 sdkconfig.tailtiny
+sdkconfig.esp32_2424s012c
+sdkconfig.esp32_2424s012c_panel_test
+sdkconfig.esp32_2424s012c_ble_long
+sdkconfig.esp32_2424s012c_ble_keep
+sdkconfig.esp32_2424s012c_ble_fast
 src/chronvs_tailtiny_secrets.h
 sdkconfig.waveshare_esp32_s3_touch_lcd_146
 sdkconfig.display_profile

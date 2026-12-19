@@ -1,4 +1,10 @@
-# Chronvs — ESP32-S3 Touch LCD 1.46
+# Chronvs
+
+O Chronvs tem dois perfis de placa. Para o relógio compacto de 1,28″,
+consulte [ESP32-2424S012C-I](docs/esp32-2424s012c.md). As seções abaixo
+descrevem o perfil original Waveshare.
+
+## ESP32-S3 Touch LCD 1.46
 
 Bring-up em PlatformIO/ESP-IDF para a **Waveshare ESP32-S3-Touch-LCD-1.46**. A placa é uma ESP32-S3R8 com 16 MB de Flash e 8 MB de PSRAM OPI; portanto não é compatível com a definição genérica `esp32-s3-devkitc-1` N8.
 

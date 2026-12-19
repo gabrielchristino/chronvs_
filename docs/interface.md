@@ -1117,3 +1117,158 @@ backlight apagado continua reservado ao despertar. Não há animações em repou
 A entrada aceita até 64 caracteres. A avaliação respeita precedência de
 multiplicação e divisão, parênteses e sinal unário. Resultados usam até 12
 algarismos significativos; erros preservam a expressão para correção com `DEL`.
+
+## Perfil compacto de 240 × 240
+
+A variante [ESP32-2424S012C-I](esp32-2424s012c.md) executa o mostrador
+analógico, o launcher em arco, o painel 2–3–2 e as telas compartilhadas
+em pixels nativos de 240 × 240. Os 120 px de referência para abrir as
+bandejas equivalem a cerca de 70 px no C3. A conclusão das bandejas dura
+220 ms e a pressão longa no mostrador começa aos 600 ms.
+
+O círculo superior direito alterna ECO e a engrenagem no inferior direito
+abre **Ajustes**. O ajuste manual fica em **Data e hora**, dentro de Ajustes.
+Arrastar para a direita sai do editor para Ajustes, ou de Ajustes para o
+launcher.
+Em **Ajustes**, **Hora pelo celular** deixa o relógio disponível por
+Bluetooth por até um minuto. O Gadgetbridge no Android encontra
+**Bangle.js Chronvs** e envia a hora ao conectar, se a sincronização de
+horário estiver habilitada. A confirmação **Hora sincronizada** aparece
+abaixo da lista de opções e o resumo de data e hora é atualizado. Sair de Ajustes
+ou entrar no editor manual encerra a sessão manual.
+
+O C3 recebe notificações nas janelas de Bluetooth de 15 s a cada 3 min.
+Uma chegada acende a
+tela e mostra um cartão com app e horário (amarelo), título, até três
+linhas do texto, **+N não lidas** quando houver outras e **Toque para
+abrir**. Sem toque, o cartão some após 15 s. Cada toque nele renova esse prazo. Se a notificação acendeu a
+tela, a tela volta a apagar nesse momento. Tocar abre o detalhe.
+Arrastar para a direita descarta o cartão e marca a notificação como
+lida. O cartão não aparece durante chamada, alarme, timer, lembrete ou
+aviso de evento, nem enquanto uma resposta é digitada. A notificação
+continua não lida nesses casos.
+
+Ao acender a tela com notificações não lidas, aparece a lista delas. Com
+uma só, aparece direto o detalhe. O primeiro toque com a tela apagada
+continua só acendendo. A lista segue a gaveta de apps: linhas com selo
+circular de 60 px e duas linhas de texto (título e prévia) ao longo do
+arco, esmaecendo nas bordas, com a linha central encaixada ao soltar. O
+selo amarelo marca as não lidas e mostra a inicial do app. Tocar abre o
+detalhe. No detalhe, arrastar para a direita volta à lista, e na lista
+fecha e marca o conjunto como lido.
+
+O detalhe mostra app e horário, título e o texto completo com rolagem
+vertical. Se o Gadgetbridge informar `reply`, a pílula **Responder** abre
+o teclado do Notas/Lembretes com até 120 caracteres. O teclado mostra o
+destinatário e a contagem, e ✓ envia. O detalhe informa **Resposta na
+fila...**, **Resposta enviada** ou **Resposta não enviada**, esta após
+60 s sem conexão. Arrastar para a direita no teclado volta ao detalhe e
+guarda o rascunho dessa notificação.
+
+Os textos do C3 mostram emojis coloridos de 14 px. A fonte do Notas recorre
+a um conjunto de 52 emojis, em `c3/emoji_font.c`. Um emoji fora do conjunto
+aparece como contorno arredondado esmaecido. Seletor de variação, ZWJ e
+tons de pele não ocupam espaço. Na última fileira do teclado de resposta
+ficam `_`, 😀, ✓ e `#+=`. A tecla 😀 troca o teclado por uma grade de
+4 × 3 células de 48 px. A primeira célula é **abc**, com a página atual
+(`1/5`), e as outras mostram 11 emojis de 28 px por página. Arrastar para
+cima avança a página, e arrastar para baixo volta. Como a grade é baixa, a
+troca de página exige só 40 px de arraste vertical, com 10 px de folga
+sobre o horizontal, e não os 80 px do gesto geral. Tocar num emoji o insere,
+e cada emoji conta como um dos 120 caracteres. **abc** ou arrastar para a
+direita volta às letras. A grade é um único objeto, que desenha as células,
+em vez de 53 botões. Isso reduz o pico do heap do LVGL.
+
+**Notificações**, no launcher, é o histórico das dez mais recentes, na
+mesma lista em arco, com o mesmo detalhe e a mesma resposta. Quando o
+celular apaga uma notificação (`notify-`), ela continua no relógio, marcada
+como lida e ainda com **Responder**. O WhatsApp, por exemplo, apaga a
+conversa inteira após uma resposta, inclusive mensagens que chegaram em
+seguida. Arrastar da direita para a esquerda numa linha, ou no detalhe,
+apaga a notificação do relógio. É o espelho do gesto de voltar, com os
+mesmos limites: mais de 80 px e deslocamento horizontal maior que o
+vertical mais 20 px. O contato é consumido. No detalhe aberto pelo cartão,
+apagar fecha a tela. Na lista, ela é refeita sem a linha.
+
+O Gadgetbridge aceita uma resposta por notificação, mesmo depois de o
+celular limpá-la. No teste, a segunda e a terceira respostas à mesma
+notificação foram enviadas, mas não chegaram. O relógio responde pela
+própria notificação enquanto ela não foi usada. Depois, usa a mais recente
+ainda não usada da mesma conversa (mesmo app e título), como a próxima
+mensagem do contato. Sem nenhuma, o detalhe troca **Responder** por
+**Respondida**, em cor esmaecida, e o texto ganha a altura da pílula. Arrastar
+para a direita na lista volta ao launcher. As notificações não alteram
+os gestos do mostrador nem as bandejas.
+Os nomes no launcher do C3 usam a fonte com acentos, incluindo **Notificações**.
+
+**Música**, no launcher, mostra faixa e artista. A primeira fileira oferece
+anterior, reproduzir/pausar e próxima. A segunda tem os botões **−** e **+**
+para baixar ou aumentar o volume de mídia no celular. Arrastar para a
+direita volta ao launcher.
+Em **Ajustes → Localizar celular**, a tela oferece **Tocar no celular** e
+**Parar toque**. Nela, arrastar para a direita volta a Ajustes.
+As duas telas pedem a conexão ao abrir e mantêm o Bluetooth conectado
+enquanto estão abertas e o visor está aceso. Um comando aguardando
+conexão é enviado assim que o Gadgetbridge estiver pronto.
+O pedido para localizar o relógio mostra um aviso se a tela estiver
+acesa e o Gadgetbridge recebe uma confirmação.
+
+No **Calendario** do C3, o detalhe do dia tem duas pílulas lado a lado:
+**Lembretes** (preenchida) e **Celular** (contorno), em y = 314 de
+referência, com a largura de par de 120 px. **Celular** abre a lista dos
+eventos do Gadgetbridge que cobrem o dia: horário de início, `até HH:MM` no
+último dia de um evento de vários dias, ou **Dia todo**. A lista rola na
+vertical. Tocar abre o detalhe com título, horário, local e a nota
+**Edite no celular**. Arrastar para a direita volta do detalhe à lista e
+da lista ao dia. Não há criação, edição nem exclusão no relógio. Na grade
+do mês, o ponto amarelo marca lembretes locais e o ponto claro marca eventos
+do celular. Com os dois, os pontos ficam lado a lado.
+
+Na hora de início de um evento com horário, o relógio acende a tela e mostra
+**Evento do celular**, o título, o intervalo e o local, com **OK**. Eventos
+de dia inteiro não geram aviso. Um evento recebido mais de 10 min depois do
+início é marcado sem aviso.
+
+Uma chamada recebida acende a tela e a mantém acesa enquanto toca. A tela
+mostra **Chamada recebida**, o nome e o número, com **Recusar** (contorno)
+e **Atender** (preenchida). Em chamada ou ao ligar, aparece **Encerrar**.
+Depois de um toque, o rodapé mostra **Enviando...** até o Gadgetbridge
+informar o novo estado. A tela some quando a chamada termina ou quando a
+conexão fica 5 s perdida. Ela não responde ao gesto de retorno, como os
+avisos de alarme.
+
+Em **Relogio → Alarmes**, as linhas **Celular** são editadas no Gadgetbridge.
+Em **Clima**, a cidade e a fonte informam de onde veio a última leitura.
+
+O círculo à esquerda de **APPS** abre a confirmação **Desligar o relógio?**.
+**Cancelar** ou arrastar para a direita retorna aos acessos rápidos.
+**Desligar** coloca a tela e o C3 em repouso profundo. Um toque na tela pode
+reiniciar o C3 enquanto a placa estiver alimentada. Alarmes, timers e
+lembretes ficam inativos durante o repouso.
+
+O ponteiro de temperatura usa o último valor do Clima e mostra `--` até
+haver uma leitura. Timer, alarmes e lembretes exibem os avisos originais na
+tela. O primeiro toque com brilho reduzido ou apagado só reativa o display.
+
+No C3, o desenho e o toque usam os 240 × 240 pixels do painel. As medidas
+de referência de 412 px são convertidas proporcionalmente. Os círculos
+de 70 px passam a 41 px e as pílulas de 54 px passam a 31 px. As fontes
+Montserrat são escolhidas para o tamanho nativo, com uma fonte de acentos
+de 12 px para Notas e os rótulos em português. Os círculos preenchidos
+mantêm a cor de fundo e as opções vazadas usam contorno cinza-esverdeado.
+
+O gesto de voltar usa mais de 47 px na horizontal com margem de 12 px
+sobre o deslocamento vertical. No launcher, o fechamento começa nos
+35 px superiores e exige 70 px de movimento. A conclusão das bandejas
+continua em 220 ms.
+
+Quando os acessos rápidos chegam ao fim da abertura, o fundo cobre toda
+a área do display e o vidro faz o recorte circular. Durante o movimento,
+o LVGL desenha o contorno circular da bandeja.
+
+Os tempos de desenho, envio e resposta aos gestos no C3 estão na
+[comparação das bandejas](esp32-2424s012c.md#fluidez-das-bandejas).
+
+Os aros externos e o disco central do mostrador usam uma imagem gerada
+com as próprias cores e formas do Chronvs. Os ponteiros, números e
+indicadores mantêm a composição e o comportamento originais.

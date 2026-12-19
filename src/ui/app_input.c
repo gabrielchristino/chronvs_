@@ -1,5 +1,6 @@
 #include "ui/app_input.h"
 #include "ui/system_ui.h"
+#include "ui/layout.h"
 #include <stdlib.h>
 
 static void contact_event(lv_event_t *event) {
@@ -19,11 +20,11 @@ static void contact_event(lv_event_t *event) {
     } else if (code == LV_EVENT_PRESSING && !state->consumed) {
         int dx = point.x - state->start.x;
         int dy = abs(point.y - state->start.y);
-        if (state->back && dx > 80 && dx > dy + 20) {
+        if (state->back && dx > CHRONVS_PX(80) && dx > dy + CHRONVS_PX(20)) {
             state->consumed = true;
             lv_indev_wait_release(input);
             state->back();
-        } else if (state->vertical && dy > 80 && dy > abs(dx) + 20) {
+        } else if (state->vertical && dy > CHRONVS_PX(80) && dy > abs(dx) + CHRONVS_PX(20)) {
             state->consumed = true;
             lv_indev_wait_release(input);
             state->vertical(point.y < state->start.y ? 1 : -1);

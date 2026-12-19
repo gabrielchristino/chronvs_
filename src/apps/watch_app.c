@@ -9,8 +9,12 @@
 #include "apps/app_catalog.h"
 #include "platform/display_profile.h"
 #include "services/Relogio_service.h"
+#ifdef CHRONVS_COMPACT_C3
+#include "services/weather_service.h"
+#endif
 #include "core/app_manager.h"
 #include "ui/system_ui.h"
+#include "ui/layout.h"
 #include "src/draw/sw/lv_draw_sw.h"
 #ifdef CHRONVS_WATCH_SCENE_CACHE
 #include <stdlib.h>
@@ -44,12 +48,17 @@ static void scene_cover(lv_event_t *event) {
 static void scene_invalidate(void) {}
 #endif
 #if !defined(CHRONVS_WATCH_RINGS_REFERENCE) && !defined(CHRONVS_WATCH_FLAT_BACKGROUND)
+#define CHRONVS_WATCH_CASE_CACHE
 #if LV_COLOR_DEPTH != 16 || LV_COLOR_16_SWAP != 1
 #error "Regenerate the watch ring cache before changing its RGB565 format"
 #endif
+#ifdef CHRONVS_COMPACT_C3
+#include "c3/watch_background.h"
+#else
 #include "apps/watch_ring_cache.h"
 #ifdef CHRONVS_WATCH_MOTHER_CACHE
 #include "apps/watch_mother_cache.h"
+#endif
 #endif
 static lv_color_t *ring_cache_line;
 #endif
@@ -61,7 +70,8 @@ static lv_color_t *ring_cache_line;
 #pragma GCC optimize ("O2")
 #endif
 
-#define DISPLAY_SIZE 412
+#define DISPLAY_SIZE CHRONVS_SCREEN_SIZE
+#define WATCH_SCALE ((float)DISPLAY_SIZE / CHRONVS_LAYOUT_REFERENCE)
 #define PI_F 3.14159265358979323846f
 
 /* Ressence-inspired palette, tuned for the SPD2010 IPS panel. */
@@ -78,6 +88,14 @@ static lv_color_t *ring_cache_line;
 #define COLOR_RED        0xE47470
 #define COLOR_BLUE       0x62A9D5
 
+#ifdef CHRONVS_COMPACT_C3
+#define DATE_FONT CHRONVS_FONT_14
+#define DIAL_FONT CHRONVS_FONT_20
+#else
+#define DATE_FONT (&lv_font_montserrat_12)
+#define DIAL_FONT (&lv_font_montserrat_18)
+#endif
+
 typedef struct {
     float x;
     float y;
@@ -91,7 +109,12 @@ static chronvs_time_t displayed_time = {
     .weekday = 3, .month = 11, .year = 26, .valid = true,
 };
 static lv_timer_t *animation_timer;
+#ifdef CHRONVS_COMPACT_C3
+static float ambient_temperature_c = NAN;
+static bool time_known;
+#else
 static float ambient_temperature_c = 24.0f;
+#endif
 
 /* Geometry only, never pixels. Reused across partial-buffer draw calls. */
 static struct {
@@ -187,7 +210,7 @@ static bool visible_clock_clip(lv_obj_t *object, lv_area_t *clip) {
 
 static bool dial_visible(lv_draw_ctx_t *ctx, float cx, float cy, float radius) {
     /* Include rounding and antialiasing beyond the nominal dial bounds. */
-    radius += 2;
+    radius = radius * WATCH_SCALE + 2;
     return cx + radius >= ctx->clip_area->x1 &&
            cx - radius <= ctx->clip_area->x2 &&
            cy + radius >= ctx->clip_area->y1 &&
@@ -207,6 +230,7 @@ static float radians(float degrees) {
 /* Angles in this file use watch convention: 0 at 12, clockwise positive. */
 static lv_point_t polar_point(float cx, float cy, float radius, float angle_deg) {
     const float angle = radians(angle_deg);
+    radius *= WATCH_SCALE;
     lv_point_t p = {
         .x = (lv_coord_t)lroundf(cx + sinf(angle) * radius),
         .y = (lv_coord_t)lroundf(cy - cosf(angle) * radius),
@@ -246,7 +270,8 @@ static void draw_circle(lv_draw_ctx_t *ctx, float cx, float cy, float radius,
     dsc.radius = LV_RADIUS_CIRCLE;
     dsc.border_color = lv_color_hex(border);
     dsc.border_opa = border_width > 0 ? LV_OPA_COVER : LV_OPA_TRANSP;
-    dsc.border_width = border_width;
+    dsc.border_width = CHRONVS_PX(border_width);
+    radius *= WATCH_SCALE;
 
     lv_area_t area = {
         .x1 = (lv_coord_t)lroundf(cx - radius),
@@ -261,6 +286,7 @@ static void draw_circle(lv_draw_ctx_t *ctx, float cx, float cy, float radius,
 static void draw_line(lv_draw_ctx_t *ctx, lv_point_t start, lv_point_t end,
                       uint32_t color, int width, bool rounded) {
     /* Conservative bounds include stroke width, round caps and antialiasing. */
+    width = CHRONVS_PX(width);
     const int margin = width + 2;
     const lv_area_t *clip = ctx->clip_area;
     if ((start.x < clip->x1 - margin && end.x < clip->x1 - margin) ||
@@ -289,6 +315,7 @@ static void draw_radial_line(lv_draw_ctx_t *ctx, float cx, float cy,
 
 static void draw_text(lv_draw_ctx_t *ctx, float cx, float cy, const char *text,
                       const lv_font_t *font, uint32_t color, int width) {
+    width = CHRONVS_PX(width);
     const lv_coord_t height = lv_font_get_line_height(font);
     lv_area_t area = {
         .x1 = (lv_coord_t)lroundf(cx - width / 2.0f),
@@ -316,6 +343,8 @@ static int normalize_lv_arc_angle(float watch_angle) {
 static void draw_arc(lv_draw_ctx_t *ctx, float cx, float cy, int radius,
                      float start_watch_angle, float end_watch_angle,
                      uint32_t color, int width) {
+    radius = CHRONVS_PX(radius);
+    width = CHRONVS_PX(width);
     if (circle_cover_count) {
         const lv_area_t bounds = {(lv_coord_t)floorf(cx-radius-width-2),
             (lv_coord_t)floorf(cy-radius-width-2), (lv_coord_t)ceilf(cx+radius+width+2),
@@ -339,33 +368,36 @@ static void draw_hand(lv_draw_ctx_t *ctx, float cx, float cy, float tail,
               polar_point(cx, cy, length, angle), color, width, true);
 }
 
-static void draw_case_rings(lv_draw_ctx_t *ctx, float cx, float cy) {
+#ifdef CHRONVS_WATCH_CASE_CACHE
+static bool draw_cached_case(lv_draw_ctx_t *ctx, float cx, float cy) {
+    const float center = (DISPLAY_SIZE - 1) * 0.5f;
+    /* The exact pixels apply to the stationary face with no external mask. */
+    if (!ring_cache_line || cx != center || cy != center ||
+        ctx->draw_rect != lv_draw_sw_rect || lv_draw_mask_is_any(ctx->clip_area)) return false;
 
-#if !defined(CHRONVS_WATCH_RINGS_REFERENCE) && !defined(CHRONVS_WATCH_FLAT_BACKGROUND)
-    /* Exact reference pixels for the stationary 412px case only. A row-sized
-     * scratch allocation comes from the existing PSRAM LVGL pool, never DMA.
-     * Moving the face or applying an external mask keeps the vector path. */
-    if (ring_cache_line && cx == 205.5f && cy == 205.5f &&
-        ctx->draw_rect == lv_draw_sw_rect && !lv_draw_mask_is_any(ctx->clip_area)) {
-        const int first_y = LV_MAX(0, ctx->clip_area->y1);
-        const int last_y = LV_MIN(411, ctx->clip_area->y2);
-        for (int y = first_y; y <= last_y; ++y) {
-            lv_area_t row = {0, y, 411, y};
-            if (covered_by_circle(&row, ctx->clip_area)) continue;
-            unsigned x = 0;
-            for (unsigned run = watch_ring_offsets[y]; run < watch_ring_offsets[y+1]; ++run) {
-                lv_color_t color = {.full = watch_ring_runs[run][1]};
-                const unsigned end = watch_ring_runs[run][0];
-                while (x < end) ring_cache_line[x++] = color;
-            }
-            lv_draw_sw_blend_dsc_t blend = {0};
-            blend.blend_area = &row;
-            blend.src_buf = ring_cache_line;
-            blend.opa = LV_OPA_COVER;
-            lv_draw_sw_blend(ctx, &blend);
+    const int first_y = LV_MAX(0, ctx->clip_area->y1);
+    const int last_y = LV_MIN(DISPLAY_SIZE - 1, ctx->clip_area->y2);
+    for (int y = first_y; y <= last_y; ++y) {
+        lv_area_t row = {0, y, DISPLAY_SIZE - 1, y};
+        if (covered_by_circle(&row, ctx->clip_area)) continue;
+        unsigned x = 0;
+        for (unsigned run = watch_ring_offsets[y]; run < watch_ring_offsets[y + 1]; ++run) {
+            lv_color_t color = {.full = watch_ring_runs[run][1]};
+            const unsigned end = watch_ring_runs[run][0];
+            while (x < end) ring_cache_line[x++] = color;
         }
-        return;
+        lv_draw_sw_blend_dsc_t blend = {
+            .blend_area = &row, .src_buf = ring_cache_line, .opa = LV_OPA_COVER,
+        };
+        lv_draw_sw_blend(ctx, &blend);
     }
+    return true;
+}
+#endif
+
+static void draw_case_rings(lv_draw_ctx_t *ctx, float cx, float cy) {
+#if defined(CHRONVS_WATCH_CASE_CACHE) && !defined(CHRONVS_COMPACT_C3)
+    if (draw_cached_case(ctx, cx, cy)) return;
 #endif
 
     /* Overscan hides the antialiased edge beyond the round panel aperture. */
@@ -377,7 +409,7 @@ static void draw_case_dates(lv_draw_ctx_t *ctx) {
     /* Independent date ring: today's number always meets the marker at 6. */
     for (int date = 1; date <= 31; ++date) {
         lv_point_t p = chapter.dates[date - 1];
-        draw_text(ctx, p.x, p.y, date_text[date - 1], &lv_font_montserrat_12, COLOR_INK_DIM, 24);
+        draw_text(ctx, p.x, p.y, date_text[date - 1], DATE_FONT, COLOR_INK_DIM, 24);
     }
 
 }
@@ -389,7 +421,7 @@ static void draw_minute_chapter(lv_draw_ctx_t *ctx) {
         /* The 30-minute position is reserved for the fixed marker. */
         if (marker == 6) continue;
         lv_point_t p = chapter.minutes[marker];
-        draw_text(ctx, p.x, p.y, minute_text[marker], &lv_font_montserrat_18,
+        draw_text(ctx, p.x, p.y, minute_text[marker], DIAL_FONT,
                   COLOR_INK, 34);
     }
 }
@@ -429,9 +461,9 @@ static void draw_mother_face(lv_draw_ctx_t *ctx, float cx, float cy) {
 }
 
 static void draw_mother_disk(lv_draw_ctx_t *ctx, float cx, float cy,
-                             float minute_angle) {
+                             float minute_angle, bool draw_face) {
     CHRONVS_WATCH_DETAIL_BEGIN();
-    draw_mother_face(ctx, cx, cy);
+    if (draw_face) draw_mother_face(ctx, cx, cy);
     CHRONVS_WATCH_DETAIL_MARK(MOTHER_FACE);
 
     /* The dominant minute hand runs from the center to the disk edge. */
@@ -453,7 +485,7 @@ static void draw_hour_dial(lv_draw_ctx_t *ctx, float cx, float cy,
     for (int hour = 0; hour < 12; ++hour) {
         if (numbers[hour][0] != '\0') {
             lv_point_t p = polar_point(cx, cy, 63, hour * 30.0f);
-            draw_text(ctx, p.x, p.y, numbers[hour], &lv_font_montserrat_18,
+            draw_text(ctx, p.x, p.y, numbers[hour], DIAL_FONT,
                       COLOR_INK, 28);
         }
         else if (hour != 0) {
@@ -463,7 +495,7 @@ static void draw_hour_dial(lv_draw_ctx_t *ctx, float cx, float cy,
         }
         else {
             lv_point_t p = polar_point(cx, cy, 63, hour * 30.0f);
-            draw_text(ctx, p.x, p.y, "P", &lv_font_montserrat_18,
+            draw_text(ctx, p.x, p.y, "P", DIAL_FONT,
                       COLOR_INK_DIM, 28);
         }
     }
@@ -505,6 +537,12 @@ static void draw_temperature_dial(lv_draw_ctx_t *ctx, float cx, float cy,
     // draw_arc(ctx, cx, cy, 42, 200, 275, COLOR_BLUE, 4);
     // draw_arc(ctx, cx, cy, 42, 85, 160, COLOR_ORANGE, 4);
 
+#ifdef CHRONVS_COMPACT_C3
+    if (isnan(temperature_c)) {
+        draw_text(ctx, cx, cy, "--", CHRONVS_FONT_18, COLOR_INK, 36);
+        return;
+    }
+#endif
     const float normalized = (clampf(temperature_c, -20.0f, 60.0f) + 20.0f) / 80.0f;
     const float needle_angle = -120.0f + normalized * 240.0f;
     draw_hand(ctx, cx, cy, 0, 28, needle_angle, COLOR_INK, 4);
@@ -512,9 +550,9 @@ static void draw_temperature_dial(lv_draw_ctx_t *ctx, float cx, float cy,
 
 static void draw_date_marker(lv_draw_ctx_t *ctx, float cx, float cy) {
     lv_point_t triangle[3] = {
-        {.x = (lv_coord_t)cx,       .y = (lv_coord_t)(cy + 178)},
-        {.x = (lv_coord_t)(cx - 9), .y = (lv_coord_t)(cy + 162)},
-        {.x = (lv_coord_t)(cx + 9), .y = (lv_coord_t)(cy + 162)},
+        {.x = (lv_coord_t)cx,       .y = (lv_coord_t)(cy + 178 * WATCH_SCALE)},
+        {.x = (lv_coord_t)(cx - 9 * WATCH_SCALE), .y = (lv_coord_t)(cy + 162 * WATCH_SCALE)},
+        {.x = (lv_coord_t)(cx + 9 * WATCH_SCALE), .y = (lv_coord_t)(cy + 162 * WATCH_SCALE)},
     };
     lv_draw_rect_dsc_t dsc;
     lv_draw_rect_dsc_init(&dsc);
@@ -524,7 +562,7 @@ static void draw_date_marker(lv_draw_ctx_t *ctx, float cx, float cy) {
     dsc.border_color = lv_color_hex(COLOR_INK_DIM);
     lv_draw_polygon(ctx, &dsc, triangle, 3);
 
-    draw_circle(ctx, cx - 1, cy + 168, 3, COLOR_BEZEL_DARK, COLOR_BEZEL_DARK, 0);
+    draw_circle(ctx, cx - 1, cy + 168 * WATCH_SCALE, 3, COLOR_BEZEL_DARK, COLOR_BEZEL_DARK, 0);
 }
 
 static void clock_draw_event(lv_event_t *event) {
@@ -565,16 +603,19 @@ static void clock_draw_event(lv_event_t *event) {
 #endif
     CHRONVS_WATCH_PROFILE_MARK(SETUP);
 
-    /*
-     * The custom object has no normal LVGL background. Clear every pixel in
-     * its 412 x 412 area so no stale LCD-GRAM data can survive around the dial.
-     */
-    lv_draw_rect_dsc_t background_dsc;
-    lv_draw_rect_dsc_init(&background_dsc);
-    background_dsc.bg_color = lv_color_hex(COLOR_BEZEL_DARK);
-    background_dsc.bg_opa = LV_OPA_COVER;
-    background_dsc.border_opa = LV_OPA_TRANSP;
-    lv_draw_rect(ctx, &background_dsc, coords);
+    bool cached_background = false;
+#if defined(CHRONVS_WATCH_CASE_CACHE) && defined(CHRONVS_COMPACT_C3)
+    cached_background = draw_cached_case(ctx, cx, cy);
+#endif
+    if (!cached_background) {
+        /* The custom object clears its own background, including the corners. */
+        lv_draw_rect_dsc_t background_dsc;
+        lv_draw_rect_dsc_init(&background_dsc);
+        background_dsc.bg_color = lv_color_hex(COLOR_BEZEL_DARK);
+        background_dsc.bg_opa = LV_OPA_COVER;
+        background_dsc.border_opa = LV_OPA_TRANSP;
+        lv_draw_rect(ctx, &background_dsc, coords);
+    }
     CHRONVS_WATCH_PROFILE_MARK(BACKGROUND);
 
 #ifdef CHRONVS_WATCH_FLAT_BACKGROUND
@@ -593,11 +634,11 @@ static void clock_draw_event(lv_event_t *event) {
                                 hours * (360.0f / (7.0f * 24.0f));
 
     CHRONVS_WATCH_PROFILE_MARK(GEOMETRY);
-    draw_case_rings(ctx, cx, cy);
+    if (!cached_background) draw_case_rings(ctx, cx, cy);
     CHRONVS_WATCH_PROFILE_MARK(RINGS);
     draw_case_dates(ctx);
     CHRONVS_WATCH_PROFILE_MARK(DATES);
-    draw_mother_disk(ctx, cx, cy, minute_angle);
+    draw_mother_disk(ctx, cx, cy, minute_angle, !cached_background);
     CHRONVS_WATCH_PROFILE_MARK(MOTHER);
     draw_minute_chapter(ctx);
     CHRONVS_WATCH_PROFILE_MARK(MINUTES);
@@ -610,15 +651,19 @@ static void clock_draw_event(lv_event_t *event) {
     static const point_f_t temperature_offset = {89.27080f, -32.49191f};
     CHRONVS_WATCH_PROFILE_MARK(GEOMETRY);
 
-    draw_hour_dial(ctx, cx + hour_offset.x, cy + hour_offset.y, hour_angle);
+    draw_hour_dial(ctx, cx + hour_offset.x * WATCH_SCALE, cy + hour_offset.y * WATCH_SCALE, hour_angle);
     CHRONVS_WATCH_PROFILE_MARK(HOURS);
-    draw_weekday_dial(ctx, cx + weekday_offset.x, cy + weekday_offset.y,
+    draw_weekday_dial(ctx, cx + weekday_offset.x * WATCH_SCALE, cy + weekday_offset.y * WATCH_SCALE,
                       weekday_angle, displayed_time.weekday, displayed_time.hour);
     CHRONVS_WATCH_PROFILE_MARK(WEEKDAY);
-    draw_temperature_dial(ctx, cx + temperature_offset.x, cy + temperature_offset.y,
+    draw_temperature_dial(ctx, cx + temperature_offset.x * WATCH_SCALE, cy + temperature_offset.y * WATCH_SCALE,
                           ambient_temperature_c);
     CHRONVS_WATCH_PROFILE_MARK(TEMPERATURE);
     draw_date_marker(ctx, cx, cy);
+#ifdef CHRONVS_COMPACT_C3
+    if (!time_known)
+        draw_text(ctx, cx, cy - 100 * WATCH_SCALE, "AJUSTE A HORA", CHRONVS_FONT_16, COLOR_BEZEL_DARK, 160);
+#endif
     CHRONVS_WATCH_PROFILE_MARK(MARKER);
 #ifdef CHRONVS_WATCH_SCENE_CACHE
     /* Record only unoccluded full-width rows actually produced by this draw.
@@ -646,11 +691,16 @@ void chronvs_watch_app_refresh(void) {
     if (chronvs_system_ui_display_is_off() || !lv_obj_is_visible(clock_face)) return;
     chronvs_time_t time;
     if (chronvs_Relogio_time(&time)) chronvs_watch_app_set_time(&time);
+#ifdef CHRONVS_COMPACT_C3
+    chronvs_weather_snapshot_t weather = {0};
+    chronvs_weather_get_snapshot(&weather);
+    ambient_temperature_c = weather.valid ? weather.temperature_c : NAN;
+#endif
     lv_obj_invalidate(clock_face);
 }
 
 static lv_obj_t *create_watch_app(lv_obj_t *parent) {
-#if !defined(CHRONVS_WATCH_RINGS_REFERENCE) && !defined(CHRONVS_WATCH_FLAT_BACKGROUND)
+#ifdef CHRONVS_WATCH_CASE_CACHE
     if (!ring_cache_line) ring_cache_line = lv_mem_alloc(DISPLAY_SIZE * sizeof(lv_color_t));
 #endif
     clock_face = lv_obj_create(parent);
@@ -683,6 +733,9 @@ void chronvs_watch_app_set_ambient_temperature(float temperature_c) {
 
 void chronvs_watch_app_set_time(const chronvs_time_t *time) {
     if (!time->valid) return; /* Keep the last snapshot instead of a blank face. */
+#ifdef CHRONVS_COMPACT_C3
+    time_known = true;
+#endif
 
     /* Keep one snapshot for every draw slice and incidental redraw. */
     if (time->second == displayed_time.second &&
@@ -702,6 +755,9 @@ void chronvs_watch_app_set_time(const chronvs_time_t *time) {
 
 static void show_watch_app(void) {
     lv_timer_pause(animation_timer);
+#ifdef CHRONVS_COMPACT_C3
+    lv_obj_update_layout(clock_face);
+#endif
     chronvs_watch_app_refresh();
 }
 

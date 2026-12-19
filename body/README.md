@@ -17,3 +17,9 @@ paredes, suportes e material, e testar fisicamente a placa, display, bateria,
 botões, conectores e fechamento. Não há confirmação de impressão ou montagem
 destes arquivos registrada nesta atualização. Builds e testes do firmware não
 validam dimensões ou tolerâncias mecânicas.
+
+## Berço para a ESP32‑2424S012C
+
+[`berco-2424s012c/`](berco-2424s012c/README.md) tem o berço de pulso que envolve
+a carcaça preta de fábrica da placa e guarda a bateria embaixo dela. A pasta
+inclui as peças de teste e o gerador paramétrico em Blender.

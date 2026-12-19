@@ -38,23 +38,23 @@ int main(void) {
     for (unsigned i = 0; i < 100; ++i)
         update_chapter_geometry(205.5f, 205.5f, 1);
     assert(trig_calls == 0);
-    const lv_point_t minute_zero = chapter.minutes[0][0];
+    const lv_point_t minute_zero = chapter.minutes[0];
     for (unsigned day = 1; day <= 31; ++day) {
         update_chapter_geometry(205.5f, 205.5f, day);
         /* Today's date stays at six o'clock, while the minute chapter is fixed. */
         /* The center lies between pixels; either adjacent x is valid after rounding. */
         assert(fabsf(chapter.dates[day - 1].x - 205.5f) <= 0.5f);
         assert(chapter.dates[day - 1].y == 401);
-        assert(chapter.minutes[0][0].x == minute_zero.x);
-        assert(chapter.minutes[0][0].y == minute_zero.y);
+        assert(chapter.minutes[0].x == minute_zero.x);
+        assert(chapter.minutes[0].y == minute_zero.y);
     }
     assert(trig_calls == 30 * 31 * 2);
     update_chapter_geometry(205.5f, 105.5f, 31);
     assert(chapter.dates[30].y == 301);
-    assert(fabsf(chapter.minutes[0][0].y - (105.5f - 168)) <= 0.5f);
+    assert(fabsf(chapter.minutes[0].y - (105.5f - 168)) <= 0.5f);
     update_chapter_geometry(105.5f, 105.5f, 31);
     assert(fabsf(chapter.dates[30].x - 105.5f) <= 0.5f);
-    assert(chapter.minutes[0][0].x == minute_zero.x - 100);
+    assert(chapter.minutes[0].x == minute_zero.x - 100);
     trig_calls = 0;
     update_chapter_geometry(105.5f, 105.5f, 31);
     assert(trig_calls == 0);

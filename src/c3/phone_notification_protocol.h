@@ -1,0 +1,13 @@
+#pragma once
+
+#include "services/phone_notifications.h"
+
+typedef enum {
+    CHRONVS_NOTIFICATION_IGNORED,
+    CHRONVS_NOTIFICATION_PUT,
+    CHRONVS_NOTIFICATION_REMOVE,
+    CHRONVS_NOTIFICATION_UPDATE,
+} chronvs_notification_action_t;
+
+chronvs_notification_action_t chronvs_phone_parse_notification(
+    const char *line, chronvs_phone_notification_t *message);

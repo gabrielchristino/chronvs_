@@ -28,11 +28,12 @@ BODY_BOTTOM_ROUND = 1.2  # Arredondamento da borda inferior da carcaça.
 
 # --- Ajuste do encaixe ------------------------------------------------------
 CLEARANCE = 0.20        # Folga radial entre carcaça e parede.
-WALL_COVER = BODY_H / 2  # A parede cobre a metade de baixo da carcaça.
+WALL_COVER = 8.0        # Altura da parede sobre a carcaça: cobre o furo lateral e deixa 3 mm para puxar.
 RIB_COUNT = 12          # Posições de nervura; as duas junto ao USB-C são omitidas.
-RIB_D = 1.2
+RIB_D = 1.0
 RIB_INTERFERENCE = 0.10  # Quanto cada nervura aperta a carcaça além da folga.
-WALL = 1.8              # Espessura da parede lateral.
+RIB_HEIGHT = 5.5        # Altura das nervuras a partir do degrau (aperto aprovado no teste).
+WALL = 1.2              # Espessura da parede lateral.
 
 # --- Bateria (501230: 5 × 12 × 30 mm nominal; medida com fita ~6 × 13 × 33) -
 FLOOR = 1.0             # Espessura do fundo sob a bateria.
@@ -47,27 +48,52 @@ USB_W, USB_H = 12.5, 6.5
 USB_Z = 2.0 + 4.5 / 2   # Centro do USB-C medido a partir do fundo da carcaça.
 BACK_BUTTON_HOLES = []  # Ex.: [(-10.0, -13.0)] para furos sob BOOT/RESET.
 
-# --- Trilho para pulseira com conector estilo Apple Watch -------------------
-LUG_ANGLES = (90, 270)  # Fixos: o contorno esculpido põe as alças às 12h e 6h.
+# --- Trilhos da pulseira (conector estilo Apple Watch) ---------------------
+# As pontas da pulseira ficam por baixo da carcaça, às 12h e às 6h, ao lado
+# da bateria, e entram deslizando pela lateral, de 3h ou de 9h. Nada sai do contorno redondo: de ponta a ponta mede o diâmetro.
+LUG_ANGLES = (90, 270)
 CONN_LEN = 31.0         # Largura da ponta da pulseira (medida: 31 mm).
-CH_INNER_H = 5.0        # Altura interna do trilho.
-CH_INNER_D = 3.6        # Profundidade interna; com o lábio, 4,5 dos 5 mm da ponta.
-CH_MOUTH_H = 3.7        # Abertura por onde sai a pulseira (medida: 3–3,5 mm).
-CH_LIP = 0.9            # Espessura dos lábios que retêm o conector.
-CH_BACK_WALL = 1.2      # Parede entre o trilho e a carcaça.
-CH_Z = 4.3              # Altura do centro do trilho (pulseira perto do pulso).
-DETENT_D = 1.8          # Furo central da trava; empurre com um clipe para soltar.
+# A ponta tem espessura uniforme (3–3,5 mm) e 5 mm de profundidade. O trilho é
+# uma fenda justa, e três ressaltos no piso entram nas fendas pretas da ponta.
+CH_INNER_H = 3.0        # Altura da fenda: a mais justa do teste (1 ponto) foi a aprovada.
+CH_INNER_D = 5.2        # Profundidade: cobre toda a ponta de 5 mm.
+CH_LEAD_IN = 0.4        # Chanfro de entrada na boca.
+CH_FLOOR = 1.2          # Espessura sob a fenda (parte que encosta no pulso).
+CH_ROOF = 1.2           # Espessura entre a fenda e o resto do berço.
+MOUTH_Y = 17.0          # Fim da ponta da pulseira, a partir do centro; dali ela sai por baixo do aro.
+BAY_WALL = 1.2          # Parede entre o compartimento da bateria e cada fenda.
+BUMP_OFFSETS = (-7.5, 0.0, 7.5)  # Centros das fendas pretas, a partir do meio da ponta.
+BUMP_FROM_TIP = 1.8     # Distância do fim da ponta até o centro das fendas.
+BUMP_W, BUMP_L, BUMP_H = 1.0, 2.2, 0.45  # Largura, comprimento e altura de cada ressalto.
+
+# --- Suporte desenhado no modelo -----------------------------------------
+# Aletas finas dentro de cada fenda seguram o teto plano durante a impressão.
+# Ficam SUP_GAP abaixo do teto (uma camada de ar): o teto é impresso como ponte
+# e não gruda. Depois, quebre cada aleta no piso e puxe pela saída.
+# Desligue o suporte automático do fatiador.
+BUILTIN_SUPPORT = True
+SUP_W = 0.6             # Espessura de cada aleta (uma linha com bico de 0,4 mm).
+SUP_PITCH = 3.75        # Distância entre aletas; ficam a meio caminho dos ressaltos.
+SUP_GAP = 0.2           # Ar entre a aleta e o teto: igual à altura de camada.
+SUP_CLEAR = 0.4         # Distância da parede do fundo da fenda.
+
+# --- Variante de estilo (berco-estilo.stl) --------------------------------
+# Gerada à parte, com o mesmo encaixe. Cada recurso liga e desliga sozinho.
+STYLE_TAPER_DEG = 10.0  # Lateral estreita para baixo (0 desliga); imprime sem suporte.
+STYLE_KNURL = True      # Estrias verticais no alto do aro.
+KNURL_COUNT = 60
+KNURL_H = 3.0           # Altura da faixa serrilhada, a partir do topo.
+KNURL_DEPTH = 0.35
+STYLE_EXIT_ROUND = 0.8  # Arredonda o piso e chanfra a 45° o teto das saídas da pulseira (0 desliga).
+STYLE_ENGRAVE = 'CHRONVS'  # Gravação no fundo, espelhada para ler por baixo ('' desliga).
+ENGRAVE_SIZE = 6.5
+ENGRAVE_DEPTH = 0.4
+
+ESTILO = False          # Ligado pelo main() só para gerar a variante.
 
 # --- Acabamento ------------------------------------------------------------
-# Vista de cima: as laterais saem tangentes ao corpo às 3h e às 9h e descem em
-# curva suave até as pontas das alças (curva de Bézier).
-SIDE_PULL_OUT = 0.50    # Quanto a curva acompanha o corpo antes de virar (× comprimento).
-SIDE_PULL_IN = 0.30     # Quanto a curva chega reta à ponta da alça (× comprimento).
-LUG_CORNER = 2.0        # Arredondamento dos cantos das pontas.
-SHOULDER_END = 23.0     # Vista lateral: até onde a ponta da alça recua no topo.
-SHOULDER_TAPER = 0.6    # Quanto o contorno afina até o topo.
-TOP_BEVEL = 0.8         # Bisel a 45° na borda superior.
-USB_CHAMFER = 0.5       # Chanfro externo da janela do USB-C.
+TOP_BEVEL = 0.5         # Bisel a 45° na borda superior.
+USB_CHAMFER = 0.4       # Chanfro externo da janela do USB-C.
 
 EPS = 0.02
 
@@ -78,10 +104,13 @@ R_BAY = R_BORE - LEDGE_W
 LEDGE_Z = FLOOR + BAY_H
 BODY_TOP = LEDGE_Z + BODY_H
 TOP_Z = LEDGE_Z + WALL_COVER
-CH_BACK = R_BORE + CH_BACK_WALL
-CH_FRONT = CH_BACK + CH_INNER_D + CH_LIP
-LUG_TOP = CH_Z + CH_INNER_H / 2 + 1.4
-# Arredondamento da base, como (altura, recuo radial): mesmo perfil no corpo e nas alças.
+CH_Z = CH_FLOOR + CH_INNER_H / 2
+CH_FRONT = MOUTH_Y
+CH_BACK = CH_FRONT - CH_INNER_D
+MOUTH_TOP = CH_Z + CH_INNER_H / 2 + CH_ROOF
+BAY_HALF = CH_BACK - BAY_WALL     # Meia largura do compartimento entre as fendas.
+LUG_TOP = MOUTH_TOP               # Altura do bloco de teste dos trilhos.
+# Arredondamento da base, como (altura, recuo radial).
 # Nenhum trecho passa de 45°, para a borda imprimir sem suporte.
 BOTTOM_EDGE = [(0.0, -0.9), (0.55, -0.45), (1.15, -0.13), (1.8, 0.0)]
 
@@ -161,8 +190,8 @@ def cylinder(name, diameter, start, end, x=0.0, y=0.0, segments=48):
     return prism(name, pts, start, end, axis='z')
 
 
-def radial_slot(name, width, height, r0, r1, angle, z, radius=1.0):
-    pts = rounded_rect(width, height, radius, 0, z)
+def radial_slot(name, width, height, r0, r1, angle, z, radius=1.0, offset=0.0):
+    pts = rounded_rect(width, height, radius, offset, z)
     rot = math.radians(angle - 90)
     c, s = math.cos(rot), math.sin(rot)
     vertices = [(x * c - y * s, x * s + y * c, zz)
@@ -173,61 +202,6 @@ def radial_slot(name, width, height, r0, r1, angle, z, radius=1.0):
         j = (i + 1) % n
         faces.append((i, j, n + j, n + i))
     return new_object(name, vertices, faces)
-
-
-def cushion_polygon(front, d=0.0, steps=40):
-    """Contorno do desenho, visto de cima, deslocado d para fora (+) ou dentro (−)."""
-    w, rc = CONN_LEN / 2, LUG_CORNER
-    p0, p3 = (R_OUT, 0.0), (w, front - rc)
-    p1 = (R_OUT, SIDE_PULL_OUT * front)
-    p2 = (w, front - rc - SIDE_PULL_IN * front)
-    quadrant = []
-    for i in range(steps):
-        t = i / steps
-        m = 1 - t
-        quadrant.append(tuple(m ** 3 * p0[k] + 3 * m * m * t * p1[k]
-                              + 3 * m * t * t * p2[k] + t ** 3 * p3[k] for k in range(2)))
-    for i in range(9):
-        a = math.pi / 2 * i / 8
-        quadrant.append((w - rc + rc * math.cos(a), front - rc + rc * math.sin(a)))
-    upper = quadrant + [(-x, y) for x, y in reversed(quadrant)][1:]
-    poly = upper + [(x, -y) for x, y in reversed(upper)][1:-1]
-    if d:
-        n = len(poly)
-        moved = []
-        for i in range(n):
-            (ax, ay), (bx, by) = poly[i - 1], poly[(i + 1) % n]
-            tx, ty = bx - ax, by - ay
-            length = math.hypot(tx, ty)
-            moved.append((poly[i][0] + d * ty / length, poly[i][1] - d * tx / length))
-        poly = moved
-    return poly
-
-
-RAYS = 360
-
-
-def plan_outline(front=None, d=0.0, circle_d=None):
-    """Une o corpo circular e o contorno do desenho, amostrados por raios."""
-    poly = cushion_polygon(CH_FRONT if front is None else front, d)
-    n = len(poly)
-    points = []
-    for k in range(RAYS):
-        a = k * math.tau / RAYS
-        ux, uy = math.cos(a), math.sin(a)
-        best = R_OUT + (d if circle_d is None else circle_d)
-        for i in range(n):
-            (ax, ay), (bx, by) = poly[i], poly[(i + 1) % n]
-            ex, ey = bx - ax, by - ay
-            den = ux * ey - uy * ex
-            if abs(den) < 1e-12:
-                continue
-            t = (ax * ey - ay * ex) / den
-            u = (ax * uy - ay * ux) / den
-            if t > 0 and -1e-9 <= u <= 1 + 1e-9:
-                best = max(best, t)
-        points.append((best * ux, best * uy))
-    return points
 
 
 def loft(name, layers):
@@ -271,61 +245,158 @@ def boolean(target, tool, operation='DIFFERENCE'):
 
 
 # --- Peças ------------------------------------------------------------------
-def lug_block(angle, length=CONN_LEN, back=R_BORE - 5.0):
-    """Bloco da alça; o perfil fica no plano radial (y = distância do centro)."""
+def lug_block(angle, length=CONN_LEN, back=0.0):
+    """Bloco reto com o trilho, usado só no teste dos trilhos."""
     f, t = CH_FRONT, LUG_TOP
-    profile = [(back, 0), (f - 0.8, 0), (f, 0.8), (f, t - 1.0), (f - 1.0, t), (back, t)]
-    return prism('Alça', profile, -length / 2, length / 2, angle)
+    profile = [(back, 0), (f, 0), (f, t - 1.0), (f - 1.0, t), (back, t)]
+    return prism('Bloco', profile, -length / 2, length / 2, angle)
 
 
-def channel_cutter(angle, length=CONN_LEN, tolerance=0.0):
-    """Trilho do conector, com teto em duas águas a 45°.
+def channel_cutter(angle, length=CONN_LEN, tolerance=0.0, exit_to=None):
+    """Fenda justa para a ponta da pulseira, com chanfro na boca.
 
-    Só o lábio superior da boca fica no ar ao imprimir; o resto do teto
-    cresce a partir dele e da parede do fundo.
+    O teto é plano para apertar a ponta e precisa de suporte ao imprimir.
     """
     h = CH_INNER_H / 2 + tolerance
-    m = CH_MOUTH_H / 2 + tolerance
-    b, d = CH_BACK, CH_BACK + CH_INNER_D + tolerance
-    c = CH_Z
-    front_slope = h - m                     # Do lábio superior até o teto.
-    back_slope = min(d - b - front_slope, 2 * h - 0.6)
-    peak = d - front_slope
+    b, f, c, e = CH_BACK, CH_FRONT, CH_Z, CH_LEAD_IN
+    x = (f + 2) if exit_to is None else exit_to
+    if exit_to is not None:
+        e = 0.0  # Entrada lateral: a fenda segue reta até sair por baixo do aro.
     profile = [
-        (b + 0.5, c - h), (d, c - h),            # piso
-        (d, c - m), (CH_FRONT + 1, c - m),       # lábio inferior e boca
-        (CH_FRONT + 1, c + m), (d, c + m),       # boca e lábio superior
-        (peak, c + h),                           # água da frente
-        (b + back_slope, c + h),                 # (largura zero quando as águas se encontram)
-        (b, c + h - back_slope),                 # água do fundo
-        (b, c - h + 0.5),
+        (b, c - h), (f - e, c - h), (f, c - h - e), (x, c - h - e),
+        (x, c + h + e), (f, c + h + e), (f - e, c + h), (b, c + h),
     ]
-    if abs(peak - (b + back_slope)) < 1e-6:
-        del profile[7]
-    return prism('Trilho', profile, -length / 2 - 1, length / 2 + 1, angle)
+    return prism('Trilho', profile, -length / 2 - 0.25, length / 2 + 0.25, angle)
 
 
-def detent_cutter(angle):
-    r = (CH_BACK + CH_BACK + CH_INNER_D) / 2
-    a = math.radians(angle)
-    return cylinder('Trava', DETENT_D, -1.0, CH_Z - CH_INNER_H / 2 + 0.5,
-                    r * math.cos(a), r * math.sin(a), segments=24)
+def bumps(angle, tolerance=0.0):
+    """Ressaltos arredondados no piso: a ponta desliza de lado por cima deles."""
+    floor = CH_Z - CH_INNER_H / 2 - tolerance
+    r = CH_BACK + BUMP_FROM_TIP
+    # Seção redonda de Ø BUMP_W, afundada no piso: não passa do fundo do berço.
+    return [radial_slot('Trava', BUMP_W, BUMP_W, r - BUMP_L / 2, r + BUMP_L / 2,
+                        angle, floor + BUMP_H - BUMP_W / 2, radius=BUMP_W / 2, offset=offset)
+            for offset in BUMP_OFFSETS]
 
 
-def make_outer():
-    """Corpo e alças numa só superfície: contorno do desenho que recua no topo."""
-    layers = [(z, plan_outline(None, d)) for z, d in BOTTOM_EDGE]
-    start = LUG_TOP - 1.0
-    rise = TOP_Z - TOP_BEVEL - start
-    run = CH_FRONT - SHOULDER_END
-    steps = 28
-    for i in range(1, steps + 1):
-        a = math.pi / 2 * i / steps
-        taper = -SHOULDER_TAPER * (i / steps) ** 2
-        layers.append((start + rise * math.sin(a),
-                       plan_outline(SHOULDER_END + run * math.cos(a), taper, 0.0)))
-    layers.append((TOP_Z, plan_outline(SHOULDER_END, -SHOULDER_TAPER - TOP_BEVEL, -TOP_BEVEL)))
-    return loft('Berço', layers)
+def support_fins(angle, y_end, half_len, tolerance=0.0, clip_r=None):
+    """Aletas radiais destacáveis sob o teto da fenda, entre os ressaltos."""
+    if not BUILTIN_SUPPORT:
+        return []
+    floor = CH_Z - CH_INNER_H / 2 - tolerance
+    roof = CH_Z + CH_INNER_H / 2 + tolerance
+    y0 = CH_BACK + SUP_CLEAR
+    fins = []
+    k = 0
+    while True:
+        x = SUP_PITCH / 2 + k * SUP_PITCH
+        if x + SUP_W / 2 > half_len:
+            break
+        y1 = y_end
+        if clip_r is not None:
+            y1 = min(y1, math.sqrt(max(0.0, clip_r ** 2 - (abs(x) + SUP_W / 2) ** 2)))
+        if y1 - y0 >= 2.0:
+            for sx in (x, -x):
+                rect = [(sx - SUP_W / 2, y0), (sx + SUP_W / 2, y0),
+                        (sx + SUP_W / 2, y1), (sx - SUP_W / 2, y1)]
+                fins.append(prism('Aleta', rect, floor - 0.05, roof - SUP_GAP, angle, axis='z'))
+        k += 1
+    return fins
+
+
+def edge_offset(z):
+    """Recuo do arredondamento da base na altura z."""
+    if z >= BOTTOM_EDGE[-1][0]:
+        return 0.0
+    for (z0, d0), (z1, d1) in zip(BOTTOM_EDGE, BOTTOM_EDGE[1:]):
+        if z <= z1:
+            return d0 + (d1 - d0) * (max(z, z0) - z0) / (z1 - z0)
+    return 0.0
+
+
+TAPER_TOP = LEDGE_Z + BODY_BOTTOM_ROUND  # Acima daqui a parede fica reta.
+
+
+def surface_r(z):
+    """Raio da face externa na altura z, com a inclinação da variante."""
+    taper = 0.0
+    if ESTILO and STYLE_TAPER_DEG:
+        taper = math.tan(math.radians(STYLE_TAPER_DEG)) * max(0.0, TAPER_TOP - z)
+    return R_OUT + edge_offset(z) - taper
+
+
+def knurl_cutter():
+    """Anel com dentes para dentro: subtraído, deixa estrias arredondadas."""
+    z0, z1 = TOP_Z - KNURL_H, TOP_Z + 1.0
+    n = KNURL_COUNT * 24
+    pts = []
+    for i in range(n):
+        a = i * math.tau / n
+        f = max(0.0, math.cos(KNURL_COUNT * a))
+        r = R_OUT + 0.05 - (KNURL_DEPTH + 0.05) * f
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    ring = cylinder('Serrilha', 2 * R_OUT + 4, z0, z1, segments=192)
+    boolean(ring, prism('Estrelas', pts, z0 - 1, z1 + 1, axis='z'))
+    return ring
+
+
+def exit_round_cutter(angle):
+    """Arredonda o piso e chanfra o teto na saída da pulseira pela borda."""
+    c = STYLE_EXIT_ROUND
+    floor, roof = CH_Z - CH_INNER_H / 2, CH_Z + CH_INNER_H / 2
+    big = R_OUT + 3
+    rings = [(floor - c - 0.5, big), (floor - c, big)]
+    for i in range(9):
+        t = math.pi / 2 * i / 8
+        z = floor - c + c * math.sin(t)
+        # 0,1 mm para fora: o arco não termina tangente à face externa.
+        rings.append((z, surface_r(z) - c + 0.1 + c * math.cos(t)))
+    # O teto sobe 1,3 × c para ficar abaixo de 45° mesmo com a lateral inclinada.
+    top = roof + 1.3 * c
+    rings += [(roof, surface_r(roof) - c + 0.1), (top, surface_r(top) + 0.1),
+              (top, big), (top + 0.5, big)]
+    # Divisão diferente da do berço (192), para os vértices não coincidirem.
+    tool = cylinder('Saída', 2 * big, floor - c - 0.5, top + 0.5, segments=96)
+    boolean(tool, revolve('Saída interna', rings, segments=251))
+    band = [(CH_BACK, floor - c - 1), (big + 1, floor - c - 1),
+            (big + 1, top + 1), (CH_BACK, top + 1)]
+    boolean(tool, prism('Faixa da saída', band, -big - 2, big + 2, angle), 'INTERSECT')
+    return tool
+
+
+def engraving():
+    """Texto em baixo relevo no fundo, espelhado para ler com o relógio virado."""
+    bpy.ops.object.text_add(location=(0, 0, (ENGRAVE_DEPTH - 1.0) / 2))
+    text = bpy.context.object
+    text.data.body = STYLE_ENGRAVE
+    text.data.size = ENGRAVE_SIZE
+    text.data.align_x = 'CENTER'
+    text.data.align_y = 'CENTER'
+    text.data.extrude = (ENGRAVE_DEPTH + 1.0) / 2
+    text.data.resolution_u = 6
+    text.scale.x = -1
+    bpy.ops.object.select_all(action='DESELECT')
+    text.select_set(True)
+    bpy.context.view_layer.objects.active = text
+    bpy.ops.object.convert(target='MESH')
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bm = bmesh.new()
+    bm.from_mesh(text.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(text.data)
+    bm.free()
+    text.name = 'Gravação'
+    return text
+
+
+def battery_bay(bottom):
+    """Compartimento da bateria: círculo sob a carcaça, cortado antes das fendas."""
+    bay = cylinder('Compartimento', 2 * R_BAY, bottom, LEDGE_Z + 0.2, segments=192)
+    clip = prism('Limite', rounded_rect(2 * R_BAY + 2, 2 * BAY_HALF, 0.5), bottom - 1,
+                 LEDGE_Z + 1, axis='z')
+    boolean(bay, clip, 'INTERSECT')
+    return bay
 
 
 def make_rib(angle):
@@ -334,8 +405,9 @@ def make_rib(angle):
     flush = R_BORE + RIB_D / 2
     layers = []
     # Pontas chanfradas: a de baixo imprime sem suporte, a de cima guia a carcaça.
+    top = LEDGE_Z + min(RIB_HEIGHT, WALL_COVER)
     for z, r in ((LEDGE_Z + BODY_BOTTOM_ROUND, flush), (LEDGE_Z + BODY_BOTTOM_ROUND + 0.6, held),
-                 (TOP_Z - 1.2, held), (TOP_Z - 0.4, flush)):
+                 (top - 1.2, held), (top - 0.4, flush)):
         pts = [(r * math.cos(a) + RIB_D / 2 * math.cos(i * math.tau / 20),
                 r * math.sin(a) + RIB_D / 2 * math.sin(i * math.tau / 20)) for i in range(20)]
         layers.append((z, pts))
@@ -343,19 +415,21 @@ def make_rib(angle):
 
 
 def make_cradle(with_lugs=True, with_floor=True):
-    if with_lugs:
-        cradle = make_outer()
-    else:
-        barrel = [(z, R_OUT + d) for z, d in BOTTOM_EDGE]
-        barrel += [(TOP_Z - TOP_BEVEL, R_OUT), (TOP_Z, R_OUT - TOP_BEVEL)]
-        cradle = revolve('Berço', barrel)
+    barrel = [(z, R_OUT + d) for z, d in BOTTOM_EDGE]
+    if ESTILO and STYLE_TAPER_DEG:
+        zs = [z for z, _ in BOTTOM_EDGE] + [TAPER_TOP]
+        barrel = [(z, surface_r(z)) for z in zs]
+    barrel += [(TOP_Z - TOP_BEVEL, R_OUT), (TOP_Z, R_OUT - TOP_BEVEL)]
+    cradle = revolve('Berço', barrel)
+    if ESTILO and STYLE_KNURL:
+        boolean(cradle, knurl_cutter())
+    boolean(cradle, battery_bay(FLOOR if with_floor else -1.0))
     inner = [
-        (FLOOR if with_floor else -1.0, R_BAY), (LEDGE_Z, R_BAY),
         (LEDGE_Z, R_BORE - BODY_BOTTOM_ROUND),
         (LEDGE_Z + BODY_BOTTOM_ROUND, R_BORE),
-        (TOP_Z - 0.4, R_BORE),
-        (TOP_Z, R_BORE + 0.4),                    # entrada chanfrada
-        (TOP_Z + 1.0, R_BORE + 1.4),
+        (TOP_Z - 0.3, R_BORE),
+        (TOP_Z, R_BORE + 0.3),                    # entrada chanfrada
+        (TOP_Z + 1.0, R_BORE + 1.3),
     ]
     boolean(cradle, revolve('Interior', inner))
     for i in range(RIB_COUNT):
@@ -365,8 +439,24 @@ def make_cradle(with_lugs=True, with_floor=True):
         boolean(cradle, make_rib(USB_ANGLE + offset), 'UNION')
     if with_lugs:
         for angle in LUG_ANGLES:
-            boolean(cradle, channel_cutter(angle))
-            boolean(cradle, detent_cutter(angle))
+            # A fenda atravessa o berço de lado a lado: a ponta entra deslizando
+            # pela lateral (3h ou 9h), como no conector do Apple Watch.
+            boolean(cradle, channel_cutter(angle, length=2 * R_OUT + 4, exit_to=R_OUT + 2))
+            for bump in bumps(angle):
+                boolean(cradle, bump, 'UNION')
+            # Aletas até a borda, para as paredes externas sobre a saída
+            # também terem apoio; ficam 0,3 mm para dentro da superfície.
+            for fin in support_fins(angle, R_OUT, R_OUT, clip_r=R_OUT - 0.3):
+                if ESTILO and STYLE_TAPER_DEG:
+                    # Segue a lateral inclinada, sempre 0,3 mm para dentro.
+                    shell = [(z, surface_r(z) - 0.3) for z in (0.0, 0.55, 1.15, 1.8, TAPER_TOP)]
+                    boolean(fin, revolve('Limite das aletas', shell), 'INTERSECT')
+                    if not fin.data.polygons:
+                        bpy.data.objects.remove(fin, do_unlink=True)
+                        continue
+                boolean(cradle, fin, 'UNION')
+            if ESTILO and STYLE_EXIT_ROUND:
+                boolean(cradle, exit_round_cutter(angle))
     # A janela sobe até o topo da parede, que fica abaixo do alto do USB-C.
     usb_bottom = LEDGE_Z + USB_Z - USB_H / 2
     usb_h = TOP_Z + 3 - usb_bottom
@@ -377,6 +467,8 @@ def make_cradle(with_lugs=True, with_floor=True):
     boolean(cradle, radial_frustum('Chanfro do USB-C', USB_W, usb_h, USB_W + grow, usb_h + grow,
                                    R_OUT - USB_CHAMFER, R_OUT + 0.6, USB_ANGLE,
                                    usb_mid, radius=1.2))
+    if ESTILO and STYLE_ENGRAVE and with_floor:
+        boolean(cradle, engraving())
     if with_floor:
         for x, y in BACK_BUTTON_HOLES:
             boolean(cradle, cylinder('Acesso traseiro', 4.5, -1, FLOOR + 1, x, y))
@@ -399,16 +491,18 @@ def make_rail_coupon():
         y0 = index * pitch - (CH_FRONT - 3.5)
         block = lug_block(90, back=CH_BACK - 3.5)
         cut = channel_cutter(90, tolerance=tol)
-        det = detent_cutter(90)
-        for obj in (block, cut, det):
+        nubs = bumps(90, tol)
+        fins = support_fins(90, CH_FRONT - CH_LEAD_IN - 0.6, CONN_LEN / 2 - 0.6, tol)
+        for obj in (block, cut, *nubs, *fins):
             obj.data.transform(Matrix.Translation((0, y0 - 0.0, 0)))
         boolean(block, cut)
+        for nub in nubs + fins:
+            boolean(block, nub, 'UNION')
         for mark in range(index + 1):
             dot = cylinder('Marca', 1.2, LUG_TOP - 0.4, LUG_TOP + 1,
                            -CONN_LEN / 2 + 2 + mark * 2, y0 + CH_BACK - 2, segments=16)
             boolean(block, dot)
         boolean(plate, block, 'UNION')
-        boolean(plate, det)  # Depois da base, para o furo da trava atravessar.
     plate.name = 'Trilhos de teste'
     return plate
 
@@ -459,6 +553,7 @@ def render(cradle, filename, exploded):
 
     side = exploded == 'side'
     top = exploded == 'top'
+    bottom = exploded == 'bottom'
     exploded = exploded is True
 
     tint(cradle, (0.10, 0.20, 0.17, 1))
@@ -478,18 +573,22 @@ def render(cradle, filename, exploded):
                         14 * math.sin(a), 14 * math.cos(a), segments=16)
         mark.location.z = lift
         tint(mark, (0.94, 0.74, 0.29, 1))
-    battery = prism('Bateria', rounded_rect(12.5, 31, 1.0), FLOOR + 0.2, FLOOR + 5.2, axis='z')
+    battery = prism('Bateria', rounded_rect(31, 12.5, 1.0), FLOOR + 0.2, FLOOR + 5.2, axis='z')
     battery.location.z = lift * 0.45
     tint(battery, (0.80, 0.80, 0.78, 1))
     for angle in LUG_ANGLES:
         strap = prism('Pulseira', rounded_rect(18, 2.6, 1.2, 0, 0), -CONN_LEN / 2 + 0.5,
                       CONN_LEN / 2 - 0.5, angle)
-        off = CH_FRONT + 7 + (10 if exploded else 0)
+        off = CH_BACK + 9.3 + (14 if exploded else 0)
         ra = math.radians(angle)
-        strap.location = (off * math.cos(ra), off * math.sin(ra), CH_Z - 1.0)
+        strap.location = (off * math.cos(ra), off * math.sin(ra), CH_Z)
         tint(strap, (0.32, 0.58, 0.62, 1))
     if top:
         bpy.ops.object.camera_add(location=(0, 0, 120))
+        target = None
+    elif bottom:
+        # Relógio virado de lado, com as 12h para cima, como se lê o fundo.
+        bpy.ops.object.camera_add(location=(0, 0, -120), rotation=(0, math.pi, 0))
         target = None
     elif side:
         bpy.ops.object.camera_add(location=(120, 0, 9))
@@ -501,7 +600,7 @@ def render(cradle, filename, exploded):
     if target is not None:
         cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
     cam.data.type = 'ORTHO'
-    cam.data.ortho_scale = 95 if exploded else (66 if side or top else 80)
+    cam.data.ortho_scale = 95 if exploded else (66 if side or top or bottom else 80)
     scene = bpy.context.scene
     scene.camera = cam
     scene.render.engine = 'BLENDER_WORKBENCH'
@@ -524,17 +623,31 @@ def clear():
 
 
 def main():
+    global ESTILO, BUILTIN_SUPPORT
     clear()
-    print(f'Berço: Ø {2 * R_OUT:.1f} mm, altura {TOP_Z:.1f} mm, '
-          f'alça a alça {2 * CH_FRONT:.1f} mm', flush=True)
+    print(f'Berço: Ø {2 * R_OUT:.1f} mm (também de ponta a ponta), altura {TOP_Z:.1f} mm, '
+          f'bateria até ±{BAY_HALF:.1f} mm', flush=True)
     validate_and_export(make_cradle(), 'berco.stl')
     validate_and_export(make_fit_ring(), 'teste-anel.stl')
     validate_and_export(make_rail_coupon(), 'teste-trilhos.stl')
+    ESTILO = True
+    clear()
+    validate_and_export(make_cradle(), 'berco-estilo.stl')
+    ESTILO = False
     if '--preview' in sys.argv:
+        # As imagens mostram o berço montado, já sem as aletas de suporte.
+        BUILTIN_SUPPORT = False
         for name, exploded in (('preview-montado.png', False), ('preview-explodido.png', True),
                                ('preview-lateral.png', 'side'), ('preview-cima.png', 'top')):
             clear()
             render(make_cradle(), name, exploded)
+        ESTILO = True
+        for name, mode in (('preview-estilo-montado.png', False),
+                           ('preview-estilo-lateral.png', 'side'),
+                           ('preview-estilo-fundo.png', 'bottom')):
+            clear()
+            render(make_cradle(), name, mode)
+        ESTILO = False
 
 
 if __name__ == '__main__':

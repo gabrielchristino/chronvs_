@@ -102,8 +102,11 @@ static void init_display(void) {
     ESP_ERROR_CHECK(esp_lcd_new_panel_gc9a01(panel_io, &config, &panel));
     ESP_ERROR_CHECK(esp_lcd_panel_reset(panel));
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel));
-    /* Match the glass orientation while retaining the CST816 coordinate axes. */
-    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, true, false));
+    /* Interface turned 90 degrees clockwise on the wrist (20/12/2026). It was
+     * mirror_x only, which kept the CST816 axes; mirror_x composed with the
+     * clockwise turn is a plain transpose. read_pointer() turns the touch. */
+    ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel, true));
+    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel, false, false));
     ESP_ERROR_CHECK(esp_lcd_panel_invert_color(panel, true));
     for (int y = 0; y < CHRONVS_SCREEN_SIZE; y += STRIP_ROWS) {
         ESP_ERROR_CHECK(esp_lcd_panel_draw_bitmap(panel, 0, y, CHRONVS_SCREEN_SIZE,
@@ -172,7 +175,8 @@ static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
             const unsigned y = ((packet[3] & 0x0f) << 8) | packet[4];
             pressed = packet[0] != 0 && (packet[1] >> 6) != 1 &&
                       x < CHRONVS_SCREEN_SIZE && y < CHRONVS_SCREEN_SIZE;
-            if (pressed) point = (lv_point_t){x, y};
+            /* CST816 axes match the old orientation; undo the clockwise turn. */
+            if (pressed) point = (lv_point_t){y, CHRONVS_SCREEN_SIZE - 1 - x};
             last_valid = xTaskGetTickCount();
             if (!touch_ready) {
                 ESP_LOGI(TAG, "CST816 responding to touch");

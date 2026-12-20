@@ -425,6 +425,14 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
     lv_obj_set_style_border_width(root, 0, 0);
     lv_obj_set_style_radius(root, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(root, true, 0);
+#ifdef CHRONVS_COMPACT_C3
+    /* The 240 px circle leaves a 1 px edge on one side, where the clock
+     * behind shows while the drawer is dragged; cover it with an outline. */
+    lv_obj_set_style_outline_width(root, 2, 0);
+    lv_obj_set_style_outline_pad(root, 0, 0);
+    lv_obj_set_style_outline_color(root, lv_color_hex(COLOR_PANEL), 0);
+    lv_obj_set_style_outline_opa(root, LV_OPA_COVER, 0);
+#endif
 #ifndef CHRONVS_COMPACT_C3
     chronvs_circle_fill_bind(root,
 #ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST

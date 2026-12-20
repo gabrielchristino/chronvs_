@@ -22,10 +22,26 @@
 /* Peak use of the LVGL heap (LV_MEM_SIZE in c3/lv_conf.h), logged when it
  * grows, to size the heap against the internal RAM the BLE stack needs. */
 static void lvgl_memory_log(void) {
-    static uint32_t peak, last_check;
+    static uint32_t peak, last_check, switched_at;
+    static const char *shown_app;
+    lv_mem_monitor_t monitor;
+    /* Review item 1 (docs/c3-revisao.md): heap use shortly after each app
+     * switch, once its screen is built and the settle animation is over. */
+    const char *app = chronvs_app_active_id();
+    if (app != shown_app) {
+        /* Absolute use only: an app's screen is built before it becomes the
+         * active one (preview), so a delta from the switch would miss it. */
+        shown_app = app;
+        switched_at = lv_tick_get() | 1;
+    } else if (switched_at && lv_tick_elaps(switched_at) >= 600) {
+        switched_at = 0;
+        lv_mem_monitor(&monitor);
+        const uint32_t now_used = monitor.total_size - monitor.free_size;
+        ESP_LOGI("chronvs_lvgl", "App %s: LVGL used %u, biggest free %u", app ? app : "-",
+                 (unsigned)now_used, (unsigned)monitor.free_biggest_size);
+    }
     if (lv_tick_elaps(last_check) < 1000) return;
     last_check = lv_tick_get();
-    lv_mem_monitor_t monitor;
     lv_mem_monitor(&monitor);
     /* max_used is not maintained by the TLSF allocator in LVGL 8.3. */
     const uint32_t used = monitor.total_size - monitor.free_size;

@@ -1097,7 +1097,10 @@ de comandos acima do teclado fica livre, dando mais espaço ao visor.
 ```
 
 `C` limpa a expressão, `DEL` apaga o último caractere e `=` usa destaque
-amarelo. O ícone é formado pelos operadores `+`, `−`, `×` e `=`, sem moldura:
+amarelo. As teclas são desenhadas por um único objeto, com as mesmas cores e
+estados dos botões comuns (claro, pressionado, `=` em destaque). O toque vale
+para a tecla em que o dedo começou e ainda está ao soltar: sair dela cancela,
+e um gesto de voltar reconhecido também cancela. O ícone é formado pelos operadores `+`, `−`, `×` e `=`, sem moldura:
 mais e igual em amarelo, menos e multiplicação em texto claro. Traços de 3 px
 com pontas arredondadas ocupam uma área de 36 × 36 px dentro do contêiner de
 44 px. O desenho vetorial direto substitui o antigo corpo retangular com

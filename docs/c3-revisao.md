@@ -87,8 +87,10 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 
 | # | Item | Ganho | Risco | Situação |
 |---|---|---|---|---|
-| 1 | Medir o heap do LVGL por app: registrar o uso ao abrir cada app e com todos já visitados | Base para o item 2 | Baixo | Pendente |
-| 2 | Liberar a tela dos apps pesados ao sair, no C3 (SMS, Notas, Calendário, Clima, Música, Calculadora), recriando ao voltar. Exige que cada app recrie timers e ponteiros sem vazamento | Vários KB de heap do LVGL por app | Médio | Pendente |
+| 1 | Medir o heap do LVGL por app: registrar o uso ao abrir cada app e com todos já visitados | Base para o item 2 | Baixo | Feito em 20/12 |
+| 2a | Calculadora: trocar os 20 botões (8,8 KB) por um único objeto desenhado, como a grade de emojis, mantendo posições, tamanhos e toques | ~7 KB de heap do LVGL | Médio | Feito em 20/12: 8,2 KB |
+| 2b | Liberar ao sair as telas que ficam retidas (Calendário 5 KB, Relógio 3 KB, Música 2,9 KB, Clima 2,5 KB), recriando ao voltar. Exige que cada app recrie timers e ponteiros sem vazamento | ~13 KB de heap do LVGL | Médio | Pendente |
+| 2c | Com 2a e 2b, reduzir `LV_MEM_SIZE` de 64 KB para cerca de 48 KB, depois de medir o novo pico | ~16 KB de RAM interna | Médio | Pendente |
 | 3 | Separar o teclado, o painel de emojis e o editor em `c3/text_composer.c`, deixando o visualizador só com notificações | Código mais claro, sem mudança visível | Médio | Pendente |
 | 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Pendente |
 | 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Pendente |
@@ -111,3 +113,49 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
   `9e23f81` (berço).
 - Diagnóstico e plano escritos neste documento. Nenhuma mudança de código
   ainda.
+
+### 20/12/2026: item 1, memória do LVGL por app
+
+- `src/c3/main.c` registra `App <id>: LVGL used N, biggest free M` cerca de
+  600 ms depois de cada troca de app. O registro mostra o uso absoluto.
+  A tela de um app é criada antes de ele virar o app ativo, durante a
+  prévia, então a diferença em relação à troca anterior não seria confiável.
+- Teste no relógio: os 8 apps visíveis, menos Ajustes, abertos duas vezes na
+  mesma ordem, voltando ao launcher entre um e outro (serial de 20/12).
+- Resultado da primeira volta (uso retido depois de abrir cada app pela
+  primeira vez):
+
+| App | Uso total | Acréscimo |
+|---|---:|---:|
+| Mostrador e bandeja, após o boot | 18,1 KB | — |
+| Notas | 19,7 KB | 1,5 KB |
+| SMS | 19,9 KB após sair | 0 retido, 2,9 KB aberto |
+| Música | 22,8 KB | 2,9 KB |
+| Notificações | 23,0 KB após sair | 0,6 KB |
+| Calendário | 28,0 KB | 5,0 KB |
+| Relógio | 31,0 KB após sair | 3,0 KB, com pico de 32,9 KB nas páginas |
+| Clima | 33,6 KB | 2,5 KB |
+| Calculadora | 42,3 KB | **8,8 KB** |
+
+- Na segunda volta o uso ficou estável em 42,25 KB, com variações de 80 bytes
+  entre mostrador e bandeja. Não há vazamento ao reabrir apps. O maior pico
+  foi de 45,0 KB, com o SMS aberto sobre todas as telas retidas, deixando
+  19,9 KB contíguos livres.
+- Conclusão: as telas retidas somam cerca de 24 KB. A Calculadora sozinha
+  responde por 8,8 KB: são 20 botões, cerca de 440 bytes cada, entre objeto,
+  rótulo, estilos e evento. O plano trocou o item 2 pelos itens 2a, 2b e 2c.
+- Limite: Ajustes não entrou na medição. O registro por app fica no
+  firmware para medir os próximos itens.
+
+### 20/12/2026: item 2a, teclado da Calculadora
+
+- `apps/calculator_app.c`: os 20 `lv_btn` com rótulo viraram um único
+  objeto que desenha as teclas em `LV_EVENT_DRAW_MAIN` e acha a tecla pelo
+  ponto tocado (círculo de 54 px). Geometria, cores e estados seguem os
+  estilos compartilhados de `ui/control_style.c`, inclusive a borda de 1 px
+  do perfil da Waveshare. Só a tecla pressionada é redesenhada.
+- Medição: a Calculadora passou de 8,8 KB para 0,56 KB retidos no heap do
+  LVGL (18.144 → 18.704 bytes ao abrir, logo após o boot).
+- Validação: os dois perfis compilaram. No relógio, aparência, contas, `C`,
+  `DEL`, tecla pressionada, cancelamento ao sair da tecla e gesto de voltar
+  foram conferidos pelo usuário. A Waveshare não foi testada na placa.

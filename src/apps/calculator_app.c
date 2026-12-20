@@ -45,7 +45,10 @@ static const calculator_key_t keys[] = {
     {"+", "+",  93, 322, KEY_APPEND, false},
 };
 
-static lv_obj_t *display;
+enum { KEY_SIZE = 54, KEY_COUNT = sizeof(keys) / sizeof(keys[0]) };
+
+static lv_obj_t *display, *pad;
+static int pressed_key = -1;
 static char expression[CHRONVS_CALCULATOR_TEXT_SIZE];
 static const char *calculation_error;
 static bool evaluated;
@@ -65,9 +68,7 @@ static void update_display(void) {
         calculation_error ? CHRONVS_FONT_18 : CHRONVS_FONT_24, 0);
 }
 
-static void key_event(lv_event_t *event) {
-    if (input.consumed || chronvs_system_ui_display_is_off()) return;
-    const calculator_key_t *key = lv_event_get_user_data(event);
+static void press_key(const calculator_key_t *key) {
     calculation_error = NULL;
     size_t length = strlen(expression);
 
@@ -102,6 +103,91 @@ static void key_event(lv_event_t *event) {
         break;
     }
     update_display();
+}
+
+/* ---- Keypad: one object draws the 20 round keys and maps touches to them.
+ * Same geometry and colors as chronvs_Relogio_button() with the shared
+ * control styles; 20 buttons with labels cost ~8.8 KB of LVGL heap. ----- */
+
+static void key_area(unsigned index, lv_area_t *area) {
+    lv_area_t root;
+    lv_obj_get_coords(lv_obj_get_parent(pad), &root);
+    const lv_coord_t size = CHRONVS_PX(KEY_SIZE);
+    area->x1 = root.x1 + (lv_area_get_width(&root) - size) / 2 + CHRONVS_PX(keys[index].x);
+    area->y1 = root.y1 + CHRONVS_PX(keys[index].y);
+    area->x2 = area->x1 + size - 1;
+    area->y2 = area->y1 + size - 1;
+}
+
+static int key_at(const lv_point_t *point) {
+    for (unsigned i = 0; i < KEY_COUNT; ++i) {
+        lv_area_t area;
+        key_area(i, &area);
+        if (_lv_area_is_point_on(&area, point, LV_RADIUS_CIRCLE)) return (int)i;
+    }
+    return -1;
+}
+
+static void invalidate_key(int index) {
+    if (index < 0) return;
+    lv_area_t area;
+    key_area((unsigned)index, &area);
+    lv_obj_invalidate_area(pad, &area);
+}
+
+static void draw_keys(lv_event_t *event) {
+    lv_draw_ctx_t *context = lv_event_get_draw_ctx(event);
+    const lv_font_t *font = CHRONVS_UI_CONTROL_FONT;
+    for (unsigned i = 0; i < KEY_COUNT; ++i) {
+        lv_area_t area;
+        key_area(i, &area);
+        lv_area_t visible;
+        if (!_lv_area_intersect(&visible, &area, context->clip_area)) continue;
+        const bool pressed = (int)i == pressed_key, accent = keys[i].accent;
+        lv_draw_rect_dsc_t rect;
+        lv_draw_rect_dsc_init(&rect);
+        rect.radius = LV_RADIUS_CIRCLE;
+        rect.bg_color = lv_color_hex(accent ? (pressed ? 0xD9A442 : CHRONVS_UI_ACCENT)
+                                            : (pressed ? 0x5E6C5D : CHRONVS_UI_SURFACE));
+#ifndef CHRONVS_COMPACT_C3
+        rect.border_width = 1;
+        rect.border_color = lv_color_hex(accent ? CHRONVS_UI_ACCENT : CHRONVS_UI_TEXT_DIM);
+#endif
+        lv_draw_rect(context, &rect, &area);
+        lv_draw_label_dsc_t text;
+        lv_draw_label_dsc_init(&text);
+        text.font = font;
+        text.color = lv_color_hex(accent ? CHRONVS_UI_PANEL : CHRONVS_UI_TEXT);
+        text.align = LV_TEXT_ALIGN_CENTER;
+        lv_area_t line = area;
+        line.y1 += (lv_area_get_height(&area) - lv_font_get_line_height(font)) / 2;
+        line.y2 = line.y1 + lv_font_get_line_height(font) - 1;
+        lv_draw_label(context, &text, &line, keys[i].label, NULL);
+    }
+}
+
+static void pad_event(lv_event_t *event) {
+    const lv_event_code_t code = lv_event_get_code(event);
+    lv_indev_t *indev = lv_indev_get_act();
+    if (!indev) return;
+    lv_point_t point;
+    lv_indev_get_point(indev, &point);
+    if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING) {
+        /* A recognized swipe owns the contact; the key it started on lets go. */
+        const int key = input.consumed ? -1 : key_at(&point);
+        if (key != pressed_key) {
+            invalidate_key(pressed_key);
+            pressed_key = key;
+            invalidate_key(pressed_key);
+        }
+    } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        const int key = pressed_key;
+        invalidate_key(pressed_key);
+        pressed_key = -1;
+        if (code == LV_EVENT_RELEASED && key >= 0 && !input.consumed &&
+            !chronvs_system_ui_display_is_off() && key_at(&point) == key)
+            press_key(&keys[key]);
+    }
 }
 
 static void draw_icon(lv_event_t *event) {
@@ -149,17 +235,19 @@ static lv_obj_t *create(lv_obj_t *parent) {
     lv_obj_set_style_text_align(display, LV_TEXT_ALIGN_RIGHT, 0);
     lv_label_set_long_mode(display, LV_LABEL_LONG_CLIP);
 
-    for (unsigned index = 0; index < sizeof(keys) / sizeof(keys[0]); ++index) {
-        const calculator_key_t *key = &keys[index];
-        lv_obj_t *button = chronvs_Relogio_button(root, key->label, key->x, key->y,
-                                               54, 54, key_event, (intptr_t)key);
-        if (key->accent) lv_obj_add_state(button, LV_STATE_CHECKED);
-    }
+    pad = lv_obj_create(root);
+    lv_obj_remove_style_all(pad);
+    lv_obj_set_size(pad, lv_pct(100), lv_pct(100));
+    lv_obj_add_flag(pad, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_clear_flag(pad, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(pad, draw_keys, LV_EVENT_DRAW_MAIN, NULL);
+    lv_obj_add_event_cb(pad, pad_event, LV_EVENT_ALL, NULL);
     chronvs_ui_app_input_bind(root, &input);
     return root;
 }
 
 static void show(void) {
+    pressed_key = -1;
     expression[0] = 0;
     calculation_error = NULL;
     evaluated = false;

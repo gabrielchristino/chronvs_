@@ -24,7 +24,11 @@ resposta), que pode ficar no app ou numa camada sobre `lv_layer_top()`.
 Essa camada é usada pelo cartão de chegada e pela lista de não lidas ao
 acender a tela. `ui/arc_list.c` reproduz a geometria da gaveta de apps
 para listas finitas, com atualização coalescida em 20 ms. A resposta usa
-`Notas_editor_t`. O texto vira uma linha
+o compositor de `c3/text_composer.c`: título, contador, caixa de texto,
+teclado multitoque (`Notas_editor_t`) e painel de emojis, montados dentro
+da página de quem chama. Há um compositor por vez, e o rascunho fica nele
+entre telas. Cada manipulador de toque confere só o estado de gesto dos
+próprios objetos. O texto vira uma linha
 `{"t":"notify","id":N,"n":"REPLY","msg":"..."}`, com não-ASCII em `\uXXXX`.
 O serviço marca `dismissed` (limpa no celular) e `replied` (ação de
 resposta já usada). `chronvs_phone_notifications_reply_target()` escolhe por

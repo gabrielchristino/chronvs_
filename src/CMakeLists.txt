@@ -6,7 +6,7 @@ if(IDF_TARGET STREQUAL "esp32c3")
         SRCS c3/main.c c3/board.c c3/power_menu.c c3/settings_app.c c3/time.c
              c3/phone_time.c c3/phone_protocol.c c3/phone_notification_protocol.c
              c3/phone_features.c c3/phone_features_protocol.c c3/phone_call.c
-             c3/phone_notification_ui.c c3/emoji_font.c
+             c3/phone_notification_ui.c c3/text_composer.c c3/emoji_font.c
              c3/phone_emoji_text.c
              platform/panel_autotest.c
              apps/app_catalog.c apps/watch_app.c apps/app_list_app.c

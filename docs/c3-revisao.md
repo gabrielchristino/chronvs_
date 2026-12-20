@@ -91,7 +91,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 2a | Calculadora: trocar os 20 botões (8,8 KB) por um único objeto desenhado, como a grade de emojis, mantendo posições, tamanhos e toques | ~7 KB de heap do LVGL | Médio | Feito em 20/12: 8,2 KB |
 | 2b | Liberar ao sair as telas que ficam retidas (Calendário 5 KB, Relógio 3 KB, Música 2,9 KB, Clima 2,5 KB), recriando ao voltar. Exige que cada app recrie timers e ponteiros sem vazamento | ~13 KB de heap do LVGL | Médio | Feito em 20/12: ~13 KB |
 | 2c | Com 2a e 2b, reduzir `LV_MEM_SIZE` de 64 KB para cerca de 48 KB, depois de medir o novo pico | ~16 KB de RAM interna | Médio | Feito em 20/12: 16 KB |
-| 3 | Separar o teclado, o painel de emojis e o editor em `c3/text_composer.c`, deixando o visualizador só com notificações | Código mais claro, sem mudança visível | Médio | Pendente |
+| 3 | Separar o teclado, o painel de emojis e o editor em `c3/text_composer.c`, deixando o visualizador só com notificações | Código mais claro, sem mudança visível | Médio | Feito em 20/12 |
 | 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Pendente |
 | 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Pendente |
 | 6 | Usar um único editor de texto para Notas, Lembretes e teclado de resposta | ~2 KB de RAM interna | Médio: o rascunho de um não pode apagar o de outro | Pendente |
@@ -227,3 +227,25 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
 - Pior caso estimado: 25,4 KB retidos mais os 12,6 KB do painel de emojis,
   cerca de 38 KB, com 11 KB de folga. Nenhum reinício ou falha de alocação.
 - Candidato seguinte, se faltar folga: liberar também Ajustes ao sair.
+
+### 20/12/2026: item 3, compositor de texto separado
+
+- Novo `c3/text_composer.c/.h` com o título, o contador, a caixa de texto,
+  o teclado multitoque e o painel de emojis. API:
+  `chronvs_text_composer_create()` (página, título, limite, aviso de texto
+  vazio, `on_submit`, `on_back`), `_load()` (rascunho), `_poll()` (expira a
+  letra pendente) e `_close_emoji()`. O compositor esquece seus objetos em
+  `LV_EVENT_DELETE` do teclado, quando a página dona é apagada.
+- `c3/phone_notification_ui.c` caiu de 739 para 469 linhas e ficou com
+  lista, detalhe, cartão de chegada e envio da resposta. A API
+  `chronvs_notification_view_compose()` não mudou; o SMS segue igual.
+- RAM estática: +104 bytes (estados de gesto próprios do compositor).
+- Regressão encontrada no teste e corrigida: unifiquei a verificação de
+  gesto dos três estados (teclado, caixa de texto, emojis). Fechar os
+  emojis com o arraste para a direita deixa `emoji_input.consumed` ligado
+  até o painel ser tocado de novo, e ele já não existe; com isso, todas as
+  teclas pararam de responder. Agora cada manipulador confere só o estado
+  dos próprios objetos.
+- Validação: os dois perfis compilaram. No relógio, o usuário conferiu o
+  SMS (emojis, fechar com gesto, teclas, envio), o rascunho da resposta de
+  notificação e o envio de uma resposta a uma notificação de SMS.

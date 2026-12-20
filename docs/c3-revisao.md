@@ -92,7 +92,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 2b | Liberar ao sair as telas que ficam retidas (Calendário 5 KB, Relógio 3 KB, Música 2,9 KB, Clima 2,5 KB), recriando ao voltar. Exige que cada app recrie timers e ponteiros sem vazamento | ~13 KB de heap do LVGL | Médio | Feito em 20/12: ~13 KB |
 | 2c | Com 2a e 2b, reduzir `LV_MEM_SIZE` de 64 KB para cerca de 48 KB, depois de medir o novo pico | ~16 KB de RAM interna | Médio | Feito em 20/12: 16 KB |
 | 3 | Separar o teclado, o painel de emojis e o editor em `c3/text_composer.c`, deixando o visualizador só com notificações | Código mais claro, sem mudança visível | Médio | Feito em 20/12 |
-| 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Pendente |
+| 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Feito em 20/12 |
 | 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Pendente |
 | 6 | Usar um único editor de texto para Notas, Lembretes e teclado de resposta | ~2 KB de RAM interna | Médio: o rascunho de um não pode apagar o de outro | Pendente |
 | 7 | Gravar o calendário sem a cópia estática | ~1,2 KB | Baixo | Pendente |
@@ -249,3 +249,16 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
 - Validação: os dois perfis compilaram. No relógio, o usuário conferiu o
   SMS (emojis, fechar com gesto, teclas, envio), o rascunho da resposta de
   notificação e o envio de uma resposta a uma notificação de SMS.
+
+### 20/12/2026: item 4, gesto de excluir comum
+
+- `ui/app_input.c/.h` ganhou `chronvs_ui_swipe_delete_t` e
+  `chronvs_ui_swipe_delete_bind()`, com os mesmos limites do gesto de voltar
+  (mais de 80 px, 20 px de dominância). Marca como consumidos até dois
+  estados de gesto e chama `remove(id)` por `lv_async_call`. O id fica no
+  `user_data` do objeto, que nenhum outro código do projeto usa.
+- Notificações (linhas e detalhe) e SMS (contatos) trocaram suas cópias
+  pelo auxiliar. RAM estática: +32 bytes.
+- Validação: os dois perfis compilaram. No relógio, o usuário conferiu
+  excluir linha e detalhe de notificação, excluir contato, tocar para abrir
+  e arrastar para a direita para voltar, sem exclusão.

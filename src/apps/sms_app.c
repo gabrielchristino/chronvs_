@@ -59,33 +59,14 @@ static void badge_of(const char *name, char *badge, size_t size) {
 
 /* ---- Contact list ------------------------------------------------------ */
 
-static lv_point_t delete_start;
-static int delete_index;
-
-static void delete_now(void *unused) {
-    (void)unused;
+static void delete_now(intptr_t index) {
     if (step != LIST || !page) return;
     snprintf(notice, sizeof(notice), "%s",
-             chronvs_phone_contacts_delete((unsigned)delete_index) ? "Contato excluído" : "Não foi possível excluir");
+             chronvs_phone_contacts_delete((unsigned)index) ? "Contato excluído" : "Não foi possível excluir");
     show_step(LIST);
 }
 
-static void delete_event(lv_event_t *event) {
-    lv_indev_t *indev = lv_indev_get_act();
-    if (!indev) return;
-    lv_point_t p;
-    lv_indev_get_point(indev, &p);
-    if (lv_event_get_code(event) == LV_EVENT_PRESSED) { delete_start = p; return; }
-    if (touch_consumed()) return;
-    const int dx = delete_start.x - p.x, dy = abs(p.y - delete_start.y);
-    if (dx > CHRONVS_PX(80) && dx > dy + CHRONVS_PX(20)) {
-        /* Mirror of the back gesture; consume the contact so no tap follows. */
-        list_input.consumed = input.consumed = true;
-        lv_indev_wait_release(indev);
-        delete_index = (int)(intptr_t)lv_event_get_user_data(event);
-        lv_async_call(delete_now, NULL); /* The row is deleted with its page. */
-    }
-}
+static chronvs_ui_swipe_delete_t swipe_delete = {.remove = delete_now, .gestures = {&input, &list_input}};
 
 static void row_clicked(lv_event_t *event) {
     if (touch_consumed()) return;
@@ -108,10 +89,7 @@ static void list_page(void) {
         char badge[8];
         badge_of(item.name, badge, sizeof(badge));
         lv_obj_t *row = chronvs_arc_list_add(&arc, badge, item.name, item.phone, false, row_clicked, (intptr_t)i);
-        if (row) {
-            lv_obj_add_event_cb(row, delete_event, LV_EVENT_PRESSED, (void *)(intptr_t)i);
-            lv_obj_add_event_cb(row, delete_event, LV_EVENT_PRESSING, (void *)(intptr_t)i);
-        }
+        if (row) chronvs_ui_swipe_delete_bind(row, &swipe_delete, (intptr_t)i);
     }
     if (count < CHRONVS_PHONE_CONTACT_LIMIT) {
         char detail[24];

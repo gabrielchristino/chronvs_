@@ -500,7 +500,15 @@ de registros próprios: o hit test do LVGL entrega o contato ao controle.
 O helper observa cada alvo sem duplicar eventos propagados, registra
 atividade no início, durante e ao liberar o contato e reconhece o retorno
 durante o arraste. O callback pode excluir a página atual. Notas é a referência
-de uso. Contatos prolongados também devem manter a tela ativa; timers de
+de uso.
+
+`chronvs_ui_swipe_delete_bind(obj, &state, id)`, no mesmo arquivo, é o
+espelho do retorno: arrastar da direita para a esquerda, com os mesmos
+limites, exclui o item. Ao reconhecer, marca como consumidos os estados de
+gesto listados em `state.gestures` (até dois), para que nenhum toque siga
+o arraste, e chama `state.remove(id)` por `lv_async_call`, porque a exclusão
+costuma refazer a página do item. O id fica no `user_data` do objeto.
+Notificações e SMS, no C3, usam esse auxiliar. Contatos prolongados também devem manter a tela ativa; timers de
 animação e salvamento não são atividade. A proteção global continua consumindo
 o primeiro toque com a tela apagada.
 

@@ -83,12 +83,12 @@ static lv_obj_t *label(const char *caption, int y, int width, const lv_font_t *f
 
 /* ---- Delete: drag right to left on a row or on the detail ------------- */
 
-static lv_point_t delete_start;
-static int32_t delete_id;
+static void delete_now(intptr_t id);
+static chronvs_ui_swipe_delete_t swipe_delete = {.remove = delete_now, .gestures = {&input, &scroll_input}};
 
-static void delete_now(void *unused) {
-    (void)unused;
+static void delete_now(intptr_t id) {
     if (!page) return;
+    const int32_t delete_id = (int32_t)id;
     chronvs_phone_notifications_delete(delete_id);
     ESP_LOGI(TAG, "Notification %ld deleted on the watch", (long)delete_id);
     unsigned kept = 0;
@@ -101,30 +101,7 @@ static void delete_now(void *unused) {
     rebuild();
 }
 
-static void delete_event(lv_event_t *event) {
-    if (lv_event_get_target(event) != lv_event_get_current_target(event)) return;
-    lv_indev_t *indev = lv_indev_get_act();
-    if (!indev) return;
-    lv_point_t p;
-    lv_indev_get_point(indev, &p);
-    const lv_event_code_t code = lv_event_get_code(event);
-    if (code == LV_EVENT_PRESSED) delete_start = p;
-    else if (code == LV_EVENT_PRESSING && !touch_consumed()) {
-        const int dx = delete_start.x - p.x, dy = abs(p.y - delete_start.y);
-        if (dx > CHRONVS_PX(80) && dx > dy + CHRONVS_PX(20)) {
-            /* Mirror of the back gesture; consume the contact so no tap follows. */
-            scroll_input.consumed = input.consumed = true;
-            lv_indev_wait_release(indev);
-            delete_id = (int32_t)(intptr_t)lv_event_get_user_data(event);
-            lv_async_call(delete_now, NULL); /* The row is deleted with its page. */
-        }
-    }
-}
-
-static void bind_delete(lv_obj_t *obj, int32_t id) {
-    lv_obj_add_event_cb(obj, delete_event, LV_EVENT_PRESSED, (void *)(intptr_t)id);
-    lv_obj_add_event_cb(obj, delete_event, LV_EVENT_PRESSING, (void *)(intptr_t)id);
-}
+static void bind_delete(lv_obj_t *obj, int32_t id) { chronvs_ui_swipe_delete_bind(obj, &swipe_delete, id); }
 
 static void open_row(lv_event_t *event) {
     if (touch_consumed()) return;

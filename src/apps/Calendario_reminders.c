@@ -276,10 +276,16 @@ static void rebuild(void) {
     refresh_tick=lv_tick_get()-20;
     chronvs_Calendario_reminders_poll();
 }
+/* Also runs when Calendario releases its screen with this view open. */
+static void forget(lv_event_t *event) {
+    (void)event;
+    root=page=text=status=keyboard=arc=value=list=NULL;
+}
 void chronvs_Calendario_reminders_open(lv_obj_t *parent,int year,int month,int day) {
     if (root) return;
     draft=(chronvs_reminder_t){.year=year-2000,.month=month,.day=day};
     root=lv_obj_create(parent); chronvs_Relogio_surface(root);
+    lv_obj_add_event_cb(root,forget,LV_EVENT_DELETE,NULL);
     view=LIST; rebuild();
 }
 bool chronvs_Calendario_reminders_active(void) { return root!=NULL; }

@@ -104,6 +104,12 @@ bool chronvs_app_open(const char *id) {
             active_app->definition->on_hide();
         }
         lv_obj_add_flag(active_app->root, LV_OBJ_FLAG_HIDDEN);
+        if (active_app->definition->release_on_hide) {
+            /* Async: the call often comes from an event of this very screen. */
+            lv_obj_del_async(active_app->root);
+            active_app->root = NULL;
+            ESP_LOGI(TAG, "Released app screen: %s", active_app->definition->id);
+        }
     }
 
     lv_obj_clear_flag(next->root, LV_OBJ_FLAG_HIDDEN);

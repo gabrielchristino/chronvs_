@@ -150,6 +150,12 @@ static void rebuild(void) {
     refresh_tick = lv_tick_get();
 }
 
+/* Also runs when Calendario releases its screen with this view open. */
+static void forget(lv_event_t *event) {
+    (void)event;
+    root = page = NULL;
+}
+
 void chronvs_Calendario_phone_open(lv_obj_t *parent, int y, int m, int d) {
     if (root) return;
     year = y;
@@ -157,6 +163,7 @@ void chronvs_Calendario_phone_open(lv_obj_t *parent, int y, int m, int d) {
     day = d;
     root = lv_obj_create(parent);
     chronvs_Relogio_surface(root);
+    lv_obj_add_event_cb(root, forget, LV_EVENT_DELETE, NULL);
     view = LIST;
     rebuild();
 }

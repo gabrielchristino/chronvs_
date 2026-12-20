@@ -303,7 +303,7 @@ static lv_obj_t *create(lv_obj_t *parent) {
     chronvs_Relogio_action(detail_page, "Lembretes", 0, 330, 180, false, open_reminders, 0);
 #endif
     chronvs_ui_app_input_bind(root, &input);
-    refresh = lv_timer_create(poll, 20, NULL);
+    if (!refresh) refresh = lv_timer_create(poll, 20, NULL); /* Kept across screens. */
     lv_timer_pause(refresh);
     hidden(detail_page, true);
     return root;
@@ -334,5 +334,8 @@ static void hide(void) {
 const chronvs_app_t chronvs_Calendario_app = {
     .id = "Calendario", .name = "Calendario", .launcher_visible = true,
     .create_icon = create_icon, .create = create, .on_show = show, .on_hide = hide,
+#ifdef CHRONVS_COMPACT_C3
+    .release_on_hide = true,
+#endif
 };
 CHRONVS_REGISTER_APP(chronvs_Calendario_app)

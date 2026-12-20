@@ -243,7 +243,9 @@ static lv_obj_t *create_Relogio(lv_obj_t *parent) {
     chronvs_Relogio_action(stopwatch_page, "Zerar", 66, 264, CHRONVS_UI_PAIR_WIDTH, true, reset_event, 0);
 
     chronvs_Relogio_pages_init(Relogio_root);
-    refresh_timer = lv_timer_create(refresh_timer_cb, 20, NULL);
+    /* Kept across screens: the C3 releases this screen when it is left. */
+    if (!refresh_timer) refresh_timer = lv_timer_create(refresh_timer_cb, 20, NULL);
+    lv_timer_pause(refresh_timer);
     update_display();
     return Relogio_root;
 }
@@ -256,6 +258,9 @@ const chronvs_app_t chronvs_Relogio_app = {
     .create = create_Relogio,
     .on_show = show_Relogio,
     .on_hide = hide_Relogio,
+#ifdef CHRONVS_COMPACT_C3
+    .release_on_hide = true,
+#endif
 };
 
 CHRONVS_REGISTER_APP(chronvs_Relogio_app)

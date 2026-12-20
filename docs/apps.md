@@ -524,7 +524,17 @@ chronvs_app_open("timer");
 
 `create` é chamado uma única vez e o objeto retornado é preservado ao alternar
 entre apps. `on_show` serve para atualizar dados ou retomar timers; `on_hide`
-serve para pausar trabalho que não deve continuar fora da tela. O gerenciador
+serve para pausar trabalho que não deve continuar fora da tela.
+
+`release_on_hide = true` muda isso: depois de `on_hide`, o gerenciador apaga
+a tela com `lv_obj_del_async()`, e o próximo `chronvs_app_open()` chama
+`create` de novo. O app precisa reatribuir os ponteiros de objetos em
+`create`, criar timers uma vez só (`if (!timer) timer = lv_timer_create(...)`)
+e não tocar em objetos enquanto estiver oculto. Subníveis criados dentro da
+tela devem limpar suas referências em `LV_EVENT_DELETE`. No C3, Calendário,
+Relógio, Música e Clima usam a opção para poupar o heap do LVGL. A volta ao
+Calendário começa pelo mês, mesmo que se tenha saído com Lembretes ou Celular
+aberto. O gerenciador
 aceita atualmente dez apps e rejeita IDs repetidos. O catálogo automático
 também comporta dez registros, incluindo os dois apps internos.
 

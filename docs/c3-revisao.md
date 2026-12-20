@@ -89,7 +89,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 |---|---|---|---|---|
 | 1 | Medir o heap do LVGL por app: registrar o uso ao abrir cada app e com todos já visitados | Base para o item 2 | Baixo | Feito em 20/12 |
 | 2a | Calculadora: trocar os 20 botões (8,8 KB) por um único objeto desenhado, como a grade de emojis, mantendo posições, tamanhos e toques | ~7 KB de heap do LVGL | Médio | Feito em 20/12: 8,2 KB |
-| 2b | Liberar ao sair as telas que ficam retidas (Calendário 5 KB, Relógio 3 KB, Música 2,9 KB, Clima 2,5 KB), recriando ao voltar. Exige que cada app recrie timers e ponteiros sem vazamento | ~13 KB de heap do LVGL | Médio | Pendente |
+| 2b | Liberar ao sair as telas que ficam retidas (Calendário 5 KB, Relógio 3 KB, Música 2,9 KB, Clima 2,5 KB), recriando ao voltar. Exige que cada app recrie timers e ponteiros sem vazamento | ~13 KB de heap do LVGL | Médio | Feito em 20/12: ~13 KB |
 | 2c | Com 2a e 2b, reduzir `LV_MEM_SIZE` de 64 KB para cerca de 48 KB, depois de medir o novo pico | ~16 KB de RAM interna | Médio | Pendente |
 | 3 | Separar o teclado, o painel de emojis e o editor em `c3/text_composer.c`, deixando o visualizador só com notificações | Código mais claro, sem mudança visível | Médio | Pendente |
 | 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Pendente |
@@ -159,3 +159,31 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
 - Validação: os dois perfis compilaram. No relógio, aparência, contas, `C`,
   `DEL`, tecla pressionada, cancelamento ao sair da tecla e gesto de voltar
   foram conferidos pelo usuário. A Waveshare não foi testada na placa.
+
+### 20/12/2026: item 2b, telas liberadas ao sair
+
+- `core/app_manager.h` ganhou `release_on_hide`. Depois de `on_hide`,
+  `chronvs_app_open()` apaga a tela com `lv_obj_del_async()` e registra
+  `Released app screen: <id>`. A exclusão é assíncrona porque a troca
+  costuma partir de um evento da própria tela.
+- Apps com a opção, só no C3: Calendário, Relógio, Música e Clima. Os timers
+  passaram a ser criados uma vez só e ficam pausados entre telas.
+  `Relogio_pages_init()` zera os ponteiros da tela anterior. Celular e
+  Lembretes, no Calendário, limpam as referências em `LV_EVENT_DELETE`.
+- Medição (serial de 20/12), com o mesmo percurso da medição do item 1:
+
+| Momento | Antes | Depois |
+|---|---:|---:|
+| Calendário aberto | 28,0 KB | 24,6 KB (pico 26,1 KB) |
+| Depois de sair do Calendário | 28,0 KB | 19,7 KB |
+| Relógio, Música e Clima visitados | 33,6 KB | 20,0 KB |
+| Relógio reaberto três vezes | — | 21,9 KB aberto, 20,0 KB depois, sem crescer |
+
+- Cada app liberado deixa cerca de 40 a 50 bytes, o timer criado uma vez.
+  Reabrir não aumenta o uso. O maior bloco livre ficou estável em 40,3 KB.
+- Validação: os dois perfis compilaram. No relógio, o usuário conferiu
+  Calendário (meses, dia, Lembretes e Celular), Relógio (cronômetro contando
+  fora do app, timer avisando fora do app, alarmes), Música e Clima. A
+  Waveshare não muda: a opção só é ligada no C3.
+- Limite: Notificações e Calculadora não entraram neste percurso. Pelas
+  medições anteriores, somam cerca de 1,2 KB retidos.

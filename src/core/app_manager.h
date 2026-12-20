@@ -21,6 +21,10 @@ typedef struct {
     lv_obj_t *(*create)(lv_obj_t *parent);
     void (*on_show)(void);
     void (*on_hide)(void);
+    /* Delete the screen after on_hide; create() builds it again on the next
+     * opening. The app must keep its timers across screens and must not
+     * touch its objects while hidden. Used on the C3 to free LVGL heap. */
+    bool release_on_hide;
 } chronvs_app_t;
 
 /* Creates the content layer that sits below global system UI. */

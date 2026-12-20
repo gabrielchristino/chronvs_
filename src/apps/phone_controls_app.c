@@ -136,6 +136,7 @@ void chronvs_phone_locator_poll(void) {
 static const chronvs_app_t music_app = {
     .id = "music", .name = "Música", .launcher_visible = true,
     .create = create_music, .create_icon = icon, .on_show = show_music, .on_hide = hide,
+    .release_on_hide = true, /* Its labels are only used while it is shown. */
 };
 static const chronvs_app_t find_app = {
     .id = "find_phone", .name = "Localizar celular", .launcher_visible = false,

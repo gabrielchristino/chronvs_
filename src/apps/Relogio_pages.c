@@ -180,6 +180,10 @@ static void rebuild(void) {
 }
 
 void chronvs_Relogio_pages_init(lv_obj_t *parent) {
+    /* A new Relogio screen: forget the objects of a released one. */
+    timer_text = value_text = arc = error_text = create_button = alarm_list = NULL;
+    page = 0;
+    dirty = false;
     surface = lv_obj_create(parent);
     chronvs_Relogio_surface(surface);
     lv_obj_add_flag(surface, LV_OBJ_FLAG_HIDDEN);

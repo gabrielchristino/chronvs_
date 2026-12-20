@@ -134,7 +134,7 @@ static lv_obj_t *create(lv_obj_t *parent) {
     label(root,"Open-Meteo",380,140,CHRONVS_FONT_12);
 #endif
     chronvs_ui_app_input_bind(root,&input);
-    refresh = lv_timer_create(poll,250,NULL);
+    if (!refresh) refresh = lv_timer_create(poll,250,NULL); /* Kept across screens. */
     lv_timer_pause(refresh);
     return root;
 }
@@ -163,5 +163,8 @@ static void hide(void) {
 const chronvs_app_t chronvs_weather_app = {
     .id = "weather", .name = "Clima", .launcher_visible = true,
     .create_icon = create_icon, .create = create, .on_show = show, .on_hide = hide,
+#ifdef CHRONVS_COMPACT_C3
+    .release_on_hide = true,
+#endif
 };
 CHRONVS_REGISTER_APP(chronvs_weather_app)

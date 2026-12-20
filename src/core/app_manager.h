@@ -6,7 +6,8 @@
 #include "lvgl.h"
 
 #ifdef CHRONVS_COMPACT_C3
-#define CHRONVS_MAX_APPS 11
+/* 12 registered on 20/12/2026 (SMS was the 12th and pushed Ajustes out). */
+#define CHRONVS_MAX_APPS 14
 #else
 #define CHRONVS_MAX_APPS 10
 #endif

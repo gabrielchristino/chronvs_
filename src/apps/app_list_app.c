@@ -461,10 +461,11 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
     lv_obj_add_flag(list, LV_OBJ_FLAG_EVENT_BUBBLE | LV_OBJ_FLAG_PRESS_LOCK);
     lv_obj_add_event_cb(list, scroll_event, LV_EVENT_SCROLL, NULL);
 
-    const chronvs_app_t *visible_apps[8];
+    /* Was a fixed 8: the C3's ninth launcher app (Ajustes) silently vanished. */
+    const chronvs_app_t *visible_apps[CHRONVS_MAX_APPS];
     size_t visible_count = 0;
     const size_t count = chronvs_app_count();
-    for (size_t index = 0; index < count && visible_count < 8; ++index) {
+    for (size_t index = 0; index < count && visible_count < CHRONVS_MAX_APPS; ++index) {
         const chronvs_app_t *app = chronvs_app_at(index);
         if (app == NULL || !app->launcher_visible) continue;
         visible_apps[visible_count++] = app;
@@ -472,6 +473,8 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
     /* A small catalog repeats whole cycles so recycling is always offscreen. */
     size_t slots = visible_count;
     while (slots && slots * ROW_HEIGHT < SCREEN_SIZE + ROW_HEIGHT) slots += visible_count;
+    _Static_assert(CHRONVS_MAX_APPS <= MAX_APP_ROWS, "launcher rows must fit every app");
+    if (slots > MAX_APP_ROWS) slots = MAX_APP_ROWS;
     lv_obj_set_style_pad_bottom(list, 3 * slots * ROW_HEIGHT + SCREEN_SIZE, 0);
     size_t visible_index = 0;
     for (; visible_index < slots; ) {

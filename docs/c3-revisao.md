@@ -90,7 +90,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 1 | Medir o heap do LVGL por app: registrar o uso ao abrir cada app e com todos já visitados | Base para o item 2 | Baixo | Feito em 20/12 |
 | 2a | Calculadora: trocar os 20 botões (8,8 KB) por um único objeto desenhado, como a grade de emojis, mantendo posições, tamanhos e toques | ~7 KB de heap do LVGL | Médio | Feito em 20/12: 8,2 KB |
 | 2b | Liberar ao sair as telas que ficam retidas (Calendário 5 KB, Relógio 3 KB, Música 2,9 KB, Clima 2,5 KB), recriando ao voltar. Exige que cada app recrie timers e ponteiros sem vazamento | ~13 KB de heap do LVGL | Médio | Feito em 20/12: ~13 KB |
-| 2c | Com 2a e 2b, reduzir `LV_MEM_SIZE` de 64 KB para cerca de 48 KB, depois de medir o novo pico | ~16 KB de RAM interna | Médio | Pendente |
+| 2c | Com 2a e 2b, reduzir `LV_MEM_SIZE` de 64 KB para cerca de 48 KB, depois de medir o novo pico | ~16 KB de RAM interna | Médio | Feito em 20/12: 16 KB |
 | 3 | Separar o teclado, o painel de emojis e o editor em `c3/text_composer.c`, deixando o visualizador só com notificações | Código mais claro, sem mudança visível | Médio | Pendente |
 | 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Pendente |
 | 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Pendente |
@@ -187,3 +187,43 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
   Waveshare não muda: a opção só é ligada no C3.
 - Limite: Notificações e Calculadora não entraram neste percurso. Pelas
   medições anteriores, somam cerca de 1,2 KB retidos.
+
+### 20/12/2026: Ajustes sumiu (limite de apps)
+
+- Sintoma: Ajustes não aparecia no launcher nem abria pelo atalho rápido
+  (`Unknown app: settings` na serial).
+- Causa: o C3 registra 12 apps (10 visíveis, mais `watch` e `apps`), mas
+  `CHRONVS_MAX_APPS` era 11. O catálogo descartava em silêncio o excedente
+  desde a entrada do SMS (`d05baf0`). Qual app sobra depende da ordem dos
+  construtores na ligação.
+- Correção: limite do C3 em 14 (folga para dois apps), e o catálogo passou a
+  registrar `N app(s) dropped: raise CHRONVS_MAX_APPS` em vez de descartar
+  calado. Cada vaga custa uma entrada pequena de `app_entry_t`.
+- Segundo limite: o launcher (`apps/app_list_app.c`) guardava no máximo 8
+  apps visíveis num array fixo, e o C3 tem 9. Ajustes abria pelo atalho
+  rápido, mas não aparecia na bandeja. O array passou a usar
+  `CHRONVS_MAX_APPS`, com verificação em compilação de que cabe nas
+  `MAX_APP_ROWS` (16) linhas recicladas.
+- Lição: ao criar um app, confira os dois limites; o do catálogo agora
+  aparece no boot, e o do launcher, na compilação.
+
+### 20/12/2026: item 2c, heap do LVGL em 48 KB
+
+- `src/c3/lv_conf.h`: `LV_MEM_SIZE` de 64 para 48 KB. RAM estática de
+  157.312 para 140.928 bytes.
+- Cuidado: mudar o `lv_conf.h` não recompilou `lv_mem.c` (o primeiro
+  firmware gravado continuava com 64 KB, conferido pelo símbolo
+  `work_mem_int` no ELF). Foi preciso apagar
+  `.pio/build/esp32_2424s012c/managed_components/lvgl__lvgl/src/misc/lv_mem.c.o`.
+- Primeira passagem pelos apps (sem as telas pesadas): pico 25,1 KB com o
+  Calendário aberto; 20,8 KB retidos com todos visitados.
+- Passagem pelas telas pesadas, com Ajustes de volta (serial de 20/12):
+  - pico 35,8 KB com o painel de emojis do SMS (fragmentação 7%, maior
+    bloco livre 12,5 KB nesse momento);
+  - Calendário com criação de lembrete: 30,3 KB; Relógio com alarme criado:
+    27,3 KB;
+  - com todos visitados, 25,4 KB retidos e maior bloco livre de 18,2 KB.
+  Ajustes retém 4 KB e Notas 1,5 KB.
+- Pior caso estimado: 25,4 KB retidos mais os 12,6 KB do painel de emojis,
+  cerca de 38 KB, com 11 KB de folga. Nenhum reinício ou falha de alocação.
+- Candidato seguinte, se faltar folga: liberar também Ajustes ao sair.

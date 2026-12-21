@@ -26,7 +26,7 @@ static const struct { const char *alias; uint32_t code; } aliases[] = {
     {"white_check_mark", 0x2705}, {"x", 0x274C}, {"star", 0x2B50}, {"100", 0x1F4AF},
     {"rose", 0x1F339}, {"coffee", 0x2615}, {"beer", 0x1F37A}, {"birthday", 0x1F382},
     {"hamburger", 0x1F354}, {"tiger", 0x1F42F}, {"lion_face", 0x1F981}, {"lion", 0x1F981},
-    {"fox_face", 0x1F98A},
+    {"fox_face", 0x1F98A}, {"camera", 0x1F4F7},
 };
 
 /* EmojiConverter's simple table, reversed to emoji the watch has. Longest

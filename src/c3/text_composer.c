@@ -16,7 +16,7 @@
 #include "ui/system_ui.h"
 
 static lv_obj_t *text, *status, *keyboard, *emoji_panel;
-static Notas_editor_t editor;
+static Notas_editor_t *const editor = &Notas_shared_editor;
 static bool symbols, dragged;
 static lv_point_t text_start;
 static unsigned char_limit = 120;
@@ -37,6 +37,13 @@ static bool ignored(const chronvs_ui_app_input_t *state) {
     return state->consumed || chronvs_system_ui_display_is_off();
 }
 
+/* The editor is shared with Notas and Lembretes. The composer keeps nothing
+ * when it gives the editor away: it starts again from blank text. */
+static void release_editor(void) {}
+static void own_editor(void) {
+    if (!Notas_editor_claim(release_editor)) Notas_editor_load(editor, "");
+}
+
 static void forget(lv_event_t *event) {
     (void)event;
     text = status = keyboard = emoji_panel = NULL;
@@ -50,13 +57,13 @@ static lv_obj_t *label(lv_obj_t *page, const char *caption, int y) {
 /* ---- Keyboard (same layout and multi-tap editor as Notas/Lembretes) --- */
 
 static void update_text(void) {
-    lv_textarea_set_text(text, editor.text);
-    lv_textarea_set_cursor_pos(text, editor.cursor);
-    lv_label_set_text_fmt(status, "%u / %u", Notas_text_length(editor.text), char_limit);
+    lv_textarea_set_text(text, editor->text);
+    lv_textarea_set_cursor_pos(text, editor->cursor);
+    lv_label_set_text_fmt(status, "%u / %u", Notas_text_length(editor->text), char_limit);
     static const char *letters[] = {"ab", "cd", "ef", "gh", "ij", "kl", "mn", "op", "qr", "st", "uv", "wx", "yz"};
     static const char *upper[] = {"AB", "CD", "EF", "GH", "IJ", "KL", "MN", "OP", "QR", "ST", "UV", "WX", "YZ"};
     static const char *marks[] = {".,", "?!", ":;", "\"'", "()", "[]", "{}", "<>", "+-=", "*/\\", "_@", "#$%", "&|~^`"};
-    const bool shift = editor.shift || (editor.pending_key >= 0 && editor.pending_shift);
+    const bool shift = editor->shift || (editor->pending_key >= 0 && editor->pending_shift);
     for (unsigned i = 0; i < 13; ++i) {
         lv_obj_t *key = lv_obj_get_child(keyboard, i);
         lv_obj_t *caption = lv_obj_get_child(key, 0);
@@ -76,20 +83,21 @@ static void update_text(void) {
 }
 
 static void submit(void) {
-    Notas_editor_confirm(&editor);
-    if (!editor.text[strspn(editor.text, " ")]) {
+    own_editor();
+    Notas_editor_confirm(editor);
+    if (!editor->text[strspn(editor->text, " ")]) {
         lv_label_set_text(status, empty_message);
         return;
     }
     /* NULL: accepted; the host may already have deleted this screen. */
-    const char *problem = submit_cb(editor.text);
+    const char *problem = submit_cb(editor->text);
     if (problem && status) lv_label_set_text(status, problem);
 }
 
 static void emoji_show(bool open);
 
 static bool room_for_one_more(void) {
-    if (Notas_text_length(editor.text) < char_limit) return true;
+    if (Notas_text_length(editor->text) < char_limit) return true;
     lv_label_set_text_fmt(status, "Limite de %u caracteres", char_limit);
     return false;
 }
@@ -101,15 +109,16 @@ static void key_event(lv_event_t *event) {
     if (ignored(&input)) return;
     if (key == 33) { submit(); return; }
     if (key == 35) { emoji_show(true); return; }
-    if (key == 30) Notas_editor_shift(&editor);
-    else if (key == 31) Notas_editor_backspace(&editor);
-    else if (key == 34) { Notas_editor_confirm(&editor); symbols = !symbols; }
+    own_editor();
+    if (key == 30) Notas_editor_shift(editor);
+    else if (key == 31) Notas_editor_backspace(editor);
+    else if (key == 34) { Notas_editor_confirm(editor); symbols = !symbols; }
     else {
         const unsigned group = symbols && key < 13 ? key + Notas_SYMBOL_FIRST : key;
-        if ((key == 32 || editor.pending_key != (int)group || lv_tick_elaps(editor.last_tap) >= Notas_TAP_MS) &&
+        if ((key == 32 || editor->pending_key != (int)group || lv_tick_elaps(editor->last_tap) >= Notas_TAP_MS) &&
             !room_for_one_more()) return;
-        if (key == 32) Notas_editor_insert(&editor, " ");
-        else Notas_editor_key(&editor, group, lv_tick_get());
+        if (key == 32) Notas_editor_insert(editor, " ");
+        else Notas_editor_key(editor, group, lv_tick_get());
     }
     update_text();
 }
@@ -236,12 +245,14 @@ static void emoji_clicked(lv_event_t *event) {
         utf8[0] = (char)(0xE0 | (code >> 12)); utf8[1] = (char)(0x80 | ((code >> 6) & 0x3F));
         utf8[2] = (char)(0x80 | (code & 0x3F));
     }
-    if (room_for_one_more()) Notas_editor_insert(&editor, utf8);
+    own_editor();
+    if (room_for_one_more()) Notas_editor_insert(editor, utf8);
     update_text();
 }
 
 static void emoji_show(bool open) {
-    Notas_editor_confirm(&editor);
+    own_editor();
+    Notas_editor_confirm(editor);
     if (emoji_panel) { lv_obj_del(emoji_panel); emoji_panel = NULL; }
     if (!open) { lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_HIDDEN); update_text(); return; }
     lv_obj_add_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
@@ -270,11 +281,12 @@ static void text_event(lv_event_t *event) {
     if (code == LV_EVENT_PRESSED) { text_start = p; dragged = false; }
     if (code == LV_EVENT_PRESSING && (abs(p.x - text_start.x) > 10 || abs(p.y - text_start.y) > 10)) dragged = true;
     if (code == LV_EVENT_RELEASED && !dragged) {
+        own_editor();
         lv_obj_t *caption = lv_textarea_get_label(text);
         lv_area_t a;
         lv_obj_get_coords(caption, &a);
         lv_point_t relative = {p.x - a.x1, p.y - a.y1};
-        Notas_editor_move(&editor, lv_label_get_letter_on(caption, &relative));
+        Notas_editor_move(editor, lv_label_get_letter_on(caption, &relative));
         update_text();
     }
 }
@@ -330,6 +342,7 @@ void chronvs_text_composer_create(lv_obj_t *page, const char *title, unsigned li
     chronvs_ui_app_input_bind(keyboard, &input);
     /* The host deletes the page; forget every object with it. */
     lv_obj_add_event_cb(keyboard, forget, LV_EVENT_DELETE, NULL);
+    own_editor();
     update_text();
 }
 
@@ -344,8 +357,11 @@ static void on_back(void) {
     if (back_cb) back_cb();
 }
 
-void chronvs_text_composer_load(const char *initial) { Notas_editor_load(&editor, initial ? initial : ""); }
+void chronvs_text_composer_load(const char *initial) {
+    Notas_editor_claim(release_editor);
+    Notas_editor_load(editor, initial ? initial : "");
+}
 
 void chronvs_text_composer_poll(void) {
-    if (keyboard && Notas_editor_expire(&editor, lv_tick_get())) update_text();
+    if (keyboard && Notas_editor_owned(release_editor) && Notas_editor_expire(editor, lv_tick_get())) update_text();
 }

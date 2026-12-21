@@ -10,13 +10,14 @@
 
 static lv_obj_t *root, *page, *textarea, *status, *keyboard, *shift_key, *dialog;
 static lv_timer_t *refresh;
-static Notas_editor_t editor;
+static Notas_editor_t *const editor = &Notas_shared_editor;
 static int slot = -1;
 static bool dirty, save_error, reading, active, cursor_visible, was_off, symbols;
 static uint32_t changed_at, blink_at;
 static lv_point_t text_start;
 static int start_scroll;
 static bool text_dragged;
+static unsigned kept_cursor;
 
 static void show_list(void);
 static void open_editor(int index);
@@ -24,16 +25,29 @@ static void update_editor(bool text_changed);
 static void back(void);
 static chronvs_ui_app_input_t input_state = {.back = back};
 static void update_keys(void);
+static bool save_note(void);
+
+/* The editor is shared with Lembretes and the reply keyboard, which can open
+ * over this screen. Save the note before giving it away and load it again
+ * when the user types here. */
+static void release_editor(void) { kept_cursor = editor->cursor; save_note(); }
+static bool editor_owned(void) { return Notas_editor_owned(release_editor); }
+static void own_editor(void) {
+    if (Notas_editor_claim(release_editor) || slot < 0) return;
+    const Notas_note_t *note = chronvs_Notas_get((unsigned)slot);
+    Notas_editor_load(editor, note ? note->text : "");
+    Notas_editor_move(editor, kept_cursor);
+}
 
 /* Keep composition feedback local: no change to the global LVGL label layout. */
 static void draw_pending(lv_event_t *event) {
-    if (editor.pending_key < 0 || !editor.cursor || reading) return;
+    if (!editor_owned() || editor->pending_key < 0 || !editor->cursor || reading) return;
     lv_obj_t *text_label = lv_event_get_target(event);
     lv_point_t position;
-    lv_label_get_letter_pos(text_label, editor.cursor - 1, &position);
+    lv_label_get_letter_pos(text_label, editor->cursor - 1, &position);
     lv_area_t area; lv_obj_get_coords(text_label, &area);
-    size_t offset = Notas_text_offset(editor.text, editor.cursor - 1);
-    const unsigned char *text = (const unsigned char *)editor.text + offset;
+    size_t offset = Notas_text_offset(editor->text, editor->cursor - 1);
+    const unsigned char *text = (const unsigned char *)editor->text + offset;
     uint32_t character = text[0] < 128 ? text[0] : ((text[0] & 31u) << 6) | (text[1] & 63u);
     lv_coord_t width = lv_font_get_glyph_width(&chronvs_Notas_font, character, 0);
     lv_point_t start = {area.x1 + position.x, area.y1 + position.y + lv_font_get_line_height(&chronvs_Notas_font) - 1};
@@ -45,7 +59,7 @@ static void draw_pending(lv_event_t *event) {
 
 /* LVGL clips scrolled children to the outer object, including its padding.
  * Restrict this label to the text viewport so previous lines cannot show
- * through the top inset of the editor. */
+ * through the top inset of the editor-> */
 static void text_draw_event(lv_event_t *event) {
     static lv_area_t clip;
     static const lv_area_t *original;
@@ -96,9 +110,10 @@ static void new_page(void) {
     lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
 }
 static bool save_note(void) {
-    Notas_editor_confirm(&editor);
+    if (!editor_owned()) return !save_error;
+    Notas_editor_confirm(editor);
     if (!dirty || slot < 0) return true;
-    save_error = !chronvs_Notas_save((unsigned)slot, editor.text);
+    save_error = !chronvs_Notas_save((unsigned)slot, editor->text);
     if (!save_error) dirty = false;
     return !save_error;
 }
@@ -156,13 +171,13 @@ static void show_list(void) {
 }
 static void update_editor(bool text_changed) {
     if (!textarea || chronvs_system_ui_display_is_off()) return;
-    bool follow_cursor = text_changed || lv_textarea_get_cursor_pos(textarea) != editor.cursor;
-    if (text_changed) lv_textarea_set_text(textarea, editor.text);
-    lv_textarea_set_cursor_pos(textarea, editor.cursor);
+    bool follow_cursor = text_changed || lv_textarea_get_cursor_pos(textarea) != editor->cursor;
+    if (text_changed) lv_textarea_set_text(textarea, editor->text);
+    lv_textarea_set_cursor_pos(textarea, editor->cursor);
     if (follow_cursor) {
         lv_obj_update_layout(textarea);
         lv_point_t position;
-        lv_label_get_letter_pos(lv_textarea_get_label(textarea), editor.cursor, &position);
+        lv_label_get_letter_pos(lv_textarea_get_label(textarea), editor->cursor, &position);
         int scroll = lv_obj_get_scroll_y(textarea);
         int height = lv_obj_get_content_height(textarea);
         const int line_height = lv_font_get_line_height(&chronvs_Notas_font);
@@ -174,9 +189,9 @@ static void update_editor(bool text_changed) {
     }
     char message[64];
     snprintf(message, sizeof(message), "%s  %u/%u", save_error ? "Falha ao salvar" :
-             dirty ? "Salvando" : "Salvo", Notas_text_length(editor.text), Notas_MAX_CHARS);
+             dirty ? "Salvando" : "Salvo", Notas_text_length(editor->text), Notas_MAX_CHARS);
     lv_label_set_text(status, message);
-    if (editor.shift || (editor.pending_key >= 0 && editor.pending_shift)) lv_obj_add_state(shift_key, LV_STATE_CHECKED);
+    if (editor->shift || (editor->pending_key >= 0 && editor->pending_shift)) lv_obj_add_state(shift_key, LV_STATE_CHECKED);
     else lv_obj_clear_state(shift_key, LV_STATE_CHECKED);
     update_keys();
     lv_obj_invalidate(lv_textarea_get_label(textarea));
@@ -190,15 +205,17 @@ static void key_event(lv_event_t *event) {
     unsigned key = (unsigned)(uintptr_t)lv_event_get_user_data(event);
     lv_event_code_t code = lv_event_get_code(event);
     if (code != LV_EVENT_SHORT_CLICKED) return;
+    own_editor();
     if (symbols && key < Notas_LETTER_KEYS) key += Notas_SYMBOL_FIRST;
-    if (Notas_editor_key(&editor, key, lv_tick_get())) changed();
+    if (Notas_editor_key(editor, key, lv_tick_get())) changed();
 }
 static void text_event(lv_event_t *event) {
     lv_indev_t *input = lv_indev_get_act(); if (!input) return;
     lv_point_t point; lv_indev_get_point(input, &point);
     lv_event_code_t code = lv_event_get_code(event);
     if (code == LV_EVENT_PRESSED) {
-        Notas_editor_confirm(&editor); text_start = point;
+        own_editor();
+        Notas_editor_confirm(editor); text_start = point;
         start_scroll = lv_obj_get_scroll_y(textarea); text_dragged = false;
         update_editor(false);
         lv_obj_scroll_to_y(textarea, start_scroll, LV_ANIM_OFF);
@@ -209,7 +226,7 @@ static void text_event(lv_event_t *event) {
             lv_obj_t *text_label = lv_textarea_get_label(textarea);
             lv_area_t coords; lv_obj_get_coords(text_label, &coords);
             lv_point_t relative = {point.x-coords.x1, point.y-coords.y1};
-            Notas_editor_move(&editor, lv_label_get_letter_on(text_label, &relative)); update_editor(false);
+            Notas_editor_move(editor, lv_label_get_letter_on(text_label, &relative)); update_editor(false);
         }
     }
 }
@@ -217,20 +234,21 @@ static void toolbar_event(lv_event_t *event) {
     lv_event_code_t code = lv_event_get_code(event);
     int action = (int)(intptr_t)lv_event_get_user_data(event);
     if (code != LV_EVENT_SHORT_CLICKED && !(action == 0 && code == LV_EVENT_LONG_PRESSED_REPEAT)) return;
-    if (action == 0) { if (Notas_editor_backspace(&editor)) changed(); }
-    else if (action == 1) { if (Notas_editor_insert(&editor, "\n")) changed(); }
+    own_editor();
+    if (action == 0) { if (Notas_editor_backspace(editor)) changed(); }
+    else if (action == 1) { if (Notas_editor_insert(editor, "\n")) changed(); }
     else if (action == 2) {
-        Notas_editor_confirm(&editor); reading = !reading;
+        Notas_editor_confirm(editor); reading = !reading;
         if (reading) lv_obj_add_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_height(textarea, CHRONVS_PX(reading ? 218 : 112));
         update_editor(true);
     } else if (action == 3) {
-        Notas_editor_shift(&editor); update_editor(false);
+        Notas_editor_shift(editor); update_editor(false);
     } else if (action == 4) {
-        if (Notas_editor_insert(&editor, " ")) changed();
+        if (Notas_editor_insert(editor, " ")) changed();
     } else if (action == 5) {
-        Notas_editor_confirm(&editor); symbols = !symbols; update_editor(false);
+        Notas_editor_confirm(editor); symbols = !symbols; update_editor(false);
     }
 }
 static void delete_event(lv_event_t *event) {
@@ -244,7 +262,8 @@ static void delete_event(lv_event_t *event) {
         dirty = false; slot = -1; show_list(); return;
     }
     if (action == 2) { lv_obj_del(dialog); dialog = NULL; return; }
-    Notas_editor_confirm(&editor);
+    own_editor();
+    Notas_editor_confirm(editor);
     dialog = lv_obj_create(page); lv_obj_remove_style_all(dialog); lv_obj_set_size(dialog, CHRONVS_SCREEN_SIZE, CHRONVS_SCREEN_SIZE);
     lv_obj_set_style_bg_color(dialog, lv_color_hex(CHRONVS_UI_PANEL), 0);
     lv_obj_set_style_bg_opa(dialog, LV_OPA_COVER, 0);
@@ -256,7 +275,8 @@ static void delete_event(lv_event_t *event) {
 }
 static void open_editor(int index) {
     slot = index; const Notas_note_t *note = chronvs_Notas_get((unsigned)index);
-    Notas_editor_load(&editor, note ? note->text : "");
+    Notas_editor_claim(release_editor);
+    Notas_editor_load(editor, note ? note->text : "");
     dirty = save_error = reading = symbols = false;
     new_page();
     button(page, LV_SYMBOL_TRASH, 286, 42, 36, 36, delete_event, 0, true);
@@ -315,7 +335,7 @@ static void update_keys(void) {
     static const char *letters[13] = {"ab", "cd", "ef", "gh", "ij", "kl", "mn", "op", "qr", "st", "uv", "wx", "yz"};
     static const char *upper[13] = {"AB", "CD", "EF", "GH", "IJ", "KL", "MN", "OP", "QR", "ST", "UV", "WX", "YZ"};
     static const char *marks[13] = {".,", "?!", ":;", "\"'", "()", "[]", "{}", "<>", "+-=", "*/\\", "_@", "#$%", "&|~^`"};
-    bool shifted = editor.shift || (editor.pending_key >= 0 && editor.pending_shift);
+    bool shifted = editor->shift || (editor->pending_key >= 0 && editor->pending_shift);
     for (unsigned i = 0; i < Notas_LETTER_KEYS; ++i) {
         lv_obj_t *key = lv_obj_get_child(keyboard, i);
         lv_obj_t *caption = lv_obj_get_child(key, 0), *sub = lv_obj_get_child(key, 1);
@@ -334,9 +354,9 @@ static void update_keys(void) {
 }
 static void poll(lv_timer_t *timer) {
     (void)timer;
-    if (!active || slot < 0) return;
+    if (!active || slot < 0 || !editor_owned()) return;
     uint32_t now = lv_tick_get();
-    bool expired = Notas_editor_expire(&editor, now);
+    bool expired = Notas_editor_expire(editor, now);
     bool saved = false;
     if (dirty && (uint32_t)(now-changed_at) >= (save_error ? 10000u : 1500u)) {
         save_note(); changed_at = now; saved = true;
@@ -373,7 +393,7 @@ static lv_obj_t *create(lv_obj_t *parent) {
 }
 static void show(void) {
     active = true; lv_timer_resume(refresh);
-    if (slot >= 0) update_editor(true); else show_list();
+    if (slot >= 0) { own_editor(); update_editor(true); } else show_list();
 }
 static void hide(void) {
     save_note(); active = false; lv_timer_pause(refresh);

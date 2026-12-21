@@ -94,7 +94,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 3 | Separar o teclado, o painel de emojis e o editor em `c3/text_composer.c`, deixando o visualizador só com notificações | Código mais claro, sem mudança visível | Médio | Feito em 20/12 |
 | 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Feito em 20/12 |
 | 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Feito em 20/12 |
-| 6 | Usar um único editor de texto para Notas, Lembretes e teclado de resposta | ~2 KB de RAM interna | Médio: o rascunho de um não pode apagar o de outro | Pendente |
+| 6 | Usar um único editor de texto para Notas, Lembretes e teclado de resposta | ~2 KB de RAM interna | Médio: o rascunho de um não pode apagar o de outro | Feito em 21/12: 1,9 KB |
 | 7 | Gravar o calendário sem a cópia estática | ~1,2 KB | Baixo | Pendente |
 | 8 | Separar de `phone_time.c` a fila de comandos, a resposta e o SMS (`c3/phone_outbox.c`) | Código mais claro | Médio | Pendente |
 | 9 | Rebaixar para DEBUG os logs de diagnóstico dos testes de 19/12 | Serial mais limpa | Baixo | Pendente |
@@ -278,3 +278,30 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
 - Achado à parte: uma notificação do app de tempo mostrou um quadrado depois
   de "Predominantemente nublado". O quadrado é o substituto do LVGL para um
   caractere sem glifo nas fontes do C3. Falta identificar qual é.
+
+### 21/12/2026: item 6, editor de texto compartilhado
+
+- `core/Notas_text.c/.h` ganhou `Notas_shared_editor`, usado por Notas,
+  Lembretes e o compositor (resposta e SMS). Cada dono se identifica pela
+  sua função de liberação: `Notas_editor_claim()` chama a do dono anterior
+  antes de trocar e diz se o editor ainda guarda o texto de quem pediu;
+  `Notas_editor_owned()` só consulta, para timers e desenho.
+- O cartão de notificação abre a resposta por cima do app aberto, sem
+  ocultá-lo. Por isso:
+  - Notas salva a nota ao ceder o editor e a recarrega, com o cursor, no
+    próximo toque ou ao voltar ao app. O salvamento periódico, o salvamento
+    ao sair e o traço da letra pendente só agem quando Notas é o dono, para
+    nunca gravar o texto da resposta na nota;
+  - Lembretes guarda o título em `draft.title` ao ceder e o recarrega no
+    próximo toque ou ao reabrir a etapa do título;
+  - o compositor não guarda nada: se Notas ou Lembretes digitaram nesse
+    meio tempo, a resposta recomeça em branco.
+- Limite: se a gravação da nota falhar no momento de ceder o editor, o
+  texto ainda não salvo se perde. A falha de gravação já aparece na tela
+  como "Falha ao salvar".
+- RAM estática do C3: 140.928 → 138.984 bytes (−1.944). Os dois perfis
+  compilaram.
+- Validação: no relógio, o usuário conferiu a nota intacta depois de
+  responder pelo cartão por cima do Notas, o título de lembrete preservado
+  e o uso normal de Notas, Lembretes, SMS e resposta. A serial não mostrou
+  reinícios; pico do heap do LVGL de 31,8 KB. A Waveshare só foi compilada.

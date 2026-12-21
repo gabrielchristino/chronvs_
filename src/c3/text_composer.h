@@ -5,7 +5,8 @@
 
 /* The C3 text composer: title, "n / limit" counter, text box, multi-tap
  * keyboard (letters, symbols) and the paged emoji panel, built inside page.
- * Only one composer exists at a time; it keeps its draft across screens.
+ * Only one composer exists at a time; it keeps its draft across screens
+ * until Notas or Lembretes type in the shared editor, then starts blank.
  *
  * OK with blank text shows empty. Otherwise on_submit(text) runs; it returns
  * NULL when the text was taken (it may delete page) or a short message to show

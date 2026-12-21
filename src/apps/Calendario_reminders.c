@@ -14,7 +14,7 @@ typedef enum { LIST, TITLE, HOUR, MINUTE, REVIEW, ITEM, DELETE, CANCEL } view_t;
 static view_t view, cancel_from;
 static lv_obj_t *root, *page, *text, *status, *keyboard, *arc, *value, *list;
 static chronvs_reminder_t draft;
-static Notas_editor_t editor;
+static Notas_editor_t *const editor = &Notas_shared_editor;
 static unsigned selected;
 static bool symbols;
 static lv_point_t text_start;
@@ -28,6 +28,24 @@ static chronvs_ui_app_input_t input = {.back=back, .vertical=vertical};
 /* Arcs own their drags; text owns vertical scrolling but still supports back. */
 static chronvs_ui_app_input_t arc_input;
 static chronvs_ui_app_input_t text_input = {.back=back};
+static unsigned kept_cursor;
+
+/* The editor is shared with Notas and the reply keyboard, which can open over
+ * this screen: keep the title in the draft and load it back on return. */
+static void release_editor(void) {
+    Notas_editor_confirm(editor);
+    /* The keys stop at 40 characters, so the title always fits. */
+    size_t length = strlen(editor->text);
+    if (length >= sizeof(draft.title)) length = 0;
+    memcpy(draft.title, editor->text, length);
+    draft.title[length] = 0;
+    kept_cursor = editor->cursor;
+}
+static void own_editor(void) {
+    if (Notas_editor_claim(release_editor)) return;
+    Notas_editor_load(editor, draft.title);
+    Notas_editor_move(editor, kept_cursor);
+}
 
 static lv_obj_t *label(const char *caption, int y, int width, const lv_font_t *font) {
     return chronvs_Relogio_text(page, caption, y, width, font, LV_LABEL_LONG_WRAP);
@@ -39,14 +57,14 @@ static void date_label(void) {
 }
 static void error(const char *message) { lv_label_set_text(status, message); }
 static void update_title(void) {
-    lv_textarea_set_text(text, editor.text);
-    lv_textarea_set_cursor_pos(text, editor.cursor);
-    char count[24]; snprintf(count, sizeof(count), "%u / %u", Notas_text_length(editor.text), CHRONVS_REMINDER_CHARS);
+    lv_textarea_set_text(text, editor->text);
+    lv_textarea_set_cursor_pos(text, editor->cursor);
+    char count[24]; snprintf(count, sizeof(count), "%u / %u", Notas_text_length(editor->text), CHRONVS_REMINDER_CHARS);
     error(count);
     const char *letters[] = {"ab", "cd", "ef", "gh", "ij", "kl", "mn", "op", "qr", "st", "uv", "wx", "yz"};
     const char *upper[] = {"AB", "CD", "EF", "GH", "IJ", "KL", "MN", "OP", "QR", "ST", "UV", "WX", "YZ"};
     const char *marks[] = {".,", "?!", ":;", "\"'", "()", "[]", "{}", "<>", "+-=", "*/\\", "_@", "#$%", "&|~^`"};
-    bool shift = editor.shift || (editor.pending_key >= 0 && editor.pending_shift);
+    bool shift = editor->shift || (editor->pending_key >= 0 && editor->pending_shift);
     for (unsigned i=0; i<13; ++i) {
         lv_obj_t *key = lv_obj_get_child(keyboard, i);
         lv_obj_t *caption = lv_obj_get_child(key, 0);
@@ -64,9 +82,10 @@ static void update_title(void) {
     lv_label_set_text(lv_obj_get_child(lv_obj_get_child(keyboard, 19), 0), symbols ? "abc" : "#+=");
 }
 static bool accept_title(void) {
-    Notas_editor_confirm(&editor);
-    if (!editor.text[strspn(editor.text, " ")]) { error("Escreva um título"); return false; }
-    strcpy(draft.title, editor.text);
+    own_editor();
+    Notas_editor_confirm(editor);
+    if (!editor->text[strspn(editor->text, " ")]) { error("Escreva um título"); return false; }
+    strcpy(draft.title, editor->text);
     return true;
 }
 static void vertical(int direction) {
@@ -103,7 +122,8 @@ static void action(lv_event_t *event) {
         draft.hour = now.hour; draft.minute = (now.minute + 1) % 60;
         if (!draft.minute) draft.hour = (now.hour + 1) % 24;
         draft.title[0] = 0; draft.done = 0;
-        Notas_editor_load(&editor, ""); symbols = false; view = TITLE;
+        Notas_editor_claim(release_editor);
+        Notas_editor_load(editor, ""); symbols = false; view = TITLE;
     } else if (id >= 0) { selected = id; view = ITEM; }
     else if (id == -2) {
         chronvs_time_t now;
@@ -128,17 +148,18 @@ static void key_event(lv_event_t *event) {
     lv_event_code_t code = lv_event_get_code(event);
     if (code != LV_EVENT_SHORT_CLICKED && !(key == 31 && code == LV_EVENT_LONG_PRESSED_REPEAT)) return;
     if (key == 33) { vertical(1); return; }
-    if (key == 30) Notas_editor_shift(&editor);
-    else if (key == 31) Notas_editor_backspace(&editor);
-    else if (key == 34) { Notas_editor_confirm(&editor); symbols = !symbols; }
+    own_editor();
+    if (key == 30) Notas_editor_shift(editor);
+    else if (key == 31) Notas_editor_backspace(editor);
+    else if (key == 34) { Notas_editor_confirm(editor); symbols = !symbols; }
     else {
         unsigned group = symbols && key < 13 ? key + Notas_SYMBOL_FIRST : key;
-        if (Notas_text_length(editor.text) >= CHRONVS_REMINDER_CHARS &&
-            (key == 32 || editor.pending_key != (int)group || lv_tick_elaps(editor.last_tap) >= Notas_TAP_MS)) {
+        if (Notas_text_length(editor->text) >= CHRONVS_REMINDER_CHARS &&
+            (key == 32 || editor->pending_key != (int)group || lv_tick_elaps(editor->last_tap) >= Notas_TAP_MS)) {
             error("Limite de 40 caracteres"); return;
         }
-        if (key == 32) Notas_editor_insert(&editor, " ");
-        else Notas_editor_key(&editor, group, lv_tick_get());
+        if (key == 32) Notas_editor_insert(editor, " ");
+        else Notas_editor_key(editor, group, lv_tick_get());
     }
     update_title();
 }
@@ -159,10 +180,11 @@ static void text_event(lv_event_t *event) {
     if (code == LV_EVENT_PRESSED) { text_start = p; dragged = false; }
     if (code == LV_EVENT_PRESSING && (abs(p.x-text_start.x)>10 || abs(p.y-text_start.y)>10)) dragged = true;
     if (code == LV_EVENT_RELEASED && !dragged) {
+        own_editor();
         lv_obj_t *caption = lv_textarea_get_label(text);
         lv_area_t a; lv_obj_get_coords(caption, &a);
         lv_point_t relative = {p.x-a.x1, p.y-a.y1};
-        Notas_editor_move(&editor, lv_label_get_letter_on(caption, &relative));
+        Notas_editor_move(editor, lv_label_get_letter_on(caption, &relative));
         update_title();
     }
 }
@@ -195,6 +217,7 @@ static void title_page(void) {
     key(".,?!", 130, 96, 13); key("@#&", 182, 96, 14);
     key(LV_SYMBOL_BACKSPACE, 234, 96, 31);
     key("_", 78, 144, 32); key(LV_SYMBOL_OK, 130, 144, 33); key("#+=", 182, 144, 34);
+    own_editor();
     update_title();
 }
 static void rebuild(void) {
@@ -292,7 +315,7 @@ void chronvs_Calendario_reminders_poll(void) {
     if (revision!=chronvs_reminder_revision() && (view==LIST || view==ITEM)) {
         rebuild(); return;
     }
-    if (view==TITLE && Notas_editor_expire(&editor,lv_tick_get())) update_title();
+    if (view==TITLE && Notas_editor_owned(release_editor) && Notas_editor_expire(editor,lv_tick_get())) update_title();
     if (arc && value) {
         char caption[12]; snprintf(caption,sizeof(caption),"%02u:%02u",view==HOUR?lv_arc_get_value(arc):draft.hour,
             view==MINUTE?lv_arc_get_value(arc):draft.minute);

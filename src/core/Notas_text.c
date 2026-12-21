@@ -113,3 +113,15 @@ bool Notas_editor_key(Notas_editor_t *e, unsigned key, uint32_t now) {
     if (letter) e->shift = false;
     return true;
 }
+
+Notas_editor_t Notas_shared_editor;
+static Notas_editor_release_t editor_owner;
+
+bool Notas_editor_owned(Notas_editor_release_t owner) { return owner && editor_owner == owner; }
+bool Notas_editor_claim(Notas_editor_release_t owner) {
+    if (Notas_editor_owned(owner)) return true;
+    Notas_editor_release_t previous = editor_owner;
+    if (previous) previous();
+    editor_owner = owner;
+    return false;
+}

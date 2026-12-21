@@ -31,3 +31,14 @@ bool Notas_editor_key(Notas_editor_t *editor, unsigned key, uint32_t now);
 bool Notas_editor_insert(Notas_editor_t *editor, const char *character);
 bool Notas_editor_backspace(Notas_editor_t *editor);
 bool Notas_editor_expire(Notas_editor_t *editor, uint32_t now);
+
+/* One editor serves Notas, Lembretes and the text composer, which never type
+ * at the same time. An owner is identified by its release function, called
+ * just before another owner takes the editor so it can keep its text.
+ * claim() returns true when the editor still holds this owner's text;
+ * otherwise it takes the editor and returns false, and the caller must load
+ * its text again. owned() only checks, for timers and drawing. */
+extern Notas_editor_t Notas_shared_editor;
+typedef void (*Notas_editor_release_t)(void);
+bool Notas_editor_claim(Notas_editor_release_t owner);
+bool Notas_editor_owned(Notas_editor_release_t owner);

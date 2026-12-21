@@ -97,11 +97,8 @@ static void refresh(lv_timer_t *unused) {
     lv_obj_set_width(primary, ongoing ? 120 : 140);
 }
 static lv_obj_t *label(lv_obj_t *parent, const char *text, int y, int width, const lv_font_t *font) {
-    lv_obj_t *obj = chronvs_Relogio_label(parent, text, y, font);
-    lv_obj_set_width(obj, width);
-    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(obj, LV_LABEL_LONG_CLIP);
-    return obj;
+    /* Waveshare only: reference and screen pixels are the same. */
+    return chronvs_Relogio_text(parent, text, y, width, font, LV_LABEL_LONG_CLIP);
 }
 static void icon(lv_obj_t *parent) {
     /* Running figure, distinct from location arrow and clock faces. */

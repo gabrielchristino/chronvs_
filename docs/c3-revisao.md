@@ -93,7 +93,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 2c | Com 2a e 2b, reduzir `LV_MEM_SIZE` de 64 KB para cerca de 48 KB, depois de medir o novo pico | ~16 KB de RAM interna | Médio | Feito em 20/12: 16 KB |
 | 3 | Separar o teclado, o painel de emojis e o editor em `c3/text_composer.c`, deixando o visualizador só com notificações | Código mais claro, sem mudança visível | Médio | Feito em 20/12 |
 | 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Feito em 20/12 |
-| 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Pendente |
+| 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Feito em 20/12 |
 | 6 | Usar um único editor de texto para Notas, Lembretes e teclado de resposta | ~2 KB de RAM interna | Médio: o rascunho de um não pode apagar o de outro | Pendente |
 | 7 | Gravar o calendário sem a cópia estática | ~1,2 KB | Baixo | Pendente |
 | 8 | Separar de `phone_time.c` a fila de comandos, a resposta e o SMS (`c3/phone_outbox.c`) | Código mais claro | Médio | Pendente |
@@ -262,3 +262,19 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
 - Validação: os dois perfis compilaram. No relógio, o usuário conferiu
   excluir linha e detalhe de notificação, excluir contato, tocar para abrir
   e arrastar para a direita para voltar, sem exclusão.
+
+### 20/12/2026: item 5, construtor comum de rótulo
+
+- `ui/Relogio_widgets.c/.h` ganhou `chronvs_Relogio_text(parent, texto, y,
+  largura, fonte, modo)`: rótulo centralizado com largura de referência.
+  `LV_LABEL_LONG_DOT` também fixa a altura em uma linha.
+- Nove cópias locais de `label()` passaram a chamá-lo: reticências em
+  Notificações, compositor e SMS; corte em Calendário, Clima, GPS e Corrida
+  (estes dois só na Waveshare); quebra em Celular e Lembretes do Calendário.
+  O `label()` do Notas é diferente (posição x e sem centralizar) e ficou.
+- Firmware do C3 800 bytes menor; RAM igual. Os dois perfis compilaram.
+- Validação: o usuário passou pelas telas no relógio, desconectado do PC, e
+  os textos ficaram iguais. A Waveshare só foi compilada.
+- Achado à parte: uma notificação do app de tempo mostrou um quadrado depois
+  de "Predominantemente nublado". O quadrado é o substituto do LVGL para um
+  caractere sem glifo nas fontes do C3. Falta identificar qual é.

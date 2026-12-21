@@ -30,10 +30,7 @@ static chronvs_ui_app_input_t arc_input;
 static chronvs_ui_app_input_t text_input = {.back=back};
 
 static lv_obj_t *label(const char *caption, int y, int width, const lv_font_t *font) {
-    lv_obj_t *obj = chronvs_Relogio_label(page, caption, y, font);
-    lv_obj_set_width(obj, CHRONVS_PX(width));
-    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
-    return obj;
+    return chronvs_Relogio_text(page, caption, y, width, font, LV_LABEL_LONG_WRAP);
 }
 static void date_label(void) {
     char date[24];

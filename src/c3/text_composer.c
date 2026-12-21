@@ -44,13 +44,7 @@ static void forget(lv_event_t *event) {
 
 /* One centered line, truncated with dots. */
 static lv_obj_t *label(lv_obj_t *page, const char *caption, int y) {
-    const lv_font_t *font = &chronvs_Notas_font;
-    lv_obj_t *obj = chronvs_Relogio_label(page, caption, y, font);
-    lv_obj_set_width(obj, CHRONVS_PX(230));
-    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_height(obj, lv_font_get_line_height(font));
-    lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
-    return obj;
+    return chronvs_Relogio_text(page, caption, y, 230, &chronvs_Notas_font, LV_LABEL_LONG_DOT);
 }
 
 /* ---- Keyboard (same layout and multi-tap editor as Notas/Lembretes) --- */

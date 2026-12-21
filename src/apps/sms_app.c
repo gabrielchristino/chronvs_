@@ -40,11 +40,7 @@ static chronvs_ui_app_input_t list_input = {.back = back};
 static bool touch_consumed(void) { return input.consumed || list_input.consumed; }
 
 static lv_obj_t *label(const char *text, int y, int width, const lv_font_t *font) {
-    lv_obj_t *obj = chronvs_Relogio_label(page, text, y, font);
-    lv_obj_set_size(obj, CHRONVS_PX(width), lv_font_get_line_height(font));
-    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
-    return obj;
+    return chronvs_Relogio_text(page, text, y, width, font, LV_LABEL_LONG_DOT);
 }
 
 /* First character of the name, upper-cased when it is an ASCII letter. */

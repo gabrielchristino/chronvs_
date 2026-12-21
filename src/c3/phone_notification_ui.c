@@ -72,13 +72,7 @@ static void when_of(const chronvs_phone_notification_t *m, char *out, size_t siz
 }
 
 static lv_obj_t *label(const char *caption, int y, int width, const lv_font_t *font) {
-    lv_obj_t *obj = chronvs_Relogio_label(page, caption, y, font);
-    lv_obj_set_width(obj, CHRONVS_PX(width));
-    lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
-    /* One line by default; LONG_DOT needs a fixed height to truncate. */
-    lv_obj_set_height(obj, lv_font_get_line_height(font));
-    lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
-    return obj;
+    return chronvs_Relogio_text(page, caption, y, width, font, LV_LABEL_LONG_DOT);
 }
 
 /* ---- Delete: drag right to left on a row or on the detail ------------- */

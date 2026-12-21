@@ -16,6 +16,16 @@ lv_obj_t *chronvs_Relogio_label(lv_obj_t *parent, const char *text, int y, const
     lv_obj_align(label, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(y));
     return label;
 }
+lv_obj_t *chronvs_Relogio_text(lv_obj_t *parent, const char *text, int y, int width,
+                               const lv_font_t *font, lv_label_long_mode_t mode) {
+    lv_obj_t *label = chronvs_Relogio_label(parent, text, y, font);
+    lv_obj_set_width(label, CHRONVS_PX(width));
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+    /* LONG_DOT needs a fixed height to truncate. */
+    if (mode == LV_LABEL_LONG_DOT) lv_obj_set_height(label, lv_font_get_line_height(font));
+    lv_label_set_long_mode(label, mode);
+    return label;
+}
 static lv_obj_t *create_button(lv_obj_t *parent, const char *text, int x, int y,
                                int width, int height, lv_event_cb_t callback, intptr_t value,
                                bool outline) {

@@ -7,6 +7,7 @@
 #include "c3/phone_call.h"
 #include "c3/phone_features.h"
 #include "c3/phone_notification_protocol.h"
+#include "c3/phone_outbox.h"
 #include "c3/phone_protocol.h"
 #include "c3/time.h"
 #include "core/app_manager.h"
@@ -34,7 +35,6 @@ static const ble_uuid128_t uart_notify = BLE_UUID128_INIT(
     0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0, 0x93, 0xf3, 0xa3, 0xb5, 0x03, 0x00, 0x40, 0x6e);
 
 static QueueHandle_t timestamps;
-static _Atomic(QueueHandle_t) commands;
 static chronvs_phone_rx_t receiver;
 static _Atomic chronvs_phone_time_status_t status;
 static atomic_bool running, stop_requested, keep_link;
@@ -66,19 +66,10 @@ static int64_t connect_delay_total_ms;
 #define CHRONVS_PHONE_PERIOD_MS 180000
 #endif
 static const int64_t PERIOD_US = CHRONVS_PHONE_PERIOD_MS * 1000LL;
-/* Written by the main task only while reply_pending is false. */
-static char reply_line[CHRONVS_PHONE_REPLY_LINE_BYTES];
 /* Internal heap needed before starting NimBLE (see chronvs_c3_phone_time_poll). */
 enum { BLE_MIN_FREE_BYTES = 46000, BLE_MIN_BLOCK_BYTES = 20000 };
 static int64_t memory_retry_us;
-static atomic_uint commands_sent;
-
-uint32_t chronvs_c3_phone_commands_sent(void) { return atomic_load(&commands_sent); }
 static int64_t next_calendar_sync_us; /* 0: at the first ready connection. */
-static atomic_bool reply_pending;
-static _Atomic chronvs_reply_state_t reply_state;
-static int64_t reply_expires_us;
-typedef struct { chronvs_phone_command_t action; int64_t expires_us; } phone_command_t;
 enum { SESSION_PERIODIC, SESSION_MANUAL, SESSION_CONTROLS, SESSION_COMMAND };
 
 static void handle_line(const char *line) {
@@ -233,23 +224,8 @@ static bool send_line(uint16_t connection, const char *line) {
 }
 
 static void send_pending(uint16_t connection, bool *request_weather) {
-    phone_command_t command;
-    if (commands && xQueuePeek(commands, &command, 0) == pdTRUE) {
-        const bool expired = command.expires_us <= esp_timer_get_time();
-        if (!expired && !send_line(connection, chronvs_phone_command_text(command.action))) return;
-        xQueueReceive(commands, &command, 0);
-        if (!expired) {
-            atomic_fetch_add(&commands_sent, 1);
-            ESP_LOGI(TAG, "Phone command sent: %u", (unsigned)command.action);
-        }
-    }
-    if (reply_pending) {
-        if (reply_expires_us > esp_timer_get_time() && !send_line(connection, reply_line)) return;
-        const bool sent = reply_expires_us > esp_timer_get_time();
-        ESP_LOGI(TAG, "Reply or SMS %s", sent ? "sent" : "expired");
-        reply_state = sent ? CHRONVS_REPLY_SENT : CHRONVS_REPLY_EXPIRED;
-        reply_pending = false;
-    }
+    /* Commands, replies and SMS first; a refused line waits for the next turn. */
+    if (!chronvs_phone_outbox_send(connection, send_line)) return;
     if (atomic_exchange(&find_ack, false)) {
         int8_t rssi;
         char message[100];
@@ -279,28 +255,6 @@ static void send_pending(uint16_t connection, bool *request_weather) {
             ESP_LOGI(TAG, "Calendar sync requested with %u event(s) on the watch", count);
         }
     }
-}
-
-static bool commands_waiting(void) {
-    const QueueHandle_t queue = commands;
-    return reply_pending || (queue && uxQueueMessagesWaiting(queue) != 0);
-}
-
-/* Called by the main task after the session worker has exited. During a
- * session only the worker removes commands. */
-static bool discard_expired_commands(int64_t now) {
-    if (reply_pending && reply_expires_us <= now) {
-        reply_state = CHRONVS_REPLY_EXPIRED;
-        reply_pending = false;
-    }
-    if (reply_pending) return true;
-    const QueueHandle_t queue = commands;
-    phone_command_t command;
-    while (queue && xQueuePeek(queue, &command, 0) == pdTRUE) {
-        if (command.expires_us > now) return true;
-        xQueueReceive(queue, &command, 0);
-    }
-    return false;
 }
 
 static bool run_session(unsigned kind) {
@@ -339,7 +293,7 @@ static bool run_session(unsigned kind) {
             /* Keep mode re-advertises for one window after losing the link. */
             if (keep && ready) expiry = now + (int64_t)PERIODIC_WINDOW_MS * 1000;
             if (now >= expiry && !(foreground && ready)) break;
-            if (kind == SESSION_CONTROLS && !foreground && !commands_waiting()) break;
+            if (kind == SESSION_CONTROLS && !foreground && !chronvs_phone_outbox_waiting()) break;
             if (ready) {
                 if (!subscribed_us) subscribed_us = now;
                 /* Android subscribes before its initialization transaction ends. */
@@ -414,31 +368,6 @@ void chronvs_c3_phone_time_start(void) {
 
 void chronvs_c3_phone_controls_set_visible(bool visible) { controls_visible = visible; }
 
-bool chronvs_c3_phone_send(chronvs_phone_command_t action) {
-    if ((unsigned)action >= CHRONVS_PHONE_COMMAND_COUNT) return false;
-    if (!commands) commands = xQueueCreate(6, sizeof(phone_command_t));
-    const phone_command_t command = {action, esp_timer_get_time() + 30000000LL};
-    return commands && xQueueSend(commands, &command, 0) == pdTRUE;
-}
-
-bool chronvs_c3_phone_reply(int32_t id, const char *text) {
-    if (reply_pending || !chronvs_phone_reply_text(reply_line, sizeof(reply_line), id, text)) return false;
-    reply_expires_us = esp_timer_get_time() + 60000000LL;
-    reply_state = CHRONVS_REPLY_WAITING;
-    reply_pending = true;
-    return true;
-}
-
-bool chronvs_c3_phone_sms(const char *phone, const char *text) {
-    if (reply_pending || !chronvs_phone_sms_text(reply_line, sizeof(reply_line), phone, text)) return false;
-    reply_expires_us = esp_timer_get_time() + 60000000LL;
-    reply_state = CHRONVS_REPLY_WAITING;
-    reply_pending = true;
-    return true;
-}
-
-chronvs_reply_state_t chronvs_c3_phone_reply_state(void) { return reply_state; }
-
 bool chronvs_c3_phone_connected(void) { return subscribed && !stop_requested; }
 
 void chronvs_c3_phone_sync_stop(void) {
@@ -448,9 +377,7 @@ void chronvs_c3_phone_sync_stop(void) {
     stop_requested = true;
     status = CHRONVS_PHONE_IDLE;
     if (timestamps) xQueueReset(timestamps);
-    if (commands) xQueueReset(commands);
-    if (reply_pending) reply_state = CHRONVS_REPLY_EXPIRED;
-    reply_pending = false;
+    chronvs_phone_outbox_clear();
 }
 
 void chronvs_c3_phone_time_cancel(void) {
@@ -491,7 +418,7 @@ void chronvs_c3_phone_time_poll(void) {
     keep_link = foreground;
     if (!next_window_us) next_window_us = now + PERIOD_US;
     if (running) return;
-    const bool queued = discard_expired_commands(now) && now >= next_command_attempt_us;
+    const bool queued = chronvs_phone_outbox_discard_expired(now) && now >= next_command_attempt_us;
     const bool periodic = now >= next_window_us;
     if ((!requested && !queued && !periodic && !(foreground && now >= next_live_attempt_us)) ||
         chronvs_wifi_session_active() || now < memory_retry_us) return;
@@ -541,7 +468,7 @@ void chronvs_c3_phone_time_poll(void) {
     }
 }
 
-bool chronvs_c3_phone_time_active(void) { return requested || running || commands_waiting(); }
+bool chronvs_c3_phone_time_active(void) { return requested || running || chronvs_phone_outbox_waiting(); }
 chronvs_phone_time_status_t chronvs_c3_phone_time_status(void) {
     if (requested) return CHRONVS_PHONE_WAITING;
     return window_manual ? status : CHRONVS_PHONE_IDLE;

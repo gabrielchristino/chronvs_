@@ -96,7 +96,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Feito em 20/12 |
 | 6 | Usar um único editor de texto para Notas, Lembretes e teclado de resposta | ~2 KB de RAM interna | Médio: o rascunho de um não pode apagar o de outro | Feito em 21/12: 1,9 KB |
 | 7 | Gravar o calendário sem a cópia estática | ~1,2 KB | Baixo | Feito em 21/12: 1,2 KB |
-| 8 | Separar de `phone_time.c` a fila de comandos, a resposta e o SMS (`c3/phone_outbox.c`) | Código mais claro | Médio | Pendente |
+| 8 | Separar de `phone_time.c` a fila de comandos, a resposta e o SMS (`c3/phone_outbox.c`) | Código mais claro | Médio | Feito em 21/12 |
 | 9 | Rebaixar para DEBUG os logs de diagnóstico dos testes de 19/12 | Serial mais limpa | Baixo | Pendente |
 | 10 | Avaliar se a linha de recepção pode cair de 4 KB para 2 KB, conferindo o tamanho das maiores linhas reais (notificações longas, calendário) | ~2 KB | Alto: linha maior que o buffer é perdida inteira | Pendente, só com medição |
 | 11 | Separar em arquivos próprios as partes de `system_ui.c` exclusivas de cada perfil | Código mais claro | Alto: bandejas e gestos validados nos dois perfis | Pendente, por último |
@@ -333,3 +333,23 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
 - `scripts/generate_Notas_font.py` passou a incluí-lo no suplemento, e
   `c3/Notas_glyphs.inc` e `ui/Notas_font.c` foram regenerados. Os dois
   perfis compilaram; RAM igual.
+
+### 21/12/2026: item 8, fila de envio separada
+
+- Novo `c3/phone_outbox.c/.h`: fila de comandos (música, encontrar celular,
+  chamada), vaga única de resposta ou SMS, e as funções públicas que as
+  preenchem (`chronvs_c3_phone_send`, `_reply`, `_sms`, `_reply_state`,
+  `_commands_sent`), que continuam declaradas em `c3/phone_time.h` para os
+  apps não mudarem.
+- A sessão chama `chronvs_phone_outbox_send(conexão, send_line)` no início
+  de cada rodada de envio. Uma linha recusada interrompe a rodada, como
+  antes. `_waiting()`, `_discard_expired()` e `_clear()` substituem o acesso
+  direto à fila em `phone_time.c`.
+- `phone_time.c` passou de 548 para 475 linhas e ficou com a sessão BLE, o
+  pedido de clima, o calendário e a resposta ao "encontrar relógio". Os
+  textos de log são os mesmos. RAM estática do C3: −8 bytes. Os dois perfis
+  compilaram.
+- Validação: no relógio, o usuário testou música, volume, encontrar
+  celular, resposta a notificação e SMS. A serial registrou 20 comandos
+  enviados (tocar/pausar, tocar e parar o celular, volume) e 2 "Reply or
+  SMS sent", sem reinícios. A Waveshare só foi compilada.

@@ -6,7 +6,8 @@ from PIL import ImageFont
 root = Path(__file__).resolve().parents[1]
 compact = "--compact" in sys.argv
 font = ImageFont.truetype(str(root / '.vendor-reference/example/ESP-IDF-5.3.2/ESP32-S3-Touch-LCD-1.46-Test/components/lvgl__lvgl/scripts/built_in_font/Montserrat-Medium.ttf'), 12 if compact else 18)
-chars = sorted(set('áàãâçéêíóôõúÁÀÃÂÇÉÊÍÓÔÕÚ'))
+# The middle dot separates fields in Android notifications (weather, etc.).
+chars = sorted(set('áàãâçéêíóôõúÁÀÃÂÇÉÊÍÓÔÕÚ·'))
 bitmap, entries = [], []
 for char in chars:
     mask, (left, top) = font.getmask2(char, mode='L', anchor='ls')

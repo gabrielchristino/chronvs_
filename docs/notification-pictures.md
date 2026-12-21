@@ -6,6 +6,8 @@ O fork **Gadgetbridge Chronvs** (pasta irmã `../chronvs-gadgetbridge`, branch
 
 ## Fork do Gadgetbridge
 
+Arquitetura, compilação e como evoluir o fork: [gadgetbridge-fork.md](gadgetbridge-fork.md).
+
 - `devices/chronvs/ChronvsCoordinator.java`: tipo de dispositivo **Chronvs**.
   Reconhece `Bangle.js Chronvs` e `Chronvs*` antes do Bangle.js (prioridade
   −1) e desliga recursos do Espruino que o relógio não tem (apps, atividade,

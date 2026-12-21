@@ -27,6 +27,8 @@ Bangle.js.
 | [`docs/interface.md`](docs/interface.md) | Gestos, controles, painel rápido, energia e comportamento de cada tela. |
 | [`docs/apps.md`](docs/apps.md) | Runtime de apps, como criar e registrar um app, Notas e agenda. |
 | [`docs/weather.md`](docs/weather.md) | Clima pelo Gadgetbridge. |
+| [`docs/gadgetbridge-fork.md`](docs/gadgetbridge-fork.md) | Fork Gadgetbridge Chronvs: mudanças, compilação e como evoluir. |
+| [`docs/notification-pictures.md`](docs/notification-pictures.md) | Fotos nas notificações: protocolo, flash e exibição. |
 | [`docs/c3-revisao.md`](docs/c3-revisao.md) | Revisão e limpeza do código, com registro de cada etapa. |
 | [`body/`](body/README.md) | Modelos da carcaça e do berço. |
 | [`AGENTS.md`](AGENTS.md) | Regras para quem altera o código. |

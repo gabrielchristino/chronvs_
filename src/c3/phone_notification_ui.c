@@ -84,7 +84,7 @@ static void delete_now(intptr_t id) {
     if (!page) return;
     const int32_t delete_id = (int32_t)id;
     chronvs_phone_notifications_delete(delete_id);
-    ESP_LOGI(TAG, "Notification %ld deleted on the watch", (long)delete_id);
+    ESP_LOGD(TAG, "Notification %ld deleted on the watch", (long)delete_id);
     unsigned kept = 0;
     for (unsigned i = 0; i < id_count; ++i)
         if (ids[i] != delete_id) ids[kept++] = ids[i];
@@ -107,10 +107,10 @@ static void open_row(lv_event_t *event) {
 static void start_reply(lv_event_t *event) {
     (void)event;
     if (touch_consumed()) {
-        ESP_LOGI(TAG, "Reply tap ignored (gesture)");
+        ESP_LOGD(TAG, "Reply tap ignored (gesture)");
         return;
     }
-    ESP_LOGI(TAG, "Reply keyboard for notification %ld", (long)current.id);
+    ESP_LOGD(TAG, "Reply keyboard for notification %ld", (long)current.id);
     if (draft_id != current.id) {
         chronvs_text_composer_load("");
         draft_id = current.id;
@@ -214,7 +214,7 @@ static void rebuild(void) {
     if (view == LIST) list_page();
     else if (view == DETAIL) detail_page();
     else reply_page();
-    ESP_LOGI(TAG, "%s page built in %lld ms", view == LIST ? "List" : view == DETAIL ? "Detail" : "Reply",
+    ESP_LOGD(TAG, "%s page built in %lld ms", view == LIST ? "List" : view == DETAIL ? "Detail" : "Reply",
              (esp_timer_get_time() - started_us) / 1000);
     shown_revision = chronvs_phone_notifications_revision();
 }
@@ -334,7 +334,7 @@ static void card_close(void) {
 }
 
 static void card_dismiss(void) {
-    ESP_LOGI(TAG, "Card %ld dismissed by swipe", (long)card_id);
+    ESP_LOGD(TAG, "Card %ld dismissed by swipe", (long)card_id);
     chronvs_phone_notifications_mark_read(card_id);
     card_close();
 }
@@ -360,11 +360,11 @@ static void card_pressed(lv_event_t *event) {
 static void card_clicked(lv_event_t *event) {
     (void)event;
     if (card_input.consumed || chronvs_system_ui_display_is_off()) {
-        ESP_LOGI(TAG, "Card tap ignored (%s)", card_input.consumed ? "swipe" : "display off");
+        ESP_LOGD(TAG, "Card tap ignored (%s)", card_input.consumed ? "swipe" : "display off");
         return;
     }
     const int32_t id = card_id;
-    ESP_LOGI(TAG, "Card %ld tapped: opening detail", (long)id);
+    ESP_LOGD(TAG, "Card %ld tapped: opening detail", (long)id);
     card_close();
     if (chronvs_notification_view_active()) view_show_detail(id);
     else overlay_open(id);
@@ -417,12 +417,12 @@ void chronvs_c3_notification_ui_poll(void) {
             card_woke = woke;
             chronvs_system_ui_notify_activity();
             card_until_us = now + CARD_MS * 1000LL;
-            ESP_LOGI(TAG, "Showing notification %ld (display was %s)", (long)latest, off ? "off" : "on");
+            ESP_LOGD(TAG, "Showing notification %ld (display was %s)", (long)latest, off ? "off" : "on");
         }
     }
     if (card && now >= card_until_us) {
         const bool woke = card_woke;
-        ESP_LOGI(TAG, "Card %ld timed out", (long)card_id);
+        ESP_LOGD(TAG, "Card %ld timed out", (long)card_id);
         card_close();
         /* Leave the screen as the notification found it. */
         if (woke) chronvs_system_ui_display_sleep();

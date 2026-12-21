@@ -97,7 +97,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 6 | Usar um único editor de texto para Notas, Lembretes e teclado de resposta | ~2 KB de RAM interna | Médio: o rascunho de um não pode apagar o de outro | Feito em 21/12: 1,9 KB |
 | 7 | Gravar o calendário sem a cópia estática | ~1,2 KB | Baixo | Feito em 21/12: 1,2 KB |
 | 8 | Separar de `phone_time.c` a fila de comandos, a resposta e o SMS (`c3/phone_outbox.c`) | Código mais claro | Médio | Feito em 21/12 |
-| 9 | Rebaixar para DEBUG os logs de diagnóstico dos testes de 19/12 | Serial mais limpa | Baixo | Pendente |
+| 9 | Rebaixar para DEBUG os logs de diagnóstico dos testes de 19/12 | Serial mais limpa | Baixo | Feito em 21/12 |
 | 10 | Avaliar se a linha de recepção pode cair de 4 KB para 2 KB, conferindo o tamanho das maiores linhas reais (notificações longas, calendário) | ~2 KB | Alto: linha maior que o buffer é perdida inteira | Pendente, só com medição |
 | 11 | Separar em arquivos próprios as partes de `system_ui.c` exclusivas de cada perfil | Código mais claro | Alto: bandejas e gestos validados nos dois perfis | Pendente, por último |
 
@@ -353,3 +353,29 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
   celular, resposta a notificação e SMS. A serial registrou 20 comandos
   enviados (tocar/pausar, tocar e parar o celular, volume) e 2 "Reply or
   SMS sent", sem reinícios. A Waveshare só foi compilada.
+
+### 21/12/2026: item 9, logs de diagnóstico em DEBUG
+
+- Passaram para `ESP_LOGD` 15 registros dos testes de 19/12:
+  - visualizador de notificações: tempo de montagem das páginas, toques e
+    gestos no cartão (tocado, ignorado, dispensado, expirado), cartão
+    mostrado com a tela apagada, teclado de resposta aberto, toque ignorado
+    e exclusão no relógio;
+  - sessão Bluetooth: anúncio, tempo até conectar, tempo até ativar as
+    notificações UART, parâmetros do link, pedido de link lento e início da
+    janela periódica.
+- Ficaram em INFO os eventos que mostram o que aconteceu: notificação
+  recebida, resposta, SMS e comandos enviados, hora e clima aplicados,
+  pedido de calendário, desconexão e o resumo de cada janela Bluetooth.
+- O nível máximo de log do C3 é INFO, então os registros em DEBUG nem
+  entram no firmware: 1.884 bytes a menos de flash. RAM igual. Os dois
+  perfis compilaram.
+- Validação automática, a pedido do usuário: um firmware de teste
+  temporário, nunca commitado, enviou um SMS ao número do próprio usuário,
+  esperou a notificação voltar e a respondeu. A serial registrou o envio,
+  a chegada pelo app de mensagens e a resposta, além de hora, clima,
+  calendário e o resumo da janela Bluetooth. Nenhum dos 15 registros
+  rebaixados apareceu, e não houve reinícios. O teste foi retirado e o
+  firmware normal regravado.
+- Limite: os logs do cartão de notificação dependem de toque na tela e
+  não foram exercitados; a mudança ali foi só a troca de nível.

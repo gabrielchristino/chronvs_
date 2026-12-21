@@ -150,7 +150,7 @@ static void advertise(void) {
         return;
     }
     if (status != CHRONVS_PHONE_SYNCED) status = CHRONVS_PHONE_SEARCHING;
-    ESP_LOGI(TAG, "Advertising as %s", name);
+    ESP_LOGD(TAG, "Advertising as %s", name);
 }
 
 static int gap_event(struct ble_gap_event *event, void *arg) {
@@ -163,16 +163,16 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
         if (status != CHRONVS_PHONE_SYNCED) status = CHRONVS_PHONE_CONNECTED;
         const int64_t now = esp_timer_get_time();
         if (!connected_us) connected_us = now;
-        ESP_LOGI(TAG, "Bluetooth peer connected after %lld ms", (now - window_started_us) / 1000);
+        ESP_LOGD(TAG, "Bluetooth peer connected after %lld ms", (now - window_started_us) / 1000);
     } else if (event->type == BLE_GAP_EVENT_SUBSCRIBE && event->subscribe.attr_handle == notify_handle) {
         subscribed = event->subscribe.cur_notify;
         if (subscribed && !subscribed_at_us) subscribed_at_us = esp_timer_get_time();
-        ESP_LOGI(TAG, "UART notify %s after %lld ms", subscribed ? "on" : "off",
+        ESP_LOGD(TAG, "UART notify %s after %lld ms", subscribed ? "on" : "off",
                  (esp_timer_get_time() - window_started_us) / 1000);
     } else if (event->type == BLE_GAP_EVENT_CONN_UPDATE) {
         struct ble_gap_conn_desc desc;
         if (!ble_gap_conn_find(event->conn_update.conn_handle, &desc))
-            ESP_LOGI(TAG, "Link parameters: status=%d interval=%u.%02u ms latency=%u timeout=%u ms",
+            ESP_LOGD(TAG, "Link parameters: status=%d interval=%u.%02u ms latency=%u timeout=%u ms",
                      event->conn_update.status, desc.conn_itvl * 125 / 100, desc.conn_itvl * 125 % 100,
                      desc.conn_latency, desc.supervision_timeout * 10);
     } else if (event->type == BLE_GAP_EVENT_CONNECT || event->type == BLE_GAP_EVENT_DISCONNECT) {
@@ -308,7 +308,7 @@ static bool run_session(unsigned kind) {
                         .supervision_timeout = 1000, .min_ce_len = 0, .max_ce_len = 0,
                     };
                     const int result = ble_gap_update_params(connection, &slow);
-                    ESP_LOGI(TAG, "Slow link requested: %d", result);
+                    ESP_LOGD(TAG, "Slow link requested: %d", result);
                     slow_link_requested = true;
                 }
                 if (keep && weather_requested_us && now - weather_requested_us >= 1800000000LL)
@@ -458,7 +458,7 @@ void chronvs_c3_phone_time_poll(void) {
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     if (kind == SESSION_PERIODIC) {
-        ESP_LOGI(TAG, "Starting %u ms periodic BLE window, mode %d (display %s)",
+        ESP_LOGD(TAG, "Starting %u ms periodic BLE window, mode %d (display %s)",
                  (unsigned)PERIODIC_WINDOW_MS, CHRONVS_PHONE_LINK_MODE,
                  chronvs_system_ui_display_is_off() ? "off" : "on");
     }

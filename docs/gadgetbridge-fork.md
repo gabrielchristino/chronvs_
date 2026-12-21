@@ -13,7 +13,8 @@ funciona e como evoluí-lo. O protocolo das fotos está em
 |---|---|
 | Pasta | `F:\Projetos\chronvs-gadgetbridge` (irmã deste repositório) |
 | Branch | `chronvs`, criada a partir do `master` de 20/12/2026 (`fa2d43ff0`, versão 2026.11.0) |
-| `origin` | Gadgetbridge oficial no Codeberg (somente leitura para nós). O fork ainda não tem remoto próprio. |
+| `origin` | Gadgetbridge oficial no Codeberg, de onde vêm as atualizações |
+| `github` | `github.com/gabrielchristino/chronvs-gadgetbridge`, privado, branch padrão `chronvs`. A branch local acompanha `github/chronvs`. |
 | App no celular | `nodomain.freeyourgadget.gadgetbridge.chronvs`, nome **Gadgetbridge Chronvs** |
 
 O app do F-Droid (`nodomain.freeyourgadget.gadgetbridge`) continua
@@ -166,7 +167,11 @@ a fila de envio fica em `src/c3/phone_outbox.c`.
 Set-Location F:\Projetos\chronvs-gadgetbridge
 git fetch origin
 git rebase origin/master chronvs
+git push --force-with-lease github chronvs
 ```
+
+O rebase reescreve a branch, então o push para o GitHub precisa de
+`--force-with-lease`.
 
 Os conflitos prováveis ficam em `DeviceType.java` (lista de dispositivos),
 `build.gradle.kts` (sabores) e `strings.xml`. Depois do rebase, recompile e
@@ -176,6 +181,4 @@ teste uma notificação com foto.
 
 - Comprimir o JPEG fora da thread principal (aviso do StrictMode).
 - Aplicar a orientação EXIF de fotos da câmera.
-- Criar um remoto próprio para o fork (GitHub ou Codeberg) como cópia de
-  segurança.
 - Avaliar um ícone próprio para o tipo Chronvs (hoje usa o do Bangle.js).

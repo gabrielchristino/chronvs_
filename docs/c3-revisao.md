@@ -98,7 +98,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 7 | Gravar o calendário sem a cópia estática | ~1,2 KB | Baixo | Feito em 21/12: 1,2 KB |
 | 8 | Separar de `phone_time.c` a fila de comandos, a resposta e o SMS (`c3/phone_outbox.c`) | Código mais claro | Médio | Feito em 21/12 |
 | 9 | Rebaixar para DEBUG os logs de diagnóstico dos testes de 19/12 | Serial mais limpa | Baixo | Feito em 21/12 |
-| 10 | Avaliar se a linha de recepção pode cair de 4 KB para 2 KB, conferindo o tamanho das maiores linhas reais (notificações longas, calendário) | ~2 KB | Alto: linha maior que o buffer é perdida inteira | Pendente, só com medição |
+| 10 | Avaliar se a linha de recepção pode cair de 4 KB para 2 KB, conferindo o tamanho das maiores linhas reais (notificações longas, calendário) | ~2 KB | Alto: linha maior que o buffer é perdida inteira | Avaliado em 21/12: mantém 4 KB |
 | 11 | Separar em arquivos próprios as partes de `system_ui.c` exclusivas de cada perfil | Código mais claro | Alto: bandejas e gestos validados nos dois perfis | Pendente, por último |
 
 Fora do plano por enquanto: `panel_pixels` em `.dram1` (item 10 do
@@ -379,3 +379,18 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
   firmware normal regravado.
 - Limite: os logs do cartão de notificação dependem de toque na tela e
   não foram exercitados; a mudança ali foi só a troca de nível.
+
+### 21/12/2026: item 10, linha de recepção mantida em 4 KB
+
+- Medição temporária, retirada depois: o relógio registrou o tamanho da
+  maior linha recebida desde o boot, só com o tipo da mensagem. Numa
+  sincronização normal, a linha de hora teve 155 bytes e a de clima, 168.
+- Limites do Gadgetbridge (`BangleJSDeviceSupport.java`, leitura de
+  21/12): notificação com título e assunto de 80 caracteres, corpo de 400 e
+  remetente de 40; calendário com título de 40, descrição de 200 e local de
+  40; informação de música sem limite. Na codificação, letras acentuadas
+  ocupam 4 bytes (`\xHH`) e cada emoji, 12 (`\uXXXX\uXXXX`).
+- Pior caso: uma notificação de 400 caracteres cheia de emoji passa de
+  3,5 KB. Com 2 KB ela seria descartada inteira, então a linha fica em
+  4 KB. O aviso "RX line over ... dropped" continua avisando se alguma
+  linha não couber.

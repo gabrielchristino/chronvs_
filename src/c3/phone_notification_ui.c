@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "c3/phone_call.h"
+#include "c3/phone_photo.h"
 #include "c3/phone_time.h"
 #include "c3/text_composer.h"
 #include "esp_log.h"
@@ -25,7 +26,9 @@ enum { REPLY_CHARS = 120, CARD_MS = 15000 };
 
 /* ---- Shared viewer ---------------------------------------------------- */
 
-typedef enum { LIST, DETAIL, REPLY } view_t;
+typedef enum { LIST, DETAIL, REPLY, PHOTO } view_t;
+/* Longest side of the picture inside the detail; a tap opens it at 1:1. */
+enum { DETAIL_PHOTO_SIDE = 160 };
 static lv_obj_t *host, *page, *status;
 static view_t view, top;
 static bool unread_only, reply_queued;
@@ -35,7 +38,10 @@ static chronvs_phone_notification_t current;
 /* Main-task scratch copy for list rows and the arrival card (off the stack). */
 static chronvs_phone_notification_t scratch;
 static void (*close_cb)(void);
-static uint32_t shown_revision;
+static uint32_t shown_revision, shown_photos;
+/* Picture of the detail page, drawn from memory-mapped flash. */
+static lv_img_dsc_t photo;
+static bool photo_shown;
 static chronvs_reply_state_t shown_reply;
 static chronvs_arc_list_t arc;
 static lv_timer_t *view_timer;
@@ -84,6 +90,7 @@ static void delete_now(intptr_t id) {
     if (!page) return;
     const int32_t delete_id = (int32_t)id;
     chronvs_phone_notifications_delete(delete_id);
+    chronvs_phone_photo_forget(delete_id);
     ESP_LOGD(TAG, "Notification %ld deleted on the watch", (long)delete_id);
     unsigned kept = 0;
     for (unsigned i = 0; i < id_count; ++i)
@@ -102,6 +109,54 @@ static void open_row(lv_event_t *event) {
     if (!chronvs_phone_notifications_get((int32_t)(intptr_t)lv_event_get_user_data(event), &current)) return;
     view = DETAIL;
     rebuild();
+}
+
+/* Maps the picture of the current notification into an lv_img, shrunk so its
+ * longest side fits max_side; NULL if it has none. */
+static lv_obj_t *photo_image(lv_obj_t *parent, unsigned max_side) {
+    uint16_t width, height;
+    const void *pixels = chronvs_phone_photo_map(current.id, &width, &height);
+    photo_shown = pixels != NULL;
+    if (!pixels) return NULL;
+    photo = (lv_img_dsc_t){
+        .header = {.cf = LV_IMG_CF_TRUE_COLOR, .w = width, .h = height},
+        .data_size = (uint32_t)width * height * 2u,
+        .data = pixels,
+    };
+    lv_obj_t *image = lv_img_create(parent);
+    lv_img_set_src(image, &photo);
+    const unsigned side = width > height ? width : height;
+    if (side > max_side) {
+        lv_img_set_zoom(image, (uint16_t)(LV_IMG_ZOOM_NONE * max_side / side));
+        lv_img_set_size_mode(image, LV_IMG_SIZE_MODE_REAL); /* Layout uses the shrunk size. */
+    }
+    return image;
+}
+
+static void open_photo(lv_event_t *event) {
+    (void)event;
+    if (touch_consumed()) return;
+    view = PHOTO;
+    rebuild();
+}
+
+static void close_photo(lv_event_t *event) {
+    (void)event;
+    if (touch_consumed()) return;
+    back();
+}
+
+/* The picture alone at 1:1 (up to the whole 240 px screen). A tap or a right
+ * swipe returns to the detail. */
+static void photo_page(void) {
+    lv_obj_t *image = photo_image(page, CHRONVS_PHONE_PHOTO_MAX_SIDE);
+    if (image) {
+        lv_obj_center(image);
+        lv_obj_clear_flag(image, LV_OBJ_FLAG_CLICKABLE);
+    } else {
+        label("Foto indisponível", 196, 260, &chronvs_Notas_font);
+    }
+    lv_obj_add_event_cb(page, close_photo, LV_EVENT_CLICKED, NULL);
 }
 
 static void start_reply(lv_event_t *event) {
@@ -151,6 +206,15 @@ static void detail_page(void) {
     lv_obj_set_scroll_dir(box, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *image = photo_image(box, DETAIL_PHOTO_SIDE);
+    if (image) {
+        /* Picture above the text; both scroll together inside the box. */
+        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(box, CHRONVS_PX(10), 0);
+        lv_obj_add_flag(image, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(image, open_photo, LV_EVENT_CLICKED, NULL);
+    }
     lv_obj_t *body = lv_label_create(box);
     lv_label_set_text(body, current.body);
     lv_obj_set_width(body, lv_pct(100));
@@ -204,6 +268,8 @@ static void rebuild(void) {
      * contact, not to the new page's first tap. */
     input.consumed = scroll_input.consumed = false;
     if (page) lv_obj_del(page);
+    chronvs_phone_photo_unmap(); /* After the old page and its image are gone. */
+    photo_shown = false;
     page = lv_obj_create(host);
     chronvs_Relogio_surface(page);
     lv_obj_add_flag(page, LV_OBJ_FLAG_CLICKABLE);
@@ -213,10 +279,12 @@ static void rebuild(void) {
     const int64_t started_us = esp_timer_get_time();
     if (view == LIST) list_page();
     else if (view == DETAIL) detail_page();
+    else if (view == PHOTO) photo_page();
     else reply_page();
-    ESP_LOGD(TAG, "%s page built in %lld ms", view == LIST ? "List" : view == DETAIL ? "Detail" : "Reply",
+    ESP_LOGD(TAG, "%s page built in %lld ms", view == LIST ? "List" : view == DETAIL ? "Detail" : view == PHOTO ? "Photo" : "Reply",
              (esp_timer_get_time() - started_us) / 1000);
     shown_revision = chronvs_phone_notifications_revision();
+    shown_photos = chronvs_phone_photo_revision();
 }
 
 static void finish(void) {
@@ -230,7 +298,7 @@ static void finish(void) {
 static void back(void) {
     if (view == REPLY && chronvs_text_composer_close_emoji()) return;
     if (view == REPLY && compose_done) { finish(); return; }
-    if (view == REPLY) view = DETAIL;
+    if (view == REPLY || view == PHOTO) view = DETAIL;
     else if (view == DETAIL && top == LIST) view = LIST;
     else { finish(); return; }
     rebuild();
@@ -243,6 +311,13 @@ static void view_poll(lv_timer_t *timer) {
     if (view == LIST && shown_revision != chronvs_phone_notifications_revision()) {
         if (!unread_only) id_count = chronvs_phone_notifications_ids(ids, CHRONVS_PHONE_NOTIFICATION_LIMIT, false);
         rebuild();
+    }
+    /* A picture decoded while its detail is open (it follows the text). */
+    if (view == DETAIL && !photo_shown && shown_photos != chronvs_phone_photo_revision()) {
+        shown_photos = chronvs_phone_photo_revision();
+        uint16_t width, height;
+        if (chronvs_phone_photo_map(current.id, &width, &height)) rebuild();
+        else chronvs_phone_photo_unmap();
     }
     if (view == DETAIL && reply_queued && status) {
         const chronvs_reply_state_t state = chronvs_c3_phone_reply_state();
@@ -277,6 +352,8 @@ void chronvs_notification_view_open(lv_obj_t *new_host, bool only_unread, int32_
 
 void chronvs_notification_view_close(void) {
     if (page) lv_obj_del(page);
+    chronvs_phone_photo_unmap();
+    photo_shown = false;
     page = status = NULL;
     host = NULL;
     close_cb = NULL;

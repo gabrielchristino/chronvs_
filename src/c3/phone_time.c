@@ -8,6 +8,7 @@
 #include "c3/phone_features.h"
 #include "c3/phone_notification_protocol.h"
 #include "c3/phone_outbox.h"
+#include "c3/phone_photo.h"
 #include "c3/phone_protocol.h"
 #include "c3/time.h"
 #include "core/app_manager.h"
@@ -95,6 +96,12 @@ static void handle_line(const char *line) {
             return;
         case CHRONVS_NOTIFICATION_IGNORED:
             break;
+    }
+    chronvs_phone_photo_line_t photo;
+    const chronvs_photo_line_kind_t photo_kind = chronvs_phone_photo_parse(line, &photo);
+    if (photo_kind != CHRONVS_PHOTO_LINE_NONE) {
+        chronvs_phone_photo_receive(photo_kind, &photo);
+        return;
     }
     chronvs_phone_feature_t feature;
     if (chronvs_phone_feature_parse(line, &feature)) {

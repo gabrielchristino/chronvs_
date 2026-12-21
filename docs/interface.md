@@ -233,6 +233,13 @@ enviada** ou **Resposta não enviada** (após 60 s). Cada notificação aceita
 uma resposta; depois o relógio usa a mais recente da mesma conversa, ou
 mostra **Respondida**.
 
+Com o fork Gadgetbridge Chronvs, a foto da notificação aparece no detalhe,
+acima do texto, com até 160 px no lado maior, rolando junto com ele. Se a
+foto chegar com o detalhe aberto, ela entra sozinha. Tocar na foto a abre em
+tela cheia, em 1:1 (até 240 × 240, com os cantos cortados pela tela
+redonda). Tocar de novo ou arrastar para a direita volta ao detalhe.
+[Fotos nas notificações](notification-pictures.md).
+
 **Notificações**, no launcher, guarda as dez mais recentes em RAM, com o
 mesmo detalhe e resposta. Arrastar para a esquerda apaga do relógio.
 

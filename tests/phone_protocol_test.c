@@ -6,6 +6,7 @@
 #include "c3/phone_emoji_text.h"
 #include "c3/phone_features.h"
 #include "c3/phone_notification_protocol.h"
+#include "c3/phone_photo_protocol.h"
 #include "c3/phone_protocol.h"
 #include "c3/phone_time.h"
 
@@ -216,7 +217,50 @@ static void test_outgoing(void) {
     CHECK(chronvs_phone_command_text(CHRONVS_PHONE_COMMAND_COUNT) == NULL);
 }
 
+static void test_photos(void) {
+    chronvs_phone_photo_line_t line;
+    CHECK(chronvs_phone_photo_parse("GB({\"t\":\"chronvs-img\",\"id\":42,\"w\":160,\"h\":120,\"n\":9000})",
+                                    &line) == CHRONVS_PHOTO_LINE_START);
+    CHECK(line.id == 42 && line.width == 160 && line.height == 120 && line.size == 9000);
+    /* Out of the slot: too wide, too big, missing size. */
+    CHECK(chronvs_phone_photo_parse("GB({\"t\":\"chronvs-img\",\"id\":1,\"w\":241,\"h\":10,\"n\":10})",
+                                    &line) == CHRONVS_PHOTO_LINE_NONE);
+    CHECK(chronvs_phone_photo_parse("GB({\"t\":\"chronvs-img\",\"id\":1,\"w\":10,\"h\":10,\"n\":24577})",
+                                    &line) == CHRONVS_PHOTO_LINE_NONE);
+    CHECK(chronvs_phone_photo_parse("GB({\"t\":\"chronvs-img\",\"id\":1,\"w\":10,\"h\":10})",
+                                    &line) == CHRONVS_PHOTO_LINE_NONE);
+    CHECK(chronvs_phone_photo_parse("GB({\"t\":\"notify\",\"id\":1})", &line) == CHRONVS_PHOTO_LINE_NONE);
+
+    /* Chunk with an escaped '/' as some JSON writers send it. */
+    const char *chunk = "GB({\"t\":\"chronvs-img\",\"id\":42,\"o\":1536,\"d\":\"/9j\\/4AA=\"})";
+    CHECK(chronvs_phone_photo_parse(chunk, &line) == CHRONVS_PHOTO_LINE_CHUNK);
+    CHECK(line.id == 42 && line.offset == 1536);
+    chronvs_base64_t state = {0};
+    uint8_t out[8];
+    const char *cursor = line.data;
+    CHECK(chronvs_base64_decode(&state, &cursor, line.data_end, out, sizeof(out)) == 5);
+    CHECK(cursor == line.data_end);
+    static const uint8_t expected[] = {0xff, 0xd8, 0xff, 0xe0, 0x00};
+    CHECK(!memcmp(out, expected, sizeof(expected)));
+
+    /* Small output buffer: decoding resumes where it stopped. */
+    const char *text = "SGVsbG8sIENocm9udnMh"; /* "Hello, Chronvs!" */
+    const char *end = text + strlen(text);
+    char decoded[32] = "";
+    size_t total = 0;
+    state = (chronvs_base64_t){0};
+    cursor = text;
+    for (int bytes; (bytes = chronvs_base64_decode(&state, &cursor, end, (uint8_t *)decoded + total, 4)) > 0;)
+        total += (size_t)bytes;
+    CHECK(total == 15 && !memcmp(decoded, "Hello, Chronvs!", 15));
+    const char *bad = "AB*D";
+    cursor = bad;
+    state = (chronvs_base64_t){0};
+    CHECK(chronvs_base64_decode(&state, &cursor, bad + 4, out, sizeof(out)) == -1);
+}
+
 int main(void) {
+    test_photos();
     test_calendar_sync();
     test_sms();
     test_emoji_restore();

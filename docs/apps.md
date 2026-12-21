@@ -210,6 +210,8 @@ leitura, `reply`, `dismissed` (limpa no celular) e `replied`.
 `c3/phone_notification_ui.c` tem um único visualizador (lista, detalhe e
 resposta), que fica no app **Notificações** ou numa camada sobre
 `lv_layer_top()`, usada pelo cartão de chegada e pela lista de não lidas.
+O detalhe mostra a foto da notificação, quando o fork do Gadgetbridge a envia
+(`c3/phone_photo.c`); veja [fotos nas notificações](notification-pictures.md).
 
 `c3/phone_outbox.c` guarda a fila de comandos (seis vagas, 30 s) e a vaga
 única de resposta ou SMS (60 s, 1.536 bytes, o bastante para 120 emojis

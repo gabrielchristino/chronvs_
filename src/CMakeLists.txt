@@ -3,7 +3,7 @@ idf_component_register(
          c3/phone_time.c c3/phone_protocol.c c3/phone_notification_protocol.c
          c3/phone_features.c c3/phone_features_protocol.c c3/phone_call.c c3/phone_outbox.c
          c3/phone_notification_ui.c c3/text_composer.c c3/emoji_font.c
-         c3/phone_emoji_text.c
+         c3/phone_emoji_text.c c3/phone_photo.c c3/phone_photo_protocol.c
          platform/panel_autotest.c
          apps/app_catalog.c apps/watch_app.c apps/app_list_app.c
          apps/Relogio_app.c apps/Relogio_pages.c apps/Calendario_app.c apps/phone_notifications_app.c
@@ -16,6 +16,6 @@ idf_component_register(
          ui/app_input.c ui/control_style.c ui/Notas_font.c ui/system_ui.c
          ui/Relogio_alert.c ui/Relogio_widgets.c ui/weather_icon.c ui/arc_list.c
     INCLUDE_DIRS "."
-    PRIV_REQUIRES driver esp_lcd esp_timer esp_wifi esp_event esp_netif lwip nvs_flash
+    PRIV_REQUIRES driver esp_lcd esp_timer esp_wifi esp_event esp_netif lwip nvs_flash esp_partition
                   bt
                   lvgl__lvgl espressif__esp_lcd_gc9a01)

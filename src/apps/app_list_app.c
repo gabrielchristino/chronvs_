@@ -7,25 +7,13 @@
 
 #include "apps/app_catalog.h"
 #include "lvgl.h"
-#ifdef CHRONVS_COMPACT_C3
 #include "ui/Notas_font.h"
-#endif
 #include "ui/control_style.h"
 #include "ui/app_input.h"
 #include "ui/system_ui.h"
-#include "ui/circle_clip.h"
-#include "ui/circle_fill.h"
 #include "ui/panel_motion.h"
-#include "platform/display_profile.h"
-#ifdef CHRONVS_LAUNCHER_ICON_CACHE
-#include "esp_heap_caps.h"
-#include <stdlib.h>
-#endif
 
 /* Keep the panel optimization isolated from drivers and other apps. */
-#if defined(__GNUC__) && defined(CHRONVS_PANEL_CODE_O2)
-#pragma GCC optimize ("O2")
-#endif
 
 #define COLOR_PANEL       0x26302B
 #define COLOR_PANEL_EDGE  0x748173
@@ -56,81 +44,10 @@ typedef struct {
     int translate_x;
     lv_opa_t opacity;
     bool curve_set;
-#ifdef CHRONVS_LAUNCHER_ICON_CACHE
-    lv_obj_t *vector_icon;
-    lv_obj_t *cached_icon;
-    lv_img_dsc_t cache;
-#endif
 } app_row_context_t;
 
-#ifdef CHRONVS_LAUNCHER_ICON_CACHE
-static void delete_icon_cache(lv_event_t *event) {
-    app_row_context_t *context = lv_event_get_user_data(event);
-    lv_img_cache_invalidate_src(&context->cache);
-    free((void *)context->cache.data);
-    context->cache.data = NULL;
-    context->cached_icon = NULL;
-}
-
-static void cache_icon(app_row_context_t *context, lv_obj_t *icon) {
-    const uint32_t size = lv_snapshot_buf_size_needed(icon, LV_IMG_CF_TRUE_COLOR);
-    if (size != 44U * 44U * sizeof(lv_color_t)) return;
-    lv_color_t *pixels = heap_caps_calloc(1, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (pixels == NULL) return;
-    const lv_color_t background = lv_color_hex(COLOR_PANEL_EDGE);
-    lv_obj_set_style_bg_color(icon, background, 0);
-    lv_obj_set_style_bg_opa(icon, LV_OPA_COVER, 0);
-    const lv_res_t result = lv_snapshot_take_to_buf(icon, LV_IMG_CF_TRUE_COLOR,
-                                                   &context->cache, pixels, size);
-    lv_obj_set_style_bg_opa(icon, LV_OPA_TRANSP, 0);
-    if (result != LV_RES_OK) { free(pixels); return; }
-    bool opaque = false;
-#ifdef CHRONVS_LAUNCHER_ICON_OPAQUE
-    /* A 40 px square fits wholly in the badge's opaque interior. Only trim
-     * the 2 px border when every discarded pixel is unchanged background. */
-    opaque = true;
-    for (unsigned y = 0; y < 44 && opaque; ++y)
-        for (unsigned x = 0; x < 44; ++x)
-            if ((x < 2 || x >= 42 || y < 2 || y >= 42) && pixels[y * 44 + x].full != background.full) {
-                opaque = false;
-                break;
-            }
-    if (opaque) {
-        for (unsigned y = 0; y < 40; ++y)
-            memmove(pixels + y * 40, pixels + (y + 2) * 44 + 2, 40 * sizeof(*pixels));
-        context->cache.header.w = context->cache.header.h = 40;
-        context->cache.header.cf = LV_IMG_CF_TRUE_COLOR;
-        context->cache.data_size = 40U * 40U * sizeof(*pixels);
-    }
-#endif
-    /* Precompose AA on the fixed badge color; leave untouched pixels clear. */
-    if (!opaque) {
-        for (uint32_t i = 0; i < 44U * 44U; ++i) {
-            if (pixels[i].full == LV_COLOR_CHROMA_KEY.full) {
-                free(pixels); return; /* Never discard a real icon color. */
-            }
-        }
-        for (uint32_t i = 0; i < 44U * 44U; ++i)
-            if (pixels[i].full == background.full) pixels[i] = LV_COLOR_CHROMA_KEY;
-        context->cache.header.cf = LV_IMG_CF_TRUE_COLOR_CHROMA_KEYED;
-        context->cache.data_size = size;
-    }
-    context->vector_icon = icon;
-    context->cached_icon = lv_img_create(lv_obj_get_parent(icon));
-    lv_img_set_src(context->cached_icon, &context->cache);
-    lv_obj_center(context->cached_icon);
-    lv_obj_clear_flag(context->cached_icon, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(context->cached_icon, delete_icon_cache, LV_EVENT_DELETE, context);
-    lv_obj_add_flag(context->cached_icon, LV_OBJ_FLAG_HIDDEN);
-}
-#endif
 
 static app_row_context_t row_contexts[MAX_APP_ROWS];
-#ifdef CHRONVS_PANEL_SELECTIVE_CLIP
-static chronvs_circle_clip_t circle_clip;
-static chronvs_circle_clip_node_t circle_nodes[MAX_APP_ROWS][3];
-static chronvs_circle_clip_node_t empty_circle_node;
-#endif
 static lv_obj_t *rows[MAX_APP_ROWS];
 static lv_obj_t *list;
 static size_t row_count;
@@ -150,10 +67,6 @@ static int16_t scroll_input_y;
 static int16_t scroll_throw_y;
 static uint32_t scroll_input_tick;
 static bool scroll_input_active;
-#ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST
-static unsigned cost_mode;
-static bool reference_fill;
-#endif
 
 static void smooth_scroll_input(lv_indev_t *input) {
     if (!input || !scroll_input_active) return;
@@ -220,22 +133,7 @@ static void update_curve(lv_timer_t *timer) {
         const int x = SCREEN_CENTER - CHRONVS_PX(32) - (int)sqrtf(ARC_RADIUS * ARC_RADIUS - clamped * clamped);
         lv_opa_t opacity = dy >= FADE_END ? LV_OPA_TRANSP :
             dy <= FADE_START ? LV_OPA_COVER : (FADE_END - dy) * LV_OPA_COVER / (FADE_END - FADE_START);
-#ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST
-        if ((cost_mode & CHRONVS_SCROLL_NO_FADE) && opacity) opacity=LV_OPA_COVER;
-#endif
         app_row_context_t *context = &row_contexts[i];
-#ifdef CHRONVS_LAUNCHER_ICON_CACHE
-        if (context->cached_icon != NULL && (!context->curve_set ||
-            (context->opacity == LV_OPA_COVER) != (opacity == LV_OPA_COVER))) {
-            if (opacity == LV_OPA_COVER) {
-                lv_obj_add_flag(context->vector_icon, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_clear_flag(context->cached_icon, LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_clear_flag(context->vector_icon, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(context->cached_icon, LV_OBJ_FLAG_HIDDEN);
-            }
-        }
-#endif
         if (!context->curve_set || context->translate_x != x)
             lv_obj_set_style_translate_x(rows[i], x, 0);
         if (!context->curve_set || context->opacity != opacity) {
@@ -244,9 +142,6 @@ static void update_curve(lv_timer_t *timer) {
             /* Composite only the 60 px badge: raw vector callbacks bypass
              * inherited opacity, and fading each stroke accumulates overlap. */
             lv_obj_set_style_opa_layered(lv_obj_get_child(rows[i], 0),
-#ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST
-                cost_mode & CHRONVS_SCROLL_NO_BADGES ? LV_OPA_TRANSP :
-#endif
                 opacity, 0);
             lv_obj_set_style_opa(lv_obj_get_child(rows[i], 1), opacity, 0);
             lv_obj_set_style_bg_opa(rows[i], opacity, LV_STATE_PRESSED);
@@ -255,42 +150,14 @@ static void update_curve(lv_timer_t *timer) {
         if (!context->curve_set ||
             (context->opacity == LV_OPA_TRANSP) != (opacity == LV_OPA_TRANSP))
             lv_obj_set_style_opa_layered(lv_obj_get_child(rows[i], 1),
-#ifdef CHRONVS_PANEL_NO_CONTENT
-                LV_OPA_TRANSP, 0);
-#else
                 opacity == LV_OPA_TRANSP
-#ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST
-                || (cost_mode & CHRONVS_SCROLL_NO_LABELS)
-#endif
                 ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
-#endif
         context->translate_x = x;
         context->opacity = opacity;
         context->curve_set = true;
     }
 }
 
-#ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST
-void chronvs_app_list_cost_frame(unsigned mode, int phase) {
-    if (!list || !row_count) return;
-    if (cost_mode!=mode) {
-        cost_mode=mode;
-        reference_fill=(mode & CHRONVS_SCROLL_REFERENCE_FILL)!=0;
-        lv_obj_t *root=lv_obj_get_parent(list);
-        lv_obj_set_style_clip_corner(root, !(mode & CHRONVS_SCROLL_NO_CLIP), 0);
-        lv_obj_set_style_radius(root, mode & CHRONVS_SCROLL_SQUARE ? 0 : LV_RADIUS_CIRCLE, 0);
-        for (size_t i=0;i<row_count;++i) {
-            row_contexts[i].curve_set=false;
-            lv_obj_t *icon=lv_obj_get_child(lv_obj_get_child(rows[i],0),0);
-            lv_obj_set_style_opa_layered(icon,mode & CHRONVS_SCROLL_NO_ICONS ? LV_OPA_TRANSP : LV_OPA_COVER,0);
-        }
-    }
-    lv_obj_scroll_to_y(list,(int)row_count*ROW_HEIGHT+phase,LV_ANIM_OFF);
-    curve_dirty=true;
-    update_curve(NULL);
-    lv_obj_update_layout(list);
-}
-#endif
 
 static void scroll_event(lv_event_t *event) {
     (void)event;
@@ -425,26 +292,12 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
     lv_obj_set_style_border_width(root, 0, 0);
     lv_obj_set_style_radius(root, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_clip_corner(root, true, 0);
-#ifdef CHRONVS_COMPACT_C3
     /* The 240 px circle leaves a 1 px edge on one side, where the clock
      * behind shows while the drawer is dragged; cover it with an outline. */
     lv_obj_set_style_outline_width(root, 2, 0);
     lv_obj_set_style_outline_pad(root, 0, 0);
     lv_obj_set_style_outline_color(root, lv_color_hex(COLOR_PANEL), 0);
     lv_obj_set_style_outline_opa(root, LV_OPA_COVER, 0);
-#endif
-#ifndef CHRONVS_COMPACT_C3
-    chronvs_circle_fill_bind(root,
-#ifdef CHRONVS_LAUNCHER_SCROLL_AUTOTEST
-        &reference_fill
-#else
-        NULL
-#endif
-    );
-#endif
-#ifdef CHRONVS_PANEL_SELECTIVE_CLIP
-    chronvs_circle_clip_init(&circle_clip, root);
-#endif
     lv_obj_add_flag(root, LV_OBJ_FLAG_ADV_HITTEST);
     lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(root, app_list_touch_event, LV_EVENT_ALL, NULL);
@@ -522,30 +375,14 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
             lv_obj_set_style_text_color(fallback, lv_color_hex(COLOR_ACCENT), 0);
             lv_obj_center(fallback);
         }
-#if defined(CHRONVS_PANEL_NO_CONTENT) || defined(CHRONVS_PANEL_NO_ICONS)
-        /* Omit drawing only; keep geometry, callbacks and hit targets. */
-        lv_obj_set_style_opa_layered(icon, LV_OPA_TRANSP, 0);
-#endif
-#ifdef CHRONVS_LAUNCHER_ICON_CACHE
-        cache_icon(&row_contexts[visible_index], icon);
-#endif
 
         lv_obj_t *name = lv_label_create(row);
         lv_label_set_text(name, app->name != NULL ? app->name : app->id);
-#ifdef CHRONVS_COMPACT_C3
         lv_obj_set_style_text_font(name, &chronvs_Notas_font, 0);
-#else
-        lv_obj_set_style_text_font(name, CHRONVS_FONT_24, 0);
-#endif
         lv_obj_set_style_text_color(name, lv_color_hex(COLOR_TEXT), 0);
         lv_obj_set_width(name, 214);
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
         lv_obj_align(name, LV_ALIGN_LEFT_MID, CHRONVS_PX(76), 0);
-#ifdef CHRONVS_PANEL_SELECTIVE_CLIP
-        chronvs_circle_clip_bind(&circle_clip, row, &circle_nodes[visible_index][0], true);
-        chronvs_circle_clip_bind(&circle_clip, badge, &circle_nodes[visible_index][1], false);
-        chronvs_circle_clip_bind(&circle_clip, name, &circle_nodes[visible_index][2], false);
-#endif
         ++visible_index;
     }
 
@@ -555,9 +392,6 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
         lv_obj_set_style_text_font(empty_label, CHRONVS_FONT_12, 0);
         lv_obj_set_style_text_color(empty_label, lv_color_hex(COLOR_TEXT_DIM), 0);
         lv_obj_center(empty_label);
-#ifdef CHRONVS_PANEL_SELECTIVE_CLIP
-        chronvs_circle_clip_bind(&circle_clip, empty_label, &empty_circle_node, false);
-#endif
     }
     row_count = visible_index;
     /* Capture the close gesture without clipping items behind this clear strip. */
@@ -573,7 +407,6 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
     lv_obj_scroll_to_y(list, row_count ? (row_count - 1) * ROW_HEIGHT / 2 : 0, LV_ANIM_OFF);
     curve_dirty = true;
     update_curve(NULL);
-    CHRONVS_PANEL_PROFILE_BIND(root, LAUNCHER);
     return root;
 }
 

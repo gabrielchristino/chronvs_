@@ -14,7 +14,6 @@ void chronvs_notification_view_open(lv_obj_t *host, bool unread_only, int32_t de
                                     void (*close)(void));
 /* Deletes the viewer without calling close(). */
 void chronvs_notification_view_close(void);
-bool chronvs_notification_view_active(void);
 bool chronvs_notification_view_hosted_by(lv_obj_t *host);
 
 /* The same keyboard (letters, symbols, emoji panel) as a standalone editor.

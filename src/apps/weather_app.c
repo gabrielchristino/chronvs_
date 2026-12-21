@@ -13,9 +13,7 @@
 #include "ui/weather_icon.h"
 
 static lv_obj_t *temperature, *condition, *apparent, *humidity, *range, *age, *status, *symbol;
-#ifdef CHRONVS_COMPACT_C3
 static lv_obj_t *location, *source;
-#endif
 static lv_timer_t *refresh;
 static chronvs_weather_snapshot_t snapshot;
 static chronvs_weather_state_t shown_state;
@@ -48,11 +46,7 @@ static void render(void) {
         set_text(temperature,text);
         set_text(condition,chronvs_weather_condition(snapshot.weather_code));
         snprintf(text,sizeof(text),"Sensação %.0f°C",snapshot.apparent_temperature_c);
-#ifdef CHRONVS_COMPACT_C3
         set_text(apparent,snapshot.from_phone ? "" : text);
-#else
-        set_text(apparent,text);
-#endif
         snprintf(text,sizeof(text),"Umidade %u%%",snapshot.humidity_percent);
         set_text(humidity,text);
         snprintf(text,sizeof(text),"Mín %.0f°   /   Máx %.0f°",snapshot.minimum_c,snapshot.maximum_c);
@@ -62,19 +56,11 @@ static void render(void) {
         set_text(condition,"Sem dados");
         set_text(apparent,""); set_text(humidity,""); set_text(range,"");
     }
-#ifdef CHRONVS_COMPACT_C3
     set_text(location, snapshot.from_phone
         ? (snapshot.location[0] ? snapshot.location : "Celular") : "São Paulo");
     set_text(source, snapshot.from_phone ? "Gadgetbridge" : "Open-Meteo");
-#endif
     shown_state = chronvs_weather_state();
-#ifdef CHRONVS_COMPACT_C3
     set_text(status, snapshot.valid ? "" : "Aguardando o celular");
-#else
-    set_text(status,shown_state == CHRONVS_WEATHER_FETCHING ? "Atualizando..." :
-        shown_state == CHRONVS_WEATHER_ERROR || *chronvs_weather_error() ?
-            (snapshot.valid ? "Falha ao atualizar" : chronvs_weather_error()) : "");
-#endif
     lv_obj_invalidate(symbol);
     dirty = false;
 }
@@ -106,11 +92,7 @@ static lv_obj_t *create(lv_obj_t *parent) {
     chronvs_Relogio_surface(root);
     lv_obj_t *title = label(root,"CLIMA",34,180,CHRONVS_FONT_24);
     lv_obj_set_style_text_color(title,lv_color_hex(CHRONVS_UI_ACCENT),0);
-#ifdef CHRONVS_COMPACT_C3
     location = label(root,"São Paulo",68,260,&chronvs_Notas_font);
-#else
-    label(root,"São Paulo",68,200,&chronvs_Notas_font);
-#endif
     symbol = lv_obj_create(root);
     lv_obj_remove_style_all(symbol);
     lv_obj_set_size(symbol, CHRONVS_PX(56), CHRONVS_PX(48));
@@ -124,11 +106,7 @@ static lv_obj_t *create(lv_obj_t *parent) {
     range = label(root,"",291,280,&chronvs_Notas_font);
     age = label(root,"Sem dados",324,270,&chronvs_Notas_font);
     status = label(root,"",349,240,&chronvs_Notas_font);
-#ifdef CHRONVS_COMPACT_C3
     source = label(root,"Open-Meteo",380,165,CHRONVS_FONT_12);
-#else
-    label(root,"Open-Meteo",380,140,CHRONVS_FONT_12);
-#endif
     chronvs_ui_app_input_bind(root,&input);
     if (!refresh) refresh = lv_timer_create(poll,250,NULL); /* Kept across screens. */
     lv_timer_pause(refresh);
@@ -141,10 +119,6 @@ static void show(void) {
     input.consumed = false;
     chronvs_weather_init();
     chronvs_weather_get_snapshot(&snapshot);
-#ifndef CHRONVS_COMPACT_C3
-    /* Reopening during an existing request joins it; never queues a second one. */
-    chronvs_weather_request_update();
-#endif
     /* On the C3, being on screen keeps the Bluetooth link, and each
      * connection asks Gadgetbridge for the latest reading. */
     lv_timer_resume(refresh);
@@ -159,8 +133,6 @@ static void hide(void) {
 const chronvs_app_t chronvs_weather_app = {
     .id = "weather", .name = "Clima", .launcher_visible = true,
     .create_icon = create_icon, .create = create, .on_show = show, .on_hide = hide,
-#ifdef CHRONVS_COMPACT_C3
     .release_on_hide = true,
-#endif
 };
 CHRONVS_REGISTER_APP(chronvs_weather_app)

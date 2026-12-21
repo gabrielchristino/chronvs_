@@ -5,12 +5,8 @@
 
 #include "lvgl.h"
 
-#ifdef CHRONVS_COMPACT_C3
 /* 12 registered on 20/12/2026 (SMS was the 12th and pushed Ajustes out). */
 #define CHRONVS_MAX_APPS 14
-#else
-#define CHRONVS_MAX_APPS 10
-#endif
 
 typedef void (*chronvs_app_icon_create_cb_t)(lv_obj_t *parent);
 
@@ -37,8 +33,7 @@ bool chronvs_app_register(const chronvs_app_t *app);
 /* Lazily creates and displays an app by ID. */
 bool chronvs_app_open(const char *id);
 
-/* Shows an app temporarily at an x offset during a drag transition. */
-bool chronvs_app_preview(const char *id, lv_coord_t x);
+/* Shows an app temporarily at a y offset during a drag transition. */
 bool chronvs_app_preview_y(const char *id, lv_coord_t y);
 void chronvs_app_set_active_x(lv_coord_t x);
 void chronvs_app_set_active_y(lv_coord_t y);

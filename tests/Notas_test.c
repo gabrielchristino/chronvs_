@@ -11,7 +11,7 @@ static unsigned writes;
 static bool fail_alloc;
 static unsigned allocations;
 void *heap_caps_calloc(size_t count, size_t size, unsigned caps) {
-    assert(caps == (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    assert(caps == (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     ++allocations;
     return fail_alloc ? NULL : calloc(count, size);
 }

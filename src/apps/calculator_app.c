@@ -149,10 +149,6 @@ static void draw_keys(lv_event_t *event) {
         rect.radius = LV_RADIUS_CIRCLE;
         rect.bg_color = lv_color_hex(accent ? (pressed ? 0xD9A442 : CHRONVS_UI_ACCENT)
                                             : (pressed ? 0x5E6C5D : CHRONVS_UI_SURFACE));
-#ifndef CHRONVS_COMPACT_C3
-        rect.border_width = 1;
-        rect.border_color = lv_color_hex(accent ? CHRONVS_UI_ACCENT : CHRONVS_UI_TEXT_DIM);
-#endif
         lv_draw_rect(context, &rect, &area);
         lv_draw_label_dsc_t text;
         lv_draw_label_dsc_init(&text);

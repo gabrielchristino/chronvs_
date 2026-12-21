@@ -258,9 +258,7 @@ const chronvs_app_t chronvs_Relogio_app = {
     .create = create_Relogio,
     .on_show = show_Relogio,
     .on_hide = hide_Relogio,
-#ifdef CHRONVS_COMPACT_C3
     .release_on_hide = true,
-#endif
 };
 
 CHRONVS_REGISTER_APP(chronvs_Relogio_app)

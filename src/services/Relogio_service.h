@@ -3,24 +3,18 @@
 #include "services/rtc_service.h"
 
 #define CHRONVS_LOCAL_ALARM_LIMIT 12
-#ifdef CHRONVS_COMPACT_C3
 #define CHRONVS_PHONE_ALARM_LIMIT 16
 #define CHRONVS_ALARM_LIMIT (CHRONVS_LOCAL_ALARM_LIMIT + CHRONVS_PHONE_ALARM_LIMIT)
 typedef struct { uint8_t hour, minute, days, enabled; } chronvs_phone_alarm_t;
 bool chronvs_alarm_import_phone(const chronvs_phone_alarm_t alarms[CHRONVS_PHONE_ALARM_LIMIT]);
 bool chronvs_alarm_phone_once(unsigned index);
 uint32_t chronvs_alarm_phone_revision(void);
-#else
-#define CHRONVS_ALARM_LIMIT CHRONVS_LOCAL_ALARM_LIMIT
-#endif
 typedef struct { uint8_t hour, minute, days; } chronvs_alarm_t;
 
 /* All calls belong to the main/LVGL task. Timings use monotonic microseconds. */
 void chronvs_Relogio_init(void);
 void chronvs_Relogio_observe_time(const chronvs_time_t *time);
 void chronvs_Relogio_poll(void);
-/* Earliest pending timer, snooze, alarm or reminder, capped by max_ms. */
-uint32_t chronvs_Relogio_next_wake_ms(uint32_t max_ms);
 void chronvs_timer_start(uint32_t minutes);
 void chronvs_timer_cancel(void);
 uint32_t chronvs_timer_remaining(void);

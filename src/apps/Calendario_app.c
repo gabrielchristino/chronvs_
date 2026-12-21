@@ -6,11 +6,9 @@
 #include "services/rtc_service.h"
 #include "services/Relogio_service.h"
 #include "apps/Calendario_reminders.h"
-#ifdef CHRONVS_COMPACT_C3
 #include "apps/Calendario_phone.h"
 #include "services/phone_calendar.h"
 static uint32_t phone_days, phone_revision;
-#endif
 #include "ui/Relogio_widgets.h"
 #include "ui/app_input.h"
 #include "ui/Notas_font.h"
@@ -87,9 +85,7 @@ static void draw_grid(lv_event_t *event) {
             reminder = r && !r->done && 2000+r->year==year && r->month==month && r->day==day;
         }
         bool phone = false;
-#ifdef CHRONVS_COMPACT_C3
         phone = (phone_days >> day) & 1;
-#endif
         /* Accent dot: local reminder. Light dot: phone event. Both side by side. */
         for (int kind = 0; kind < 2; ++kind) {
             if (!(kind ? phone : reminder)) continue;
@@ -157,10 +153,8 @@ static void render(void) {
         return;
     }
     hidden(grid, !year);
-#ifdef CHRONVS_COMPACT_C3
     phone_revision = chronvs_phone_calendar_revision();
     phone_days = year ? chronvs_Calendario_phone_month_mask(year, month) : 0;
-#endif
     hidden(unavailable, today.valid);
     disabled(today_button, !today.valid);
     if (year) {
@@ -179,14 +173,12 @@ static void poll(lv_timer_t *timer) {
     if (!visible) return;
     if (chronvs_system_ui_display_is_off()) { was_off = true; return; }
     chronvs_Calendario_reminders_poll();
-#ifdef CHRONVS_COMPACT_C3
     chronvs_Calendario_phone_poll();
     if (phone_revision != chronvs_phone_calendar_revision()) {
         phone_revision = chronvs_phone_calendar_revision();
         if (year) phone_days = chronvs_Calendario_phone_month_mask(year, month);
         lv_obj_invalidate(grid);
     }
-#endif
     if (reminder_revision != chronvs_reminder_revision()) {
         reminder_revision = chronvs_reminder_revision();
         lv_obj_invalidate(grid);
@@ -257,12 +249,10 @@ static void open_reminders(lv_event_t *event) {
     chronvs_Calendario_reminders_open(lv_obj_get_parent(lv_event_get_target(event)), year, month, selected_day);
 }
 
-#ifdef CHRONVS_COMPACT_C3
 static void open_phone_events(lv_event_t *event) {
     if (input.consumed || chronvs_system_ui_display_is_off()) return;
     chronvs_Calendario_phone_open(lv_obj_get_parent(lv_event_get_target(event)), year, month, selected_day);
 }
-#endif
 
 static lv_obj_t *create(lv_obj_t *parent) {
     lv_obj_t *root = lv_obj_create(parent); chronvs_Relogio_surface(root);
@@ -292,12 +282,8 @@ static lv_obj_t *create(lv_obj_t *parent) {
     detail_weekday = label(detail_page, "", 223, 290, &chronvs_Notas_font);
     distance_label = label(detail_page, "", 281, 290, &chronvs_Notas_font);
     lv_obj_set_style_text_color(distance_label, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-#ifdef CHRONVS_COMPACT_C3
     chronvs_Relogio_action(detail_page, "Lembretes", -66, 314, CHRONVS_UI_PAIR_WIDTH, false, open_reminders, 0);
     chronvs_Relogio_action(detail_page, "Celular", 66, 314, CHRONVS_UI_PAIR_WIDTH, true, open_phone_events, 0);
-#else
-    chronvs_Relogio_action(detail_page, "Lembretes", 0, 330, 180, false, open_reminders, 0);
-#endif
     chronvs_ui_app_input_bind(root, &input);
     if (!refresh) refresh = lv_timer_create(poll, 20, NULL); /* Kept across screens. */
     lv_timer_pause(refresh);
@@ -306,11 +292,7 @@ static lv_obj_t *create(lv_obj_t *parent) {
 }
 
 static void show(void) {
-#ifdef CHRONVS_COMPACT_C3
     const bool phone_open = chronvs_Calendario_phone_active();
-#else
-    const bool phone_open = false;
-#endif
     if (chronvs_Calendario_reminders_active() || phone_open) {
         visible = dirty = true;
         lv_timer_resume(refresh); poll(refresh); return;
@@ -330,8 +312,6 @@ static void hide(void) {
 const chronvs_app_t chronvs_Calendario_app = {
     .id = "Calendario", .name = "Calendario", .launcher_visible = true,
     .create_icon = create_icon, .create = create, .on_show = show, .on_hide = hide,
-#ifdef CHRONVS_COMPACT_C3
     .release_on_hide = true,
-#endif
 };
 CHRONVS_REGISTER_APP(chronvs_Calendario_app)

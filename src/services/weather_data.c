@@ -3,7 +3,6 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include "cJSON.h"
 
 static int64_t civil_epoch(int year, int month, int day, int hour, int minute, int second) {
     static const int days_in_month[] = {31,28,31,30,31,30,31,31,30,31,30,31};
@@ -59,90 +58,6 @@ bool chronvs_weather_snapshot_valid(const chronvs_weather_snapshot_t *s) {
         temperature(s->maximum_c) && s->minimum_c <= s->maximum_c &&
         s->humidity_percent <= 100 && chronvs_weather_condition(s->weather_code) &&
         s->updated_epoch >= 946684800LL && s->updated_epoch < 4102444800LL;
-}
-
-static const cJSON *field(const cJSON *object, const char *name) {
-    return cJSON_GetObjectItemCaseSensitive(object, name);
-}
-static bool number(const cJSON *item, double low, double high, double *out) {
-    if (!cJSON_IsNumber(item) || !isfinite(item->valuedouble) ||
-        item->valuedouble < low || item->valuedouble > high) return false;
-    *out = item->valuedouble;
-    return true;
-}
-static bool unit(const cJSON *object, const char *name, const char *expected) {
-    const cJSON *item = field(object, name);
-    return cJSON_IsString(item) && !strcmp(item->valuestring, expected);
-}
-static bool one_day(const cJSON *daily, const char *name, double *value) {
-    const cJSON *array = field(daily, name);
-    return cJSON_IsArray(array) && cJSON_GetArraySize(array) == 1 &&
-        number(cJSON_GetArrayItem(array, 0), -90, 70, value);
-}
-static int decimal(const char *text, unsigned length) {
-    int result = 0;
-    for (unsigned i = 0; i < length; ++i) {
-        if (text[i] < '0' || text[i] > '9') return -1;
-        result = result * 10 + text[i] - '0';
-    }
-    return result;
-}
-
-bool chronvs_weather_parse(const char *json, size_t length, chronvs_weather_snapshot_t *out) {
-    if (!json || !out || !length || length > CHRONVS_WEATHER_RESPONSE_LIMIT) return false;
-    /* Bound parser recursion on the worker stack, including unknown fields. */
-    unsigned depth = 0;
-    bool quoted = false, escaped = false;
-    for (size_t i = 0; i < length; ++i) {
-        char c = json[i];
-        if (!c) return false;
-        if (quoted) {
-            if (escaped) escaped = false;
-            else if (c == '\\') escaped = true;
-            else if (c == '"') quoted = false;
-        } else if (c == '"') quoted = true;
-        else if (c == '{' || c == '[') { if (++depth > 8) return false; }
-        else if (c == '}' || c == ']') { if (!depth) return false; --depth; }
-    }
-    if (quoted || depth) return false;
-    const char *end = NULL;
-    cJSON *root = cJSON_ParseWithLengthOpts(json, length, &end, false);
-    if (!root) return false;
-    while (end < json + length && (*end == ' ' || *end == '\r' || *end == '\n' || *end == '\t')) ++end;
-    bool ok = end == json + length && cJSON_IsObject(root);
-    const cJSON *current = field(root, "current"), *daily = field(root, "daily");
-    const cJSON *time = field(current, "time"), *dates = field(daily, "time");
-    const cJSON *date = cJSON_GetArrayItem(dates, 0);
-    const cJSON *cu = field(root, "current_units"), *du = field(root, "daily_units");
-    double t, feels, humidity, code, low, high, offset;
-    ok = ok && unit(root, "timezone", "America/Sao_Paulo") &&
-        number(field(root, "utc_offset_seconds"), -10800, -10800, &offset) &&
-        unit(cu, "temperature_2m", "°C") && unit(cu, "apparent_temperature", "°C") &&
-        unit(cu, "relative_humidity_2m", "%") && unit(cu, "weather_code", "wmo code") &&
-        unit(du, "temperature_2m_min", "°C") && unit(du, "temperature_2m_max", "°C") &&
-        number(field(current, "temperature_2m"), -90, 70, &t) &&
-        number(field(current, "apparent_temperature"), -90, 70, &feels) &&
-        number(field(current, "relative_humidity_2m"), 0, 100, &humidity) && floor(humidity) == humidity &&
-        number(field(current, "weather_code"), 0, 99, &code) && floor(code) == code &&
-        one_day(daily, "temperature_2m_min", &low) && one_day(daily, "temperature_2m_max", &high) &&
-        cJSON_IsString(time) && strlen(time->valuestring) == 16 &&
-        cJSON_IsArray(dates) && cJSON_GetArraySize(dates) == 1 && cJSON_IsString(date) &&
-        strlen(date->valuestring) == 10 && !strncmp(date->valuestring, time->valuestring, 10);
-    if (ok) {
-        const char *s = time->valuestring;
-        ok = s[4] == '-' && s[7] == '-' && s[10] == 'T' && s[13] == ':';
-        chronvs_weather_snapshot_t candidate = {
-            .temperature_c = t, .apparent_temperature_c = feels,
-            .minimum_c = low, .maximum_c = high, .humidity_percent = humidity,
-            .weather_code = code, .valid = true,
-            .updated_epoch = civil_epoch(decimal(s,4), decimal(s+5,2), decimal(s+8,2),
-                                          decimal(s+11,2), decimal(s+14,2), 0),
-        };
-        ok = ok && chronvs_weather_snapshot_valid(&candidate);
-        if (ok) *out = candidate;
-    }
-    cJSON_Delete(root);
-    return ok;
 }
 
 void chronvs_weather_age(const chronvs_weather_snapshot_t *s, int64_t now, char *text, size_t size) {

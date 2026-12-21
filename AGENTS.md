@@ -1,45 +1,55 @@
 # Chronvs — instruções para agentes
 
 Estas instruções se aplicam a toda alteração neste repositório. Leia também
-[`README.md`](README.md), [`docs/interface.md`](docs/interface.md) e
-[`docs/apps.md`](docs/apps.md) antes de alterar arquitetura, interface ou
-driver de tela.
+[`README.md`](README.md), [`docs/interface.md`](docs/interface.md),
+[`docs/apps.md`](docs/apps.md) e
+[`docs/esp32-2424s012c.md`](docs/esp32-2424s012c.md) antes de alterar
+arquitetura, interface, Bluetooth ou driver de tela.
 
 ## Objetivo e plataforma
 
-Chronvs é um relógio pessoal para a Waveshare ESP32-S3-Touch-LCD-1.46:
+Chronvs é um relógio pessoal para a ESP32-2424S012C-I:
 
-- ESP32-S3R8, 16 MB de flash e 8 MB de PSRAM OPI.
-- Display redondo SPD2010 de 412 × 412 por QSPI.
-- Touch SPD2010 por I2C, RTC PCF85063, IMU QMI8658 e bateria no ADC.
+- ESP32-C3-MINI-1U, 4 MB de flash, **sem PSRAM** (cerca de 320 KB de RAM).
+- Display redondo GC9A01 de 240 × 240 por SPI e touch CST816D por I²C.
+- Sem RTC dedicado nem leitura de bateria; carga e alimentação pelo IP5306.
+- Bluetooth LE (NimBLE) com o Gadgetbridge pelo protocolo Bangle.js.
 - ESP-IDF 5.3.1, PlatformIO `espressif32 @ 6.9.0` e LVGL 8.3.11.
 
 O projeto prioriza uma interface fluida, discreta e consistente: fundo verde
 escuro, superfícies cinza-esverdeadas, texto claro e amarelo como acento.
+
+Até 21/12/2026 o projeto também tinha um perfil para a Waveshare
+ESP32-S3-Touch-LCD-1.46, que quebrou. O código dele está na branch
+`arquivo/waveshare-s3`; não o traga de volta ao `develop` sem pedido.
 
 ## Arquitetura
 
 ```text
 src/
 ├── apps/       telas e estado próprio de cada app
-├── core/       catálogo e ciclo de vida de apps
-├── platform/   inicialização do hardware da placa
-├── services/   RTC, bateria, NTP e futuros dados compartilhados
-├── ui/         painel rápido e política global de energia/toque
-└── main.c      composição e loop principal LVGL
+├── c3/         placa, Bluetooth/Gadgetbridge, Ajustes, energia e main.c
+├── core/       catálogo e ciclo de vida de apps, editor de texto
+├── platform/   teste automático das bandejas (ambiente de diagnóstico)
+├── services/   dados compartilhados: alarmes, notas, clima, celular, Wi-Fi
+└── ui/         painel rápido, energia, estilos, widgets e fontes
 ```
 
 - Todo app é um `chronvs_app_t`, registrado com `CHRONVS_REGISTER_APP`.
-  Não mantenha um array central de apps manualmente.
-- Apps criam seus objetos LVGL como filhos do `parent` recebido. Hardware deve
-  ser acessado por `services/`, nunca diretamente no app.
+  Não mantenha um array central de apps. O catálogo comporta
+  `CHRONVS_MAX_APPS` (14); o boot avisa na serial se algum app ficar de fora.
+- Apps criam seus objetos LVGL como filhos do `parent` recebido. Hardware e
+  rádio são acessados por `services/` ou `c3/`, nunca diretamente no app.
 - Use `on_show` e `on_hide` para iniciar/pausar timers ou trabalho visual.
+  Apps sem estado visual a preservar liberam a tela ao sair (veja `apps.md`).
 - `watch` e `apps` são internos e devem manter `launcher_visible = false`.
 - Ícones de app são criados por `create_icon` dentro do contêiner fornecido;
   não adicione assets bitmap sem uma necessidade clara.
 - Diferencie os ícones por silhueta e símbolo principal, mantendo a paleta
   comum. Evite repetir caixas e grades para funções distintas; confira a
   legibilidade do conjunto no tamanho real de 44 × 44 px do launcher.
+- O editor de texto é único (`Notas_shared_editor`); quem o usa chama
+  `Notas_editor_claim()` antes e recarrega o próprio texto se perdeu a posse.
 
 ## Navegação e interação
 
@@ -57,7 +67,7 @@ Preserve estes contratos, salvo pedido explícito do usuário:
   arrastar para cima abre a lista de apps.
 - Painel rápido: arrastar para cima fecha, inclusive a partir dos controles,
   consumindo o clique ao reconhecer o gesto. O círculo inferior esquerdo alterna
-  `35% → 50% → 75% → 100%`, desativando ECO. A bateria alterna ECO: entrar fixa 35%;
+  `35% → 50% → 75% → 100%`, desativando ECO. O círculo ECO: entrar fixa 35%;
   sair mantém 35%, sem restaurar o brilho anterior.
 - Lista de apps: tocar abre um item; arrastar para baixo a partir dos 60 px
   superiores volta ao relógio após 120 px de movimento.
@@ -70,78 +80,73 @@ Preserve estes contratos, salvo pedido explícito do usuário:
   absoluto mais 20 px. Na tela inicial, volta ao launcher; em subetapas,
   volta à etapa anterior; em confirmações, cancela. Não use botão Voltar no
   topo. Consuma o contato ao reconhecer o gesto para evitar clique ao soltar.
+  Arrastar para a esquerda numa linha de lista a apaga (notificações, SMS).
 - O gesto deve funcionar no conteúdo e nos controles; exceções para controles
   que exigem arraste próprio devem ser documentadas. No Notas, toque posiciona
   o cursor, arraste vertical rola e arraste para a direita volta.
 - Todo app deve registrar atividade real durante toques e contatos prolongados
   para reiniciar a inatividade. Use `ui/app_input.h` nos novos apps, vinculando
   cada nova subárvore uma única vez. Timers visuais não contam como interação.
-- O primeiro toque com backlight apagado somente acorda a tela.
+- O primeiro toque com a iluminação apagada somente acorda a tela.
 
 Os limites de gesto, layout e paleta estão documentados em
 `docs/interface.md`. Atualize esse documento quando alterar comportamento
 visível ou parâmetros de interface.
 
+- As medidas de layout são escritas na referência de 412 px e convertidas com
+  `CHRONVS_PX()` (`ui/layout.h`). Use essa macro; não escreva pixels nativos.
 - Para conjuntos com sete opções circulares que caibam na tela, use sempre
   a disposição hexagonal **2–3–2**, como nos acessos rápidos, preservando a
   identidade visual. Ações complementares, como `Criar` e `Parar`, ficam abaixo.
 - Opções e atalhos usam círculos de 70 px; ações textuais (`Criar`, `Excluir`,
-  `Parar`, `Voltar`, `Iniciar` etc.) usam pílulas de 54 px de altura. Use os
-  estilos compartilhados de `ui/control_style.h` e os construtores do Relogio;
-  não escolha proporções diferentes para a mesma categoria de controle.
+  `Parar`, `Iniciar` etc.) usam pílulas de 54 px de altura (na referência).
+  Use os estilos compartilhados de `ui/control_style.h` e os construtores de
+  `ui/Relogio_widgets.h`; não escolha proporções diferentes para a mesma
+  categoria de controle.
 
-## Display e desempenho — regras críticas
+## Display e desempenho
 
-O driver da Waveshare tem limitações observadas em hardware. Não altere estes
-parâmetros sem um teste isolado no relógio e uma forma rápida de restaurar o
-firmware:
+Parâmetros medidos na placa (veja `docs/esp32-2424s012c.md#fluidez-das-bandejas`).
+Não os altere sem um teste isolado no relógio:
 
-- LVGL deve ficar com `LV_DISP_DEF_REFR_PERIOD = 20` ms.
-- O buffer LVGL é duplo, em PSRAM, e deve ter `1/20` da tela.
-- O heap de **objetos** LVGL deve permanecer com 128 KiB em PSRAM, via
-  `LV_MEM_POOL_ALLOC` e `platform/lvgl_memory.c`, mantendo TLSF. Não restaure
-  o array estático na RAM interna. Esse pool é separado dos buffers de pixels;
-  movê-lo resolveu as falhas SPI/TLS e listras do Clima no relógio.
-- A transferência QSPI deve permanecer em 2 KiB.
-- Preserve a espera síncrona da fila QSPI antes de `draw_bitmap` retornar,
-  aplicada por `scripts/add_waveshare_drivers.py`. Ela eliminou as listras
-  no boot e nos avisos de timer, conforme teste confirmado no relógio.
-- Não use buffers de tela inteira, buffers `1/10` ou maiores, transferências
-  de 8 KiB, nem mova `lv_disp_flush_ready()` para callback assíncrono de QSPI.
-  Essas experiências causaram, respectivamente, listras pretas ou travamento.
+- LVGL em 240 × 240 nativos, com `LV_DISP_DEF_REFR_PERIOD = 20` ms e
+  `LV_COLOR_16_SWAP = 1`, configurados em `src/c3/lv_conf.h`
+  (`LV_KCONFIG_IGNORE`: o sdkconfig não vale para o LVGL).
+- Buffer de faixas de 60 linhas (28.800 bytes) em RAM DMA, SPI a 80 MHz e
+  envio síncrono: a tarefa espera o fim do DMA, acordada pela interrupção,
+  antes de `lv_disp_flush_ready()`.
+- A interface fica girada 90° pelo próprio GC9A01 (`swap_xy`); o toque é
+  convertido em `read_pointer()`.
 - Os gestos visuais devem ser coalescidos a cada 20 ms; não invalide a árvore
   LVGL a cada amostra do touch.
 - O mostrador fica estático em repouso e atualiza ao acordar ou voltar.
   Pressionar por 600 ms inicia atualizações uma vez por segundo até soltar
-  ou mover mais de 12 px em qualquer eixo. Com a tela apagada, não faça
-  renderização, leitura de RTC nem leitura de bateria.
+  ou mover mais de 12 px em qualquer eixo. Com a tela apagada, não renderize.
 
-Os drivers da Waveshare ficam em `.vendor-reference/`, que não é versionado.
-As correções persistentes são aplicadas por
-`scripts/add_waveshare_drivers.py`; edite esse script, não apenas a cópia do
-driver. O script também preserva a limpeza inicial preta do GRAM e o debounce
-contra toques espúrios.
+### Memória
 
-### Memória e diagnóstico de listras
-
-- Não atribua listras automaticamente à concorrência entre LVGL, Wi-Fi ou
-  áudio. No áudio, a espera síncrona QSPI resolveu o problema; no Clima, os
-  logs mostraram falhas SPI **antes** da rede e falta de memória no TLS.
-- Antes de acrescentar tarefas, HTTPS ou caches grandes, considere RAM
-  interna livre e maior bloco DMA durante a operação, além da PSRAM. O
-  percentual de RAM do PlatformIO usa os 8 MB como denominador e não garante
-  espaço interno para DMA. Não use os valores de uma captura como limite seguro.
-- Prefira PSRAM para grandes reservas de dados que não exigem DMA ou acesso
-  com cache desligado. Não mova indiscriminadamente pilhas, buffers DMA ou
-  estruturas usadas por interrupções para PSRAM.
+- O C3 não tem PSRAM. O heap do LVGL (`LV_MEM_SIZE`, 48 KB) é o maior bloco
+  estático; o pico medido é de cerca de 36 KB. A serial registra cada novo
+  pico como `LVGL heap peak`.
+- Antes de cada janela Bluetooth, o relógio exige 46.000 bytes livres na RAM
+  interna e um bloco contíguo de 20.000 bytes; sem isso, adia a janela.
+  Antes de acrescentar tarefas, buffers ou caches, confira a RAM interna
+  livre e o maior bloco durante uma janela Bluetooth.
+- Prefira dados constantes na flash e desenho direto num único objeto a
+  dezenas de objetos LVGL (como no teclado da Calculadora e na grade de
+  emojis).
+- HTTPS não cabe ao lado da interface e do Bluetooth: o Clima vem só do
+  Gadgetbridge. O Wi-Fi fica para o NTP, em sessão exclusiva.
+- Acesse o LVGL somente pela tarefa da interface.
 - Em uma regressão, preserve o firmware, capture a serial com etapas e memória,
-  e altere uma variável por teste. Atrasos artificiais servem para isolamento;
-  retire-os e repita o fluxo original antes de declarar a correção validada.
-- Preserve a sessão Wi-Fi exclusiva de NTP/Clima e o acesso a LVGL somente
-  pela tarefa da interface. Build e mocks não substituem teste físico do painel.
+  e altere uma variável por teste. Build e testes no PC não substituem o
+  teste no relógio.
 
-Consulte [`docs/weather.md`](docs/weather.md#dificuldades-soluções-e-prevenção)
-para os sintomas, os números observados, as soluções e os limites da validação.
+## Privacidade
+
+O repositório é público. Não grave em código, docs, logs ou commits nomes,
+números de telefone, tópicos do ntfy ou texto de notificações e SMS. A serial
+não registra conteúdo de notificações nem contatos.
 
 ## Build e verificação
 
@@ -151,13 +156,14 @@ Antes de entregar mudança de código C, scripts de build ou configuração:
 & 'C:\Users\gabri\.platformio\penv\Scripts\platformio.exe' run
 ```
 
-- Execute o build a partir da raiz do repositório.
+- Execute o build a partir da raiz do repositório. O ambiente padrão é
+  `esp32_2424s012c`; os demais (`_panel_test`, `_ble_*`) são de diagnóstico.
+- Grave com `pio run -t upload --upload-port COM4` (use a porta que o
+  Windows atribuir). A caixa do relógio pode impedir o encaixe do USB-C.
+- Rode os testes no PC que cobrem o código alterado (`tests/run_*_tests.ps1`).
 - Se `firmware.elf` estiver bloqueado, aguarde ou encerre a tarefa de upload/
   monitor que o mantém aberto; não limpe a pasta `.pio` sem necessidade.
-- `pio run -t upload` usa o uploader customizado e grava bootloader, partições
-  e firmware nos endereços corretos.
-- Não inclua `src/chronvs_secrets.h`, credenciais Wi-Fi ou `.vendor-reference/`
-  em commits.
+- Não inclua `src/chronvs_secrets.h` nem credenciais Wi-Fi em commits.
 
 ## Qualidade e documentação
 
@@ -166,6 +172,7 @@ Antes de entregar mudança de código C, scripts de build ou configuração:
 - Para mudanças visuais ou de gesto, registre o comportamento em
   `docs/interface.md`.
 - Para mudanças no runtime de apps, atualize `docs/apps.md`.
+- Para Bluetooth, Gadgetbridge e hardware, atualize `docs/esp32-2424s012c.md`.
 - Mantenha o README como visão geral e links de entrada, sem duplicar detalhes
   extensos dos documentos especializados.
 - Ao informar resultado, diga o que mudou, como foi validado e qualquer limite

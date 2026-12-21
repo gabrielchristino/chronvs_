@@ -7,17 +7,8 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "core/app_manager.h"
-#include "services/sound_service.h"
 #include "ui/system_ui.h"
 #include "ui/layout.h"
-#include "platform/display_profile.h"
-#ifdef CHRONVS_PANEL_AUTOTEST_WEATHER
-#include "esp_heap_caps.h"
-#include "services/weather_service.h"
-static bool checking_weather, saw_weather_fetching;
-static uint32_t weather_tick;
-static size_t weather_free_min, weather_dma_min;
-#endif
 
 typedef struct {
     const char *name;
@@ -34,10 +25,8 @@ static const gesture_t gestures[] = {
     {"launcher_cancel_close",30,100,false,true,"apps",false},
     {"launcher_close",30,230,false,false,"watch",false},
     {"launcher_cancel_open",300,245,false,false,"watch",false},
-#ifdef CHRONVS_COMPACT_C3
     {"launcher_scroll_up",310,100,false,true,"apps",true},
     {"launcher_scroll_down",100,310,false,true,"apps",true},
-#endif
 };
 enum { CASES = sizeof(gestures)/sizeof(gestures[0]), TOTAL = CASES*2*3 };
 static const gesture_t wake = {"wake",206,206,false,false,"watch",false};
@@ -51,9 +40,7 @@ static bool running, started, waking, press_seen, end_seen, release_seen, abort_
 static unsigned completed, failed, moves;
 static uint32_t startup_tick, case_tick, press_tick, release_tick, movement_ms, last_read_tick;
 static uint32_t press_gap_max, frames, slices, frame_max;
-#ifdef CHRONVS_COMPACT_C3
 static uint32_t frame_samples[128];
-#endif
 static int min_y, max_y, previous_y;
 static bool position_seen;
 static uint64_t render_us, flush_us, pixels, frame_flush;
@@ -62,11 +49,7 @@ static chronvs_ui_panel_probe_t preferences;
 static uint8_t volume;
 
 static uint8_t current_volume(void) {
-#ifdef CHRONVS_COMPACT_C3
     return 0;
-#else
-    return chronvs_sound_volume();
-#endif
 }
 
 static void finish(bool abort) {
@@ -75,7 +58,6 @@ static void finish(bool abort) {
     pointer->driver->read_cb = previous_read;
     lv_indev_reset(pointer,NULL);
     lv_indev_wait_release(pointer);
-    chronvs_display_profile_dump_panel_parts();
     ESP_LOGI("panel_test","DONE completed=%u total=%u failed=%u physical_touch_restored=1",
         completed,TOTAL,failed);
 }
@@ -120,9 +102,7 @@ static void flush(lv_disp_drv_t *drv,const lv_area_t *area,lv_color_t *colors) {
 static void monitor(lv_disp_drv_t *drv,uint32_t elapsed,uint32_t px) {
     const uint32_t duration = (uint32_t)(esp_timer_get_time()-frame_start);
     if (running && started && !waking) {
-#ifdef CHRONVS_COMPACT_C3
         if (frames < sizeof(frame_samples) / sizeof(frame_samples[0])) frame_samples[frames] = duration;
-#endif
         ++frames; pixels += px;
         if (duration > frame_max) frame_max = duration;
         if (duration >= frame_flush) render_us += duration-frame_flush;
@@ -181,29 +161,6 @@ void chronvs_panel_autotest_init(void) {
 void chronvs_panel_autotest_poll(void) {
     if (!running) return;
     if (abort_requested) { ESP_LOGE("panel_test","ABORT modal or power menu"); finish(true); return; }
-#ifdef CHRONVS_PANEL_AUTOTEST_WEATHER
-    if (checking_weather) {
-        if (chronvs_system_ui_display_is_off() || lv_obj_get_child_cnt(lv_layer_top())) {
-            ESP_LOGE("panel_test","WEATHER aborted: display off or modal"); finish(true); return;
-        }
-        const size_t available = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-        const size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
-        if (available < weather_free_min) weather_free_min = available;
-        if (largest < weather_dma_min) weather_dma_min = largest;
-        const chronvs_weather_state_t state = chronvs_weather_state();
-        if (state == CHRONVS_WEATHER_FETCHING) saw_weather_fetching = true;
-        const bool timeout = lv_tick_elaps(weather_tick) > 60000;
-        if ((state == CHRONVS_WEATHER_SUCCESS || state == CHRONVS_WEATHER_ERROR || timeout) &&
-            lv_tick_elaps(weather_tick) > 2000) {
-            const bool passed = state == CHRONVS_WEATHER_SUCCESS && saw_weather_fetching && !timeout;
-            ESP_LOGI("panel_test","WEATHER pass=%u state=%u fetching_seen=%u timeout=%u internal_free_min=%u dma_largest_min=%u",
-                passed,(unsigned)state,saw_weather_fetching,timeout,(unsigned)weather_free_min,(unsigned)weather_dma_min);
-            chronvs_app_open("watch");
-            finish(!passed);
-        }
-        return;
-    }
-#endif
     if (!started) {
         if (lv_tick_elaps(startup_tick)<8000) return;
         chronvs_app_open("watch");
@@ -236,7 +193,6 @@ void chronvs_panel_autotest_poll(void) {
     const char *active=chronvs_app_active_id();
     const bool passed=correct_panel && active && !strcmp(active,gesture->app) &&
         same_preferences && !chronvs_system_ui_display_is_off() && frames && moves && max_y-min_y>=CHRONVS_PX(10);
-#ifdef CHRONVS_COMPACT_C3
     char samples[sizeof(frame_samples) / sizeof(frame_samples[0]) * 11 + 1] = "";
     char *out = samples;
     const unsigned count = LV_MIN(frames, sizeof(frame_samples) / sizeof(frame_samples[0]));
@@ -244,7 +200,6 @@ void chronvs_panel_autotest_poll(void) {
         out += snprintf(out, sizeof(samples) - (out - samples), "%s%" PRIu32, i ? "," : "", frame_samples[i]);
     }
     if (count) ESP_LOGI("panel_test", "FRAME_US n=%u values=%s", completed + 1, samples);
-#endif
     ESP_LOGI("panel_test","RESULT n=%u name=%s speed=%s repeat=%u pass=%u frames=%" PRIu32
         " slices=%" PRIu32 " px_avg=%" PRIu64 " render_avg_us=%" PRIu64 " flush_avg_us=%" PRIu64
         " frame_max_us=%" PRIu32 " press_ms=%" PRIu32 " touch_gap_max_ms=%" PRIu32
@@ -255,15 +210,7 @@ void chronvs_panel_autotest_poll(void) {
     ++completed;
     if (!passed) { finish(true); return; }
     if (completed==TOTAL) {
-#ifdef CHRONVS_PANEL_AUTOTEST_WEATHER
-        checking_weather = true;
-        weather_tick = lv_tick_get();
-        weather_free_min = weather_dma_min = SIZE_MAX;
-        ESP_LOGI("panel_test","WEATHER BEGIN normal_app=1 real_https=1");
-        if (!chronvs_app_open("weather")) finish(true);
-#else
         finish(false);
-#endif
         return;
     }
     begin(&gestures[completed%CASES]);

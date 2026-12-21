@@ -99,7 +99,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 8 | Separar de `phone_time.c` a fila de comandos, a resposta e o SMS (`c3/phone_outbox.c`) | Código mais claro | Médio | Feito em 21/12 |
 | 9 | Rebaixar para DEBUG os logs de diagnóstico dos testes de 19/12 | Serial mais limpa | Baixo | Feito em 21/12 |
 | 10 | Avaliar se a linha de recepção pode cair de 4 KB para 2 KB, conferindo o tamanho das maiores linhas reais (notificações longas, calendário) | ~2 KB | Alto: linha maior que o buffer é perdida inteira | Avaliado em 21/12: mantém 4 KB |
-| 11 | Separar em arquivos próprios as partes de `system_ui.c` exclusivas de cada perfil | Código mais claro | Alto: bandejas e gestos validados nos dois perfis | Pendente, por último |
+| 11 | Separar em arquivos próprios as partes de `system_ui.c` exclusivas de cada perfil | Código mais claro | Alto: bandejas e gestos validados nos dois perfis | Dispensado em 21/12: a Waveshare saiu do projeto e os ramos dela foram removidos |
 
 Fora do plano por enquanto: `panel_pixels` em `.dram1` (item 10 do
 diagnóstico), porque o ganho é só de flash e de tempo de boot.
@@ -394,3 +394,45 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
   3,5 KB. Com 2 KB ela seria descartada inteira, então a linha fica em
   4 KB. O aviso "RX line over ... dropped" continua avisando se alguma
   linha não couber.
+
+### 21/12/2026: o C3 vira o único relógio
+
+A Waveshare ESP32-S3-Touch-LCD-1.46 quebrou, e o C3 passou a ser o relógio
+oficial. Todo o código dela continua na branch `arquivo/waveshare-s3`, cópia
+exata do `af82db3`. Com isso, o item 11 deixou de fazer sentido.
+
+Etapa 1, arquivos que o C3 não compilava: apps GPS, Corrida e Laboratório de
+voz; `src/main.c` e `src/lv_conf.h`; quase todo `src/platform/`; serviços de
+AGNSS, GPS, bateria, RTC, SD, som, voz, TailTiny e NTP da Waveshare; recortes
+de círculo e arco; scripts, docs, PDFs, `tools/voice/` e os testes desses
+módulos. O CMake e o `platformio.ini` (de 45 para 5 ambientes) só montam o C3.
+O firmware ficou com o mesmo tamanho.
+
+Etapa 2, código que o C3 compila:
+
+- Os ramos `#if` da Waveshare e das flags de diagnóstico dela saíram de 28
+  arquivos, ficando só o lado do C3. `CHRONVS_COMPACT_C3` deixou de existir.
+- Saíram o cabeçalho de medição do display (as chamadas não faziam nada no
+  C3), os caches do mostrador de 412 px, os cabeçalhos de recorte e de som, o
+  leitor de JSON da Open-Meteo e o código de bateria do painel rápido, que
+  ficava depois de um `return`.
+- Saíram as funções públicas sem uso: `chronvs_Relogio_next_wake_ms`,
+  `chronvs_app_preview`, `chronvs_ui_style_slider`,
+  `chronvs_system_ui_set_battery`, `chronvs_weather_error`,
+  `chronvs_weather_request_update` e o gancho de temperatura ambiente do
+  mostrador. `esp_http_client` e `mbedtls` saíram das dependências.
+- O gerador da fonte de acentos ficou só com a saída do C3 e lê a Montserrat
+  de `managed_components`. O arquivo gerado é idêntico ao atual.
+- Testes no PC: Notas, Relógio e Clima agora compilam o código do C3. O teste
+  do Clima foi reescrito para o caminho do celular. Os três testes de
+  interface (Notas, Calendário e Clima) conferiam pixels da tela de 412 px e
+  saíram; a interface do C3 é validada no relógio.
+
+Validação: builds do C3 e do teste da bandeja; calculadora, Notas, Relógio,
+Clima e protocolo do celular passam no PC; firmware 1.703.028 bytes (-186);
+gravado na COM4.
+O usuário conferiu mostrador, painel rápido, launcher, apps e celular.
+
+Etapa 3, documentação: `AGENTS.md`, README, `interface.md`, `apps.md` e
+`weather.md` reescritos só para o C3; `esp32-2424s012c.md` sem referências
+ao perfil antigo. Todos os links e âncoras entre os documentos resolvem.

@@ -302,7 +302,7 @@ void chronvs_notification_view_compose(lv_obj_t *new_host, const char *title, co
     rebuild();
 }
 
-bool chronvs_notification_view_active(void) { return page != NULL; }
+static bool view_active(void) { return page != NULL; }
 bool chronvs_notification_view_hosted_by(lv_obj_t *owner) { return page && host == owner; }
 
 static void view_show_detail(int32_t id) {
@@ -366,7 +366,7 @@ static void card_clicked(lv_event_t *event) {
     const int32_t id = card_id;
     ESP_LOGD(TAG, "Card %ld tapped: opening detail", (long)id);
     card_close();
-    if (chronvs_notification_view_active()) view_show_detail(id);
+    if (view_active()) view_show_detail(id);
     else overlay_open(id);
 }
 
@@ -429,7 +429,7 @@ void chronvs_c3_notification_ui_poll(void) {
     }
     const bool off = chronvs_system_ui_display_is_off();
     if (card && off) card_close();
-    if (was_off && !off && !card && !overlay && !chronvs_notification_view_active() && !blocked()) {
+    if (was_off && !off && !card && !overlay && !view_active() && !blocked()) {
         int32_t unread[CHRONVS_PHONE_NOTIFICATION_LIMIT];
         const unsigned count = chronvs_phone_notifications_ids(unread, CHRONVS_PHONE_NOTIFICATION_LIMIT, true);
         if (count) overlay_open(count == 1 ? unread[0] : -1);

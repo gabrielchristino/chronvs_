@@ -8,9 +8,7 @@
 typedef enum { LIST, HOUR, MINUTE, DAYS, DETAIL } alarm_view_t;
 static lv_obj_t *surface, *timer_text, *value_text, *arc, *error_text, *create_button;
 static lv_obj_t *alarm_list;
-#ifdef CHRONVS_COMPACT_C3
 static uint32_t shown_phone_alarm_revision;
-#endif
 static unsigned page, selected;
 static alarm_view_t view;
 static uint8_t hour, minute, days;
@@ -162,7 +160,6 @@ static void rebuild(void) {
         char text[24];
         snprintf(text, sizeof(text), "%02u:%02u", hour, minute);
         title(text);
-#ifdef CHRONVS_COMPACT_C3
         if (view == DETAIL && selected >= CHRONVS_LOCAL_ALARM_LIMIT) {
             if (chronvs_alarm_phone_once(selected))
                 chronvs_Relogio_label(surface, "Uma vez", 170, CHRONVS_FONT_24);
@@ -170,7 +167,6 @@ static void rebuild(void) {
             chronvs_Relogio_label(surface, "Edite no Gadgetbridge", 326, CHRONVS_FONT_18);
             return;
         }
-#endif
         make_days(view == DAYS);
         create_button = chronvs_Relogio_action(surface, view == DAYS ? "Criar" : "Excluir", 0,
                                             314, CHRONVS_UI_ACTION_WIDTH, view == DETAIL,
@@ -240,14 +236,12 @@ bool chronvs_Relogio_pages_can_swipe_back(lv_obj_t *target) {
 }
 void chronvs_Relogio_pages_refresh(void) {
     if (!page || chronvs_system_ui_display_is_off()) return;
-#ifdef CHRONVS_COMPACT_C3
     const uint32_t revision = chronvs_alarm_phone_revision();
     if (page == 2 && (view == LIST || (view == DETAIL && selected >= CHRONVS_LOCAL_ALARM_LIMIT)) &&
         shown_phone_alarm_revision != revision) {
         shown_phone_alarm_revision = revision;
         dirty = true;
     }
-#endif
     if (page == 1 && previous_running != chronvs_timer_running()) dirty = true;
     if (dirty) rebuild();
     if (timer_text) {

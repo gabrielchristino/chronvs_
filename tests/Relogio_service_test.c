@@ -5,7 +5,7 @@
 #include "services/Relogio_service.h"
 
 static int64_t now_us;
-static unsigned char persisted[CHRONVS_ALARM_LIMIT * sizeof(chronvs_alarm_t)];
+static unsigned char persisted[CHRONVS_LOCAL_ALARM_LIMIT * sizeof(chronvs_alarm_t)];
 static unsigned char persisted_reminders[CHRONVS_REMINDER_LIMIT * sizeof(chronvs_reminder_t)];
 static bool fail_save;
 int64_t esp_timer_get_time(void) { return now_us; }
@@ -37,7 +37,7 @@ static void set_time(int year, int month, int day, int hour, int minute, int sec
     chronvs_Relogio_poll();
 }
 static void clear_alarms(void) {
-    for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i)
+    for (unsigned i = 0; i < CHRONVS_LOCAL_ALARM_LIMIT; ++i)
         if (chronvs_alarm_get(i)) assert(chronvs_alarm_delete(i));
     chronvs_timer_cancel();
 }
@@ -58,15 +58,12 @@ int main(void) {
     chronvs_stopwatch_pause(); chronvs_stopwatch_reset();
     assert(!chronvs_stopwatch_running() && chronvs_stopwatch_elapsed_ms()==0);
     now_us=0; chronvs_Relogio_init();
-    assert(chronvs_Relogio_next_wake_ms(300000) == 300000);
     assert(!chronvs_alarm_create(24, 0, 1));
     assert(!chronvs_alarm_create(1, 60, 1));
     assert(!chronvs_alarm_create(1, 0, 0));
     assert(!chronvs_alarm_create(1, 0, 128));
     chronvs_timer_start(5);
-    assert(chronvs_Relogio_next_wake_ms(300000) == 300000);
     advance(299);
-    assert(chronvs_Relogio_next_wake_ms(300000) == 1000);
     assert(chronvs_timer_remaining() == 1 && chronvs_Relogio_alert() == -2);
     set_time(26,9,6,23,59,59); /* wall clock correction cannot change the timer */
     advance(1);
@@ -86,7 +83,6 @@ int main(void) {
     /* Every weekday, overnight recurrence and multiple selected days. */
     set_time(26,9,6,23,59,59); /* Sunday */
     for (unsigned i = 0; i < 7; ++i) assert(chronvs_alarm_create(0,0,1u << i));
-    assert(chronvs_Relogio_next_wake_ms(60000) == 1000);
     for (unsigned d = 1; d <= 14; ++d) {
         advance(d == 1 ? 1 : 86400);
         assert(chronvs_Relogio_alert() == (int)(d % 7));
@@ -125,13 +121,13 @@ int main(void) {
     fail_save = true;
     assert(!chronvs_alarm_create(8,0,127)); assert(!chronvs_alarm_get(0));
     fail_save = false;
-    for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) assert(chronvs_alarm_create(i,30,127));
+    for (unsigned i = 0; i < CHRONVS_LOCAL_ALARM_LIMIT; ++i) assert(chronvs_alarm_create(i,30,127));
     assert(!chronvs_alarm_create(22,0,1));
     fail_save = true;
     assert(!chronvs_alarm_delete(0)); assert(chronvs_alarm_get(0));
     fail_save = false;
     chronvs_Relogio_init(); /* saved list is restored */
-    for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) {
+    for (unsigned i = 0; i < CHRONVS_LOCAL_ALARM_LIMIT; ++i) {
         const chronvs_alarm_t *a = chronvs_alarm_get(i);
         assert(a && a->hour == i && a->minute == 30 && a->days == 127);
     }
@@ -149,7 +145,6 @@ int main(void) {
     bad=reminder; strcpy(bad.title,"a\nb"); assert(!chronvs_reminder_create(&bad));
     bad=reminder; bad.hour=7; assert(!chronvs_reminder_create(&bad));
     assert(chronvs_reminder_create(&reminder)); assert(chronvs_reminder_create(&reminder));
-    assert(chronvs_Relogio_next_wake_ms(60000) == 60000);
     assert(chronvs_alarm_create(8,0,127)); chronvs_timer_start(1);
     advance(60); assert(chronvs_Relogio_alert()==-1);
     chronvs_Relogio_dismiss(0); assert(chronvs_Relogio_alert()==0);

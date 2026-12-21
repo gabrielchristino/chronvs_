@@ -122,25 +122,6 @@ bool chronvs_app_open(const char *id) {
     return true;
 }
 
-bool chronvs_app_preview(const char *id, lv_coord_t x) {
-    app_entry_t *next = find_app(id);
-    if (next == NULL || next == active_app) return false;
-    cancel_settle();
-
-    if (next->root == NULL) {
-        next->root = next->definition->create(content_layer);
-        if (next->root == NULL) return false;
-    }
-
-    if (preview_app != NULL && preview_app != next) {
-        lv_obj_add_flag(preview_app->root, LV_OBJ_FLAG_HIDDEN);
-    }
-    preview_app = next;
-    lv_obj_clear_flag(next->root, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_x(next->root, x);
-    return true;
-}
-
 bool chronvs_app_preview_y(const char *id, lv_coord_t y) {
     app_entry_t *next = find_app(id);
     if (next == NULL || next == active_app) return false;
@@ -191,12 +172,6 @@ bool chronvs_app_settle_y(const char *moving_id, lv_coord_t target_y,
     if (!moving || !moving->root || !destination ||
         (moving != active_app && moving != preview_app) ||
         (destination != active_app && destination != preview_app)) return false;
-#ifdef CHRONVS_PANEL_SNAP_REFERENCE
-    (void)target_y; (void)duration_ms; (void)path;
-    if (destination == active_app) chronvs_app_cancel_preview();
-    else chronvs_app_open(destination_id);
-    return true;
-#endif
     cancel_settle();
     lv_obj_update_layout(moving->root);
     settling_app = moving;

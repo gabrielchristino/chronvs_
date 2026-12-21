@@ -21,7 +21,6 @@ static chronvs_reminder_t reminders[CHRONVS_REMINDER_LIMIT];
 static bool reminder_pending[CHRONVS_REMINDER_LIMIT];
 static uint32_t reminder_revision;
 
-#ifdef CHRONVS_COMPACT_C3
 typedef struct {
     chronvs_phone_alarm_t entries[CHRONVS_PHONE_ALARM_LIMIT];
     uint16_t consumed;
@@ -55,12 +54,9 @@ bool chronvs_alarm_phone_once(unsigned index) {
 }
 
 uint32_t chronvs_alarm_phone_revision(void) { return phone_alarm_revision; }
-#endif
 
 static bool alarm_armed(unsigned index) {
-#ifdef CHRONVS_COMPACT_C3
     if (phone_alarm_consumed(index)) return false;
-#endif
     return alarms[index].days != 0;
 }
 
@@ -90,10 +86,8 @@ static int64_t clock_seconds(void) {
 
 void chronvs_Relogio_init(void) {
     ++reminder_revision;
-#ifdef CHRONVS_COMPACT_C3
     memset(&phone_alarms, 0, sizeof(phone_alarms));
     ++phone_alarm_revision;
-#endif
     memset(alarms, 0, sizeof(alarms));
     memset(pending, 0, sizeof(pending));
     memset(snooze, 0, sizeof(snooze));
@@ -115,7 +109,6 @@ void chronvs_Relogio_init(void) {
         if (alarms[i].hour > 23 || alarms[i].minute > 59 || alarms[i].days > 127)
             memset(&alarms[i], 0, sizeof(alarms[i]));
     }
-#ifdef CHRONVS_COMPACT_C3
     size = sizeof(phone_alarms);
     if (nvs_get_blob(storage, "phone_alarms_v1", &phone_alarms, &size) == ESP_OK &&
         size == sizeof(phone_alarms)) {
@@ -127,7 +120,6 @@ void chronvs_Relogio_init(void) {
     } else {
         memset(&phone_alarms, 0, sizeof(phone_alarms));
     }
-#endif
     size = sizeof(reminders);
     if (nvs_get_blob(storage, "reminders_v1", reminders, &size) != ESP_OK || size != sizeof(reminders))
         memset(reminders, 0, sizeof(reminders));
@@ -174,53 +166,13 @@ void chronvs_Relogio_poll(void) {
             minute == alarms[i].hour * 60u + alarms[i].minute && last_day[i] != day) {
             last_day[i] = day;
             pending[i] = true;
-#ifdef CHRONVS_COMPACT_C3
             if (chronvs_alarm_phone_once(i)) {
                 phone_alarms.consumed |= 1u << (i - CHRONVS_LOCAL_ALARM_LIMIT);
                 save_phone_alarms(&phone_alarms);
                 ++phone_alarm_revision;
             }
-#endif
         }
     }
-}
-
-uint32_t chronvs_Relogio_next_wake_ms(uint32_t max_ms) {
-    if (!max_ms) return 0;
-    const int64_t now_us = esp_timer_get_time();
-    int64_t next_us = now_us + (int64_t)max_ms * 1000;
-
-    if (timer_deadline && timer_deadline < next_us) next_us = timer_deadline;
-    for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i)
-        if (snooze[i] && snooze[i] < next_us) next_us = snooze[i];
-
-    if (clock_valid) {
-        const int64_t seconds = anchor_seconds + (now_us - anchor_us) / 1000000;
-        const int64_t day_start = seconds - seconds % 86400;
-        const unsigned weekday = (day_start / 86400 + 6) % 7;
-
-        for (unsigned i = 0; i < CHRONVS_REMINDER_LIMIT; ++i) {
-            if (!reminders[i].title[0] || reminders[i].done) continue;
-            const int64_t due_seconds = reminder_seconds(&reminders[i]);
-            const int64_t due_us = anchor_us + (due_seconds - anchor_seconds) * 1000000;
-            if (due_us < next_us) next_us = due_us;
-        }
-        for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) {
-            if (!alarm_armed(i)) continue;
-            for (unsigned offset = 0; offset < 7; ++offset) {
-                if (!(alarms[i].days & (1 << ((weekday + offset) % 7)))) continue;
-                const int64_t due_seconds = day_start + (int64_t)offset * 86400 +
-                                            alarms[i].hour * 3600 + alarms[i].minute * 60;
-                if (due_seconds <= seconds) continue;
-                const int64_t due_us = anchor_us + (due_seconds - anchor_seconds) * 1000000;
-                if (due_us < next_us) next_us = due_us;
-                break;
-            }
-        }
-    }
-
-    if (next_us <= now_us) return 1;
-    return (uint32_t)((next_us - now_us + 999) / 1000);
 }
 
 void chronvs_timer_start(uint32_t minutes) {
@@ -288,7 +240,6 @@ bool chronvs_alarm_delete(unsigned index) {
     civil_scan_valid = false;
     return true;
 }
-#ifdef CHRONVS_COMPACT_C3
 bool chronvs_alarm_import_phone(const chronvs_phone_alarm_t entries[CHRONVS_PHONE_ALARM_LIMIT]) {
     phone_alarm_bank_t next = phone_alarms;
     uint16_t changed = 0;
@@ -326,7 +277,6 @@ bool chronvs_alarm_import_phone(const chronvs_phone_alarm_t entries[CHRONVS_PHON
     civil_scan_valid = false;
     return true;
 }
-#endif
 int chronvs_Relogio_alert(void) {
     if (timer_pending) return -1;
     for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) if (pending[i]) return i;
@@ -344,9 +294,7 @@ void chronvs_Relogio_dismiss(uint32_t extra_minutes) {
     } else if (alert >= 0) {
         pending[alert] = false;
         if (extra_minutes) snooze[alert] = esp_timer_get_time() + (int64_t)extra_minutes * 60000000;
-#ifdef CHRONVS_COMPACT_C3
         if (chronvs_alarm_phone_once(alert)) ++phone_alarm_revision;
-#endif
     }
 }
 

@@ -136,14 +136,14 @@ void chronvs_phone_calendar_poll(void) {
         }
     }
     const bool save = dirty && now_us >= save_after_us;
-    static bank_t snapshot; /* Kept off the main task stack. */
-    if (save) {
-        snapshot = bank;
-        dirty = false;
-    }
+    if (save) dirty = false;
     portEXIT_CRITICAL(&lock);
     if (!save) return;
-    if (!storage || nvs_set_blob(storage, KEY, &snapshot, sizeof(snapshot)) != ESP_OK ||
+    /* NVS cannot run under the spinlock, so the bank is written as it stands,
+     * without a 1.2 KB copy. A change from the BLE host during the write may
+     * tear what is stored, but changed() sets dirty again, so the bank is
+     * written once more two seconds later. */
+    if (!storage || nvs_set_blob(storage, KEY, &bank, sizeof(bank)) != ESP_OK ||
         nvs_commit(storage) != ESP_OK) {
         ESP_LOGW(TAG, "Could not save phone events");
         portENTER_CRITICAL(&lock);
@@ -151,7 +151,7 @@ void chronvs_phone_calendar_poll(void) {
         save_after_us = now_us + 30000000;
         portEXIT_CRITICAL(&lock);
     } else {
-        ESP_LOGI(TAG, "Phone events saved: %u", (unsigned)snapshot.count);
+        ESP_LOGI(TAG, "Phone events saved: %u", (unsigned)bank.count);
     }
 }
 

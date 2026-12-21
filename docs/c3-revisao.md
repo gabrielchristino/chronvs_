@@ -95,7 +95,7 @@ Em ordem de prioridade. O risco vale para o relógio, e o ganho é estimado.
 | 4 | Criar um auxiliar comum para o gesto de excluir para a esquerda e usá-lo em notificações e SMS | Menos código repetido | Baixo | Feito em 20/12 |
 | 5 | Criar um construtor comum de rótulo de uma linha em `ui/` e trocar as cópias locais | Menos código repetido | Baixo | Feito em 20/12 |
 | 6 | Usar um único editor de texto para Notas, Lembretes e teclado de resposta | ~2 KB de RAM interna | Médio: o rascunho de um não pode apagar o de outro | Feito em 21/12: 1,9 KB |
-| 7 | Gravar o calendário sem a cópia estática | ~1,2 KB | Baixo | Pendente |
+| 7 | Gravar o calendário sem a cópia estática | ~1,2 KB | Baixo | Feito em 21/12: 1,2 KB |
 | 8 | Separar de `phone_time.c` a fila de comandos, a resposta e o SMS (`c3/phone_outbox.c`) | Código mais claro | Médio | Pendente |
 | 9 | Rebaixar para DEBUG os logs de diagnóstico dos testes de 19/12 | Serial mais limpa | Baixo | Pendente |
 | 10 | Avaliar se a linha de recepção pode cair de 4 KB para 2 KB, conferindo o tamanho das maiores linhas reais (notificações longas, calendário) | ~2 KB | Alto: linha maior que o buffer é perdida inteira | Pendente, só com medição |
@@ -305,3 +305,31 @@ diagnóstico), porque o ganho é só de flash e de tempo de boot.
   responder pelo cartão por cima do Notas, o título de lembrete preservado
   e o uso normal de Notas, Lembretes, SMS e resposta. A serial não mostrou
   reinícios; pico do heap do LVGL de 31,8 KB. A Waveshare só foi compilada.
+
+### 21/12/2026: item 7, calendário gravado sem cópia
+
+- `services/phone_calendar.c` deixou de copiar o banco de eventos para
+  `snapshot` (1.204 bytes estáticos) antes de gravar. A NVS não pode rodar
+  sob a trava de interrupções, então o banco é gravado como está: `dirty` é
+  zerado antes da gravação, e uma mudança vinda do Bluetooth nesse meio
+  tempo o liga de novo, o que regrava o banco 2 s depois.
+- Limite: se o relógio desligar nesses 2 s, o banco salvo pode ter um
+  evento repetido ou faltando, corrigido na próxima sincronização.
+- RAM estática do C3: 138.984 → 137.768 bytes (−1.216). Os dois perfis
+  compilaram.
+- Validação: um evento novo ("ola", 16h) chegou do Gadgetbridge depois de
+  uma sincronização forçada, e continuou no relógio, sem repetição, depois de
+  um reinício. A serial estava desconectada na chegada do evento (a caixa
+  impede o conector USB-C de entrar até o fim), mas o firmware anterior
+  nunca recebeu esse evento, então ele foi gravado pelo código novo. A
+  Waveshare só foi compilada.
+
+### 21/12/2026: ponto médio nas notificações
+
+- O quadrado depois de "Predominantemente nublado" era o ponto médio "·"
+  (U+00B7), que o Android usa para separar campos. O usuário o descreveu
+  como um ponto alto no meio da linha. A Montserrat embutida do LVGL cobre
+  ASCII, "°" e "•", mas não "·".
+- `scripts/generate_Notas_font.py` passou a incluí-lo no suplemento, e
+  `c3/Notas_glyphs.inc` e `ui/Notas_font.c` foram regenerados. Os dois
+  perfis compilaram; RAM igual.

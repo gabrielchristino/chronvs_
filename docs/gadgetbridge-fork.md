@@ -108,7 +108,7 @@ Celular → relógio (`GB({...})`):
 | `chronvs-cam` | `s`: `open`, `shot`, `closed`, `error` | Estado da câmera para o app Câmera. |
 | `chronvs-nav` | `instr`, `dist`, `act` (0..18, `NavigationInfoSpec.ACTION_*`), `eta` | Passo da navegação. |
 | `chronvs-contacts` | `c`: `[{"n":NOME,"p":NÚMERO}]` | Substitui os contatos do SMS (até 10). Enviado ao salvar a tela de contatos com o relógio conectado e, a cada conexão, se a lista mudou desde o último envio (uma lista vazia nunca enviada não vai: apagaria os contatos do relógio). |
-| `chronvs-cfg` | `light` (0 ECO, 35, 50, 75, 100), `power` (0 15 s, 1 30 s, 2 sempre) | Ajustes da tela Tempus. |
+| `chronvs-cfg` | `light` (0 ECO, 35, 50, 75, 100), `power` (0 15 s, 1 30 s, 2 sempre), `sleep` (0/1), `sleep_from`, `sleep_to` (minutos do dia) | Ajustes da tela Tempus, horário de sono incluído. Campos ausentes ficam como estão. |
 | `chronvs-note-get` | `slot` | Pede uma nota. |
 | `chronvs-note` | `slot`, `text` (`""` apaga) | Grava uma nota. Uma de cada vez: a próxima vai depois das revisões que confirmam esta, ou em 10 s. |
 | `chronvs-shot` | — | Pede uma captura de tela. |
@@ -118,7 +118,7 @@ Relógio → celular (JSON + CRLF):
 | Tipo | Campos | Uso |
 |---|---|---|
 | `chronvs-cmd` | `n`: `ring-normal`, `ring-vibrate`, `ring-silent`, `camera-open`, `camera-shoot`, `camera-close` | Comandos do relógio. |
-| `chronvs-cfg` | `light`, `power` | Valores do relógio, depois do hello e de cada mudança nele. O celular grava; se o usuário mudou um valor no app desde o último relato, o do app vence e é reenviado. |
+| `chronvs-cfg` | `light`, `power`, `sleep`, `sleep_from`, `sleep_to` | Valores do relógio, depois do hello e de cada mudança nele. O celular grava; se o usuário mudou um valor no app desde o último relato, o do app vence e é reenviado. |
 | `chronvs-notes` | `rev`: 12 revisões (0 vazia) | Depois do hello e de cada mudança. O celular busca as notas com revisão diferente e envia as editadas nele (a do celular vence). |
 | `chronvs-note` | `slot`, `rev`, `text` | Resposta a `chronvs-note-get`. |
 | `chronvs-shot` | `i`, `d` (Base64) … `end` (bytes) ou `err` | Captura: registros por linha `y, x, runs` + `runs ×` (quantidade, RGB565 big-endian). O relógio redesenha a tela uma vez, guarda tudo comprimido em blocos de 2 KB (até 32 KB) e envia seis linhas por volta da sessão. Com a tela apagada, `err`. |

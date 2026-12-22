@@ -1,0 +1,26 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* Pure rules of the sleep schedule (tested on the PC). Minutes of the day
+ * 0..1439; a window may cross midnight (23:00 -> 07:00). start == end is no
+ * window. */
+typedef struct {
+    bool enabled;
+    uint16_t start, end;
+} chronvs_sleep_plan_t;
+
+bool chronvs_sleep_plan_valid(const chronvs_sleep_plan_t *plan);
+bool chronvs_sleep_in_window(const chronvs_sleep_plan_t *plan, unsigned minute);
+/* Seconds from minute:second until the window ends (0 outside it). */
+uint32_t chronvs_sleep_seconds_to_end(const chronvs_sleep_plan_t *plan, unsigned minute, unsigned second);
+/* How long to sleep: until the end of the window or, when an alarm or
+ * reminder comes first (next_event seconds away, negative for none),
+ * CHRONVS_SLEEP_EARLY_S before it. 0 means stay awake: too close to sleep. */
+#define CHRONVS_SLEEP_EARLY_S 90
+#define CHRONVS_SLEEP_MIN_S 180
+uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event);
+/* 32-bit NVS form: bit 22 enabled, bits 11..21 start, bits 0..10 end. */
+uint32_t chronvs_sleep_plan_pack(const chronvs_sleep_plan_t *plan);
+bool chronvs_sleep_plan_unpack(uint32_t value, chronvs_sleep_plan_t *plan);

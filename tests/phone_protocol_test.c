@@ -348,6 +348,12 @@ static void test_sync(void) {
           config.light == 75 && config.power == 2);
     CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":60})", &config));
     CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"power\":3})", &config));
+    CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":0})", &config) &&
+          config.sleep == -1 && config.sleep_from == -1 && config.sleep_to == -1);
+    CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"sleep\":1,\"sleep_from\":1380,\"sleep_to\":420})", &config) &&
+          config.light == -1 && config.sleep == 1 && config.sleep_from == 1380 && config.sleep_to == 420);
+    CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"sleep_to\":1440})", &config));
+    CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"sleep\":2})", &config));
 
     unsigned slot;
     char text[Notas_TEXT_BYTES];

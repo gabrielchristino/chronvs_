@@ -94,6 +94,7 @@ Estilos em `ui/control_style.c` e construtores em `ui/Relogio_widgets.c`.
 | Ação isolada (Criar, Excluir, Parar) | Pílula de 140 × 54 px. |
 | Duas ações (Iniciar/Zerar, +5 min/Parar) | Duas pílulas de 120 × 54 px, 12 px entre elas. |
 | Rótulo longo | Pílula de 180 × 54 px. |
+| Hora ou número | Seletor único (`ui/time_picker.h`): título amarelo em 44, valor em 176 entre círculos **−**/**+** de 70 px em x ±122 (segurar repete; o valor dá a volta, 23 → 00) e **Deslize para cima** em 370. Uma hora aparece inteira, `23:00`, com a parte em edição em amarelo. Um valor por etapa: subir avança, descer ou arrastar para a direita volta, também a partir dos círculos; a última etapa resume e traz a ação. Usado em Novo alarme, Criar lembrete, Data e hora e Sono. |
 | Toda lista | Lista em arco do launcher (`ui/arc_list.c`): disco de 60 px com símbolo em Montserrat 20, título e detalhe na fonte das Notas, esmaecimento nas bordas. A ação de criar (Nova nota, Novo alarme, Criar lembrete, Novo contato) é a última linha, com disco amarelo, `+` e o uso no detalhe (`2 de 12`); cinza quando cheia. Sob um título, as linhas somem antes dele (`chronvs_arc_list_set_top`). |
 
 Conjuntos de sete opções circulares usam sempre a disposição hexagonal
@@ -167,6 +168,17 @@ volta ao painel). Confirmar põe a tela e o C3 em repouso profundo; o toque
 o acorda enquanto o IP5306 mantiver a alimentação. Alarmes, timers e
 janelas Bluetooth ficam inativos durante o repouso.
 
+**Horário de sono** (Ajustes > Sono ou o app Gadgetbridge Chronvs): dentro
+da janela, por exemplo 23:00 às 07:00, a tela reduz o brilho após 8 s e apaga
+após 15 s em qualquer perfil, e nenhuma janela Bluetooth periódica abre, então
+nenhuma notificação chega. Com a tela apagada, o relógio entra no mesmo
+repouso profundo do Desligar, programado para acordar no fim da janela ou
+90 s antes do próximo alarme ou lembrete (o relógio lento do C3 deriva). Se
+faltarem menos de 3 min, espera acordado com a tela apagada. Não dorme com
+timer, cronômetro, soneca ou aviso pendente, chamada, OTA ou conexão em
+andamento. Ao acordar pelo temporizador, a tela continua apagada até um
+toque; um toque à noite acende normalmente e, ao apagar, ele volta a dormir.
+
 ## Launcher
 
 Lista em arco com rolagem circular nos dois sentidos, sem inércia. Ícone de
@@ -206,8 +218,8 @@ descer retorna. Dentro da lista rolada de alarmes, descer só rola.
 O timer oferece 1, 5, 10, 15, 30, 60 e 120 minutos em 2–3–2. Ao terminar,
 o aviso mostra sete opções de extensão (`+1` a `+120`) e **Parar**.
 
-Até 12 alarmes locais na NVS. A criação usa arco de horas, arco de minutos
-(subir avança, descer retorna; o arco recebe o arraste) e sete dias em
+Até 12 alarmes locais na NVS. A criação usa o seletor de hora (**−**/**+**,
+etapas de hora e minuto; subir avança, descer retorna) e sete dias em
 2–3–2 com **Criar**. A lista mostra hora e dias (`Dias úteis`, `Todo dia`,
 `Uma vez` ou as abreviações) e termina em **Novo alarme**. O alarme toca com **+5 min** e **Parar**. Alarmes do
 celular aparecem como **Celular** e são editados no Gadgetbridge. Avisos
@@ -256,9 +268,12 @@ Lista em arco, como no SMS e nas notificações (`ui/arc_list.h`). Cada linha
 mostra o valor atual na segunda linha, e novas opções entram como novas
 linhas:
 
-- **Data e hora** (`22/12  10:55` ou **Hora por acertar**): hora, minutos,
-  dia, mês e ano por deslizes verticais, **−**/**+** e **Salvar**; fuso São
-  Paulo.
+- **Data e hora** (`22/12  10:55` ou **Hora por acertar**): hora, minuto,
+  dia, mês e ano no seletor compartilhado, uma etapa por vez, e um resumo com
+  **Salvar**; fuso São Paulo.
+- **Sono** (`23:00 às 07:00` ou **Desligado**): hora e minuto de dormir e de
+  acordar, depois um resumo com **Ativar** ou, se já ativo, **Desligar** e
+  **Salvar**. Comportamento em [Energia](#energia).
 - **Hora pelo celular** (**Toque para sincronizar** ou o estado da
   conexão): conexão de até 1 min com o Gadgetbridge.
 - **Localizar celular**: **Tocar no celular** e **Parar toque**.

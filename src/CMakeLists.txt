@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS c3/main.c c3/board.c c3/power_menu.c c3/settings_app.c c3/time.c
+    SRCS c3/main.c c3/board.c c3/power_menu.c c3/settings_app.c c3/time.c c3/sleep_plan.c c3/sleep_schedule.c
          c3/phone_time.c c3/phone_protocol.c c3/phone_notification_protocol.c
          c3/phone_features.c c3/phone_features_protocol.c c3/phone_call.c c3/phone_outbox.c c3/ota_ui.c
          c3/phone_notification_ui.c c3/text_composer.c c3/emoji_font.c
@@ -16,7 +16,7 @@ idf_component_register(
          services/weather_service.c services/weather_data.c services/phone_notifications.c
          services/phone_calendar.c services/phone_contacts.c
          ui/app_input.c ui/control_style.c ui/Notas_font.c ui/system_ui.c
-         ui/Relogio_alert.c ui/Relogio_widgets.c ui/weather_icon.c ui/arc_list.c ui/icon_draw.c ui/top_clock.c
+         ui/Relogio_alert.c ui/Relogio_widgets.c ui/weather_icon.c ui/arc_list.c ui/icon_draw.c ui/top_clock.c ui/time_picker.c
     INCLUDE_DIRS "."
     PRIV_REQUIRES driver esp_lcd esp_timer nvs_flash esp_partition app_update esp_app_format
                   bt

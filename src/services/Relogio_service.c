@@ -347,3 +347,33 @@ bool chronvs_reminder_complete(unsigned index) {
     completed.done = 1;
     return save_reminder(index, &completed);
 }
+
+int64_t chronvs_Relogio_next_event(void) {
+    if (!clock_valid) return -1;
+    const int64_t now = clock_seconds();
+    int64_t best = -1;
+    const int64_t today = now / 86400;
+    for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) {
+        if (!alarm_armed(i)) continue;
+        for (int64_t day = today; day <= today + 7; ++day) {
+            if (!(alarms[i].days & (1 << ((day + 6) % 7)))) continue;
+            const int64_t at = day * 86400 + alarms[i].hour * 3600 + alarms[i].minute * 60;
+            if (at <= now) continue;
+            if (best < 0 || at < best) best = at;
+            break;
+        }
+    }
+    for (unsigned i = 0; i < CHRONVS_REMINDER_LIMIT; ++i) {
+        if (!reminders[i].title[0] || reminders[i].done) continue;
+        const int64_t at = reminder_seconds(&reminders[i]);
+        if (at > now && (best < 0 || at < best)) best = at;
+    }
+    return best < 0 ? -1 : best - now;
+}
+
+bool chronvs_Relogio_busy(void) {
+    if (timer_deadline || timer_pending || stopwatch_running) return true;
+    for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) if (snooze[i] || pending[i]) return true;
+    for (unsigned i = 0; i < CHRONVS_REMINDER_LIMIT; ++i) if (reminder_pending[i]) return true;
+    return false;
+}

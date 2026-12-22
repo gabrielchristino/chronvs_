@@ -3,6 +3,7 @@
  * the Bluetooth task writes during the session. Large buffers (a note is up
  * to 1 KB of text) are allocated only while a line is in flight. */
 #include "c3/phone_sync.h"
+#include "c3/sleep_schedule.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -34,13 +35,13 @@ static struct {
 static struct {
     char *note;          /* chronvs-note answer, or NULL. */
     char notes[112];     /* chronvs-notes revisions, "" when sent. */
-    char config[64];     /* chronvs-cfg, "" when sent. */
+    char config[112];    /* chronvs-cfg, "" when sent. */
 } outbox;
 
 static atomic_bool announce; /* Hello seen: send revisions and settings. */
 static bool fork_known;
 static uint32_t sent_revision;
-static uint32_t sent_settings;
+static uint32_t sent_settings, sent_sleep;
 static uint16_t note_gets;
 static char *deferred_put; /* Waits while Notas is on screen. */
 static unsigned deferred_slot;
@@ -200,8 +201,15 @@ void chronvs_phone_sync_poll(void) {
     }
     if (config_ready) {
         chronvs_system_ui_apply_settings(config.light, config.power);
+        chronvs_sleep_plan_t sleep = chronvs_sleep_get();
+        if (config.sleep >= 0) sleep.enabled = config.sleep;
+        if (config.sleep_from >= 0) sleep.start = (uint16_t)config.sleep_from;
+        if (config.sleep_to >= 0) sleep.end = (uint16_t)config.sleep_to;
+        if (sleep.enabled && sleep.start == sleep.end) sleep.enabled = false;
+        if (!chronvs_sleep_set(&sleep)) ESP_LOGW(TAG, "Sleep schedule from the phone not saved");
         uint8_t light, power;
         sent_settings = chronvs_system_ui_settings(&light, &power);
+        sent_sleep = chronvs_sleep_serial();
     }
     if (put) {
         free(deferred_put);
@@ -233,9 +241,13 @@ void chronvs_phone_sync_poll(void) {
     }
     uint8_t light, power;
     const uint32_t settings = chronvs_system_ui_settings(&light, &power);
-    if (hello || settings != sent_settings) {
+    if (hello || settings != sent_settings || chronvs_sleep_serial() != sent_sleep) {
+        const chronvs_sleep_plan_t sleep = chronvs_sleep_get();
         char line[sizeof(outbox.config)];
-        snprintf(line, sizeof(line), "{\"t\":\"chronvs-cfg\",\"light\":%u,\"power\":%u}\r\n", light, power);
+        snprintf(line, sizeof(line),
+                 "{\"t\":\"chronvs-cfg\",\"light\":%u,\"power\":%u,\"sleep\":%u,\"sleep_from\":%u,\"sleep_to\":%u}\r\n",
+                 light, power, sleep.enabled, sleep.start, sleep.end);
+        sent_sleep = chronvs_sleep_serial();
         portENTER_CRITICAL(&lock);
         strcpy(outbox.config, line);
         portEXIT_CRITICAL(&lock);

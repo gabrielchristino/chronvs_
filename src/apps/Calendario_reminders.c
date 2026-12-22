@@ -2,6 +2,7 @@
 #include "services/Relogio_service.h"
 #include "core/Notas_text.h"
 #include "core/calendar.h"
+#include "ui/time_picker.h"
 #include "ui/Relogio_widgets.h"
 #include "ui/app_input.h"
 #include "ui/Notas_font.h"
@@ -29,6 +30,7 @@ static void vertical(int direction);
 static chronvs_ui_app_input_t input = {.back=back, .vertical=vertical};
 /* Arcs own their drags; text owns vertical scrolling but still supports back. */
 static chronvs_ui_app_input_t arc_input;
+static chronvs_time_picker_t picker;
 static chronvs_ui_app_input_t text_input = {.back=back};
 static unsigned kept_cursor;
 
@@ -95,10 +97,10 @@ static void vertical(int direction) {
         if (!accept_title()) return;
         view = HOUR;
     } else if (view == HOUR) {
-        draft.hour = lv_arc_get_value(arc);
+        draft.hour = chronvs_time_picker_value(&picker);
         view = direction > 0 ? MINUTE : TITLE;
     } else if (view == MINUTE) {
-        draft.minute = lv_arc_get_value(arc);
+        draft.minute = chronvs_time_picker_value(&picker);
         view = direction > 0 ? REVIEW : HOUR;
     } else if (view == REVIEW && direction < 0) view = MINUTE;
     else return;
@@ -107,8 +109,8 @@ static void vertical(int direction) {
 static void back(void) {
     if (view == LIST) { lv_obj_del(root); root = page = NULL; return; }
     if (view == TITLE) { cancel_from = view; view = CANCEL; }
-    else if (view == HOUR) { draft.hour = lv_arc_get_value(arc); view = TITLE; }
-    else if (view == MINUTE) { draft.minute = lv_arc_get_value(arc); view = HOUR; }
+    else if (view == HOUR) { draft.hour = chronvs_time_picker_value(&picker); view = TITLE; }
+    else if (view == MINUTE) { draft.minute = chronvs_time_picker_value(&picker); view = HOUR; }
     else if (view == REVIEW) view = MINUTE;
     else if (view == DELETE) view = ITEM;
     else if (view == CANCEL) view = cancel_from;
@@ -264,14 +266,11 @@ static void rebuild(void) {
             if (full) lv_obj_add_state(add, LV_STATE_DISABLED);
             chronvs_arc_list_finish(&rows);
         } else if (view==HOUR || view==MINUTE) {
-            label(view==HOUR ? "Escolha a hora" : "Escolha o minuto", 92, 240, &chronvs_Notas_font);
-            arc=lv_arc_create(page); lv_obj_set_size(arc, CHRONVS_PX(240), CHRONVS_PX(240)); lv_obj_align(arc, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(122));
-            lv_arc_set_rotation(arc,135); lv_arc_set_bg_angles(arc,0,270);
-            lv_arc_set_range(arc,0,view==HOUR?23:59); lv_arc_set_value(arc,view==HOUR?draft.hour:draft.minute);
-            chronvs_ui_style_arc(arc);
-            value=label("",204,190,CHRONVS_FONT_48);
-            lv_obj_add_flag(value, LV_OBJ_FLAG_CLICKABLE);
-            label("Deslize para cima", 370, 200, CHRONVS_FONT_12);
+            picker.hour=draft.hour; picker.minute=draft.minute;
+            chronvs_time_picker_create(&picker, page, view==HOUR ? "Escolha a hora" : "Escolha o minuto",
+                view==HOUR ? CHRONVS_PICK_HOUR : CHRONVS_PICK_MINUTE, 0, view==HOUR?23:59,
+                view==HOUR?draft.hour:draft.minute);
+            arc=value=picker.value; /* arc: a picker step is open. */
         } else if (view==REVIEW || view==ITEM) {
             const chronvs_reminder_t *r=view==ITEM ? chronvs_reminder_get(selected) : &draft;
             if (!r) { view=LIST; rebuild(); return; }
@@ -318,9 +317,4 @@ void chronvs_Calendario_reminders_poll(void) {
         rebuild(); return;
     }
     if (view==TITLE && Notas_editor_owned(release_editor) && Notas_editor_expire(editor,lv_tick_get())) update_title();
-    if (arc && value) {
-        char caption[12]; snprintf(caption,sizeof(caption),"%02u:%02u",view==HOUR?lv_arc_get_value(arc):draft.hour,
-            view==MINUTE?lv_arc_get_value(arc):draft.minute);
-        if (strcmp(lv_label_get_text(value),caption)) lv_label_set_text(value,caption);
-    }
 }

@@ -122,7 +122,9 @@ locais, mas não devem modificar os estilos compartilhados.
 `chronvs_Relogio_circle` cria opções de 70 px em 2–3–2,
 `chronvs_Relogio_action` cria pílulas de 54 px e `chronvs_Relogio_text` cria
 rótulos (`ui/Relogio_widgets.h`). `ui/arc_list.c` reproduz a geometria do
-launcher para listas finitas, com atualização coalescida em 20 ms.
+launcher para listas finitas, com atualização coalescida em 20 ms. Para escolher uma hora ou um número, use `ui/time_picker.h` (o mesmo
+seletor **−**/**+** de alarmes, lembretes e Ajustes); o app guarda o valor
+de cada etapa e troca de etapa com o arraste vertical.
 
 ## Editor de texto e compositor
 

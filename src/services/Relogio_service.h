@@ -94,5 +94,11 @@ bool chronvs_reminder_complete(unsigned index);
 /* Current local time extrapolated from the last observed reading. False
  * until a valid time was observed or outside 2000..2099. */
 bool chronvs_Relogio_time(chronvs_time_t *time);
+/* Seconds until the next armed alarm or pending reminder, or -1 (sleep
+ * schedule). */
+int64_t chronvs_Relogio_next_event(void);
+/* True while something lives only in RAM and deep sleep would lose it: a
+ * running timer, stopwatch or snooze, or an alert waiting to show. */
+bool chronvs_Relogio_busy(void);
 /* Increments on every reminder change. */
 uint32_t chronvs_reminder_revision(void);

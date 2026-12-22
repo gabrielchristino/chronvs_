@@ -5,6 +5,7 @@
  * features; the main task applies them in chronvs_c3_phone_time_poll().
  * Measurements and Android setup: docs/esp32-2424s012c.md. */
 #include "c3/phone_time.h"
+#include "c3/sleep_schedule.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -495,7 +496,13 @@ void chronvs_c3_phone_time_poll(void) {
     }
     if (running) return;
     const bool queued = chronvs_phone_outbox_discard_expired(now) && now >= next_command_attempt_us;
-    const bool periodic = now >= next_window_us;
+    bool periodic = now >= next_window_us;
+    /* Sleep schedule: no periodic window while the watch waits in the night
+     * with the display off (no notification may wake it). */
+    if (periodic && chronvs_sleep_night() && chronvs_system_ui_display_is_off()) {
+        next_window_us = now + PERIOD_US;
+        periodic = false;
+    }
     if ((!requested && !queued && !periodic && !(foreground && now >= next_live_attempt_us)) ||
         now < memory_retry_us) return;
     /* NimBLE asserts (and resets the watch) when it cannot allocate its

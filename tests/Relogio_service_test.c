@@ -171,6 +171,17 @@ int main(void) {
         assert(chronvs_Relogio_alert()==CHRONVS_ALARM_LIMIT+(int)i); assert(chronvs_reminder_complete(i));
     }
     chronvs_Relogio_init(); set_time(27,1,2,0,0,0); assert(chronvs_Relogio_alert()==-2);
+    /* Sleep schedule: the next alarm or reminder and what deep sleep would lose. */
+    assert(chronvs_Relogio_next_event()==-1 && !chronvs_Relogio_busy()); /* All reminders done. */
+    assert(chronvs_alarm_create(7,30,127)); /* Saturday 2027-01-02 00:00 -> 07:30. */
+    assert(chronvs_Relogio_next_event()==7*3600+30*60);
+    assert(chronvs_alarm_create(6,0,1)); /* Sunday only (bit 0): a day and six hours. */
+    assert(chronvs_Relogio_next_event()==7*3600+30*60);
+    assert(chronvs_alarm_delete(0)); assert(chronvs_Relogio_next_event()==86400+6*3600);
+    chronvs_timer_start(1); assert(chronvs_Relogio_busy());
+    chronvs_timer_cancel(); assert(!chronvs_Relogio_busy());
+    chronvs_stopwatch_start(); assert(chronvs_Relogio_busy()); chronvs_stopwatch_pause(); chronvs_stopwatch_reset();
+    clear_alarms(); assert(!chronvs_Relogio_busy());
     puts("Calendario reminders: validation, capacity, NVS, overdue/reboot, one-shot completion, queue and calendar boundaries passed.");
     return 0;
 }

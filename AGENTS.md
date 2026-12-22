@@ -105,6 +105,9 @@ visível ou parâmetros de interface.
   Use os estilos compartilhados de `ui/control_style.h` e os construtores de
   `ui/Relogio_widgets.h`; não escolha proporções diferentes para a mesma
   categoria de controle.
+- Toda escolha de hora ou número (alarme, lembrete, data e hora, sono) usa o
+  seletor único `ui/time_picker.h`: **−**/**+** e uma etapa por valor, com
+  arraste vertical entre etapas. Não use arcos nem crie outro seletor.
 
 ## Display e desempenho
 

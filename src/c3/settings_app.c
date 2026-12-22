@@ -1,13 +1,16 @@
 /* Ajustes (C3): a list in the launcher style (ui/arc_list.h) whose rows show
- * their current value: manual date and time (one field at a time, swipe to
- * change field), "Hora pelo celular" with its sync status, Localizar celular
- * and the running firmware. New settings are new rows. */
+ * their current value: manual date and time and the sleep schedule (one value
+ * per step on the shared "-"/"+" picker, ui/time_picker.h, swipe up for the next
+ * step and down for the previous one, then a review with the action),
+ * "Hora pelo celular" with its sync status, Localizar celular and
+ * the running firmware. New settings are new rows. */
 #include <stdio.h>
 #include <string.h>
 
 #include "apps/app_catalog.h"
 #include "c3/phone_ota.h"
 #include "c3/phone_time.h"
+#include "c3/sleep_schedule.h"
 #include "c3/time.h"
 #include "core/calendar.h"
 #include "services/Relogio_service.h"
@@ -16,40 +19,24 @@
 #include "ui/app_input.h"
 #include "ui/arc_list.h"
 #include "ui/icon_draw.h"
+#include "ui/time_picker.h"
 #include <math.h>
 
-enum { ROW_TIME, ROW_PHONE, ROW_FIND, ROW_FIRMWARE };
+enum { ROW_TIME, ROW_SLEEP, ROW_PHONE, ROW_FIND, ROW_FIRMWARE };
 
 static chronvs_time_t setting;
-static unsigned field;
+/* The editor: date and time (steps hour, minute, day, month, year, review) or
+ * the sleep schedule (bedtime hour and minute, wake-up hour and minute,
+ * review). Its page is rebuilt on every step. */
+static bool editing_sleep;
+static int step;
+static chronvs_sleep_plan_t sleep_setting;
+static chronvs_time_picker_t picker;
+static lv_obj_t *sleep_row, *edit_status;
 static lv_obj_t *menu_page, *time_page, *about_page;
-static lv_obj_t *field_name, *field_value;
 static lv_obj_t *time_row, *phone_row, *check_status;
 static chronvs_arc_list_t arc;
 static lv_timer_t *refresh_timer;
-
-static void update_field(void) {
-    static const char *const names[] = {"Hora", "Minutos", "Dia", "Mês", "Ano"};
-    const unsigned values[] = {setting.hour, setting.minute, setting.day, setting.month,
-                               2000U + setting.year};
-    lv_label_set_text(field_name, names[field]);
-    lv_label_set_text_fmt(field_value, "%02u", values[field]);
-}
-
-static void edit_field(lv_event_t *event) {
-    const int step = (intptr_t)lv_event_get_user_data(event);
-    const int max_day = chronvs_calendar_days(2000 + setting.year, setting.month);
-    switch (field) {
-        case 0: setting.hour = ((int)setting.hour + step + 24) % 24; break;
-        case 1: setting.minute = ((int)setting.minute + step + 60) % 60; break;
-        case 2: setting.day = 1 + ((int)setting.day - 1 + step + max_day) % max_day; break;
-        case 3: setting.month = 1 + ((int)setting.month - 1 + step + 12) % 12; break;
-        case 4: setting.year = ((int)setting.year + step + 100) % 100; break;
-    }
-    const int days = chronvs_calendar_days(2000 + setting.year, setting.month);
-    if (setting.day > days) setting.day = days;
-    update_field();
-}
 
 /* Row details follow the clock and the Bluetooth sync; cheap when unchanged. */
 static void refresh(lv_timer_t *timer) {
@@ -61,6 +48,12 @@ static void refresh(lv_timer_t *timer) {
     else
         snprintf(text, sizeof(text), "Hora por acertar");
     chronvs_arc_list_set_detail(time_row, text);
+    const chronvs_sleep_plan_t sleep = chronvs_sleep_get();
+    if (sleep.enabled)
+        snprintf(text, sizeof(text), "%02u:%02u às %02u:%02u", sleep.start / 60, sleep.start % 60,
+                 sleep.end / 60, sleep.end % 60);
+    else snprintf(text, sizeof(text), "Desligado");
+    chronvs_arc_list_set_detail(sleep_row, text);
     /* At most 17 characters: longer details end in "..." on the arc list. */
     static const char *const messages[] = {
         [CHRONVS_PHONE_IDLE] = "Sincronizar agora",
@@ -110,13 +103,21 @@ static void hide_settings(void) {
 
 static void settings_back(void) { chronvs_app_open("apps"); }
 
+static void rebuild_editor(void);
+
+static void show_editor(bool sleep) {
+    editing_sleep = sleep;
+    step = 0;
+    if (sleep) sleep_setting = chronvs_sleep_get();
+    rebuild_editor();
+    show_page(time_page);
+}
+
 static void show_time(void) {
     hide_settings();
     if (!chronvs_Relogio_time(&setting))
         setting = (chronvs_time_t){.year = 26, .month = 12, .day = 1};
-    field = 0;
-    update_field();
-    show_page(time_page);
+    show_editor(false);
 }
 
 static chronvs_ui_app_input_t menu_input;
@@ -125,6 +126,7 @@ static void row_clicked(lv_event_t *event) {
     if (menu_input.consumed) return; /* The back swipe ended on a row. */
     switch ((intptr_t)lv_event_get_user_data(event)) {
         case ROW_TIME: show_time(); break;
+        case ROW_SLEEP: hide_settings(); show_editor(true); break;
         case ROW_PHONE:
             chronvs_c3_phone_time_start();
             refresh(NULL);
@@ -137,19 +139,63 @@ static void row_clicked(lv_event_t *event) {
     }
 }
 
-static void time_step(int direction) {
-    field = ((int)field + direction + 5) % 5;
-    update_field();
+/* Keeps the value of the step being left. */
+static void store_step(void) {
+    if (!picker.value) return;
+    const int value = chronvs_time_picker_value(&picker);
+    if (editing_sleep) {
+        uint16_t *at = step < 2 ? &sleep_setting.start : &sleep_setting.end;
+        if (step % 2 == 0) *at = (uint16_t)(value * 60 + *at % 60);
+        else *at = (uint16_t)(*at / 60 * 60 + value);
+        return;
+    }
+    switch (step) {
+        case 0: setting.hour = value; break;
+        case 1: setting.minute = value; break;
+        case 2: setting.day = value; break;
+        case 3: setting.month = value; break;
+        case 4: setting.year = value - 2000; break;
+    }
+    const int days = chronvs_calendar_days(2000 + setting.year, setting.month);
+    if (setting.day > days) setting.day = days;
+}
+
+static void leave_editor(void) {
+    picker.value = NULL;
+    show_settings();
+}
+
+/* Up: next step; down or back: previous step, the list from the first. */
+static void editor_step(int direction) {
+    const int review = editing_sleep ? 4 : 5;
+    if (direction > 0 && step == review) return;
+    store_step();
+    step += direction > 0 ? 1 : -1;
+    if (step < 0) leave_editor();
+    else rebuild_editor();
+}
+
+static void editor_back(void) { editor_step(-1); }
+
+/* Ativar/Salvar (user data 1) and Desligar (0). */
+static void sleep_save(lv_event_t *event) {
+    sleep_setting.enabled = (intptr_t)lv_event_get_user_data(event) != 0;
+    if (sleep_setting.enabled && sleep_setting.start == sleep_setting.end) {
+        lv_label_set_text(edit_status, "Dormir e acordar iguais");
+        return;
+    }
+    if (chronvs_sleep_set(&sleep_setting)) leave_editor();
+    else lv_label_set_text(edit_status, "Falha ao salvar");
 }
 
 static void time_save(lv_event_t *event) {
     (void)event;
-    if (chronvs_c3_time_set(&setting)) show_settings();
-    else lv_label_set_text(field_name, "Falha ao salvar");
+    if (chronvs_c3_time_set(&setting)) leave_editor();
+    else lv_label_set_text(edit_status, "Falha ao salvar");
 }
 
 static chronvs_ui_app_input_t menu_input = {.back = settings_back};
-static chronvs_ui_app_input_t time_input = {.back = show_settings, .vertical = time_step};
+static chronvs_ui_app_input_t time_input = {.back = editor_back, .vertical = editor_step};
 static void about_back(void) {
     chronvs_phone_ota_check_cancel();
     show_settings();
@@ -163,18 +209,66 @@ static void check_update(lv_event_t *event) {
     refresh(NULL);
 }
 
+static void rebuild_editor(void) {
+    lv_obj_clean(time_page);
+    picker.value = edit_status = NULL;
+    char text[24];
+    if (editing_sleep && step < 4) {
+        static const char *const titles[] = {"Hora de dormir", "Minuto de dormir", "Hora de acordar",
+                                             "Minuto de acordar"};
+        const unsigned at = step < 2 ? sleep_setting.start : sleep_setting.end;
+        picker.hour = at / 60;
+        picker.minute = at % 60;
+        chronvs_time_picker_create(&picker, time_page, titles[step],
+                                   step % 2 ? CHRONVS_PICK_MINUTE : CHRONVS_PICK_HOUR, 0, step % 2 ? 59 : 23,
+                                   step % 2 ? at % 60 : at / 60);
+    } else if (!editing_sleep && step < 5) {
+        static const char *const titles[] = {"Escolha a hora", "Escolha o minuto", "Escolha o dia", "Escolha o mês", "Escolha o ano"};
+        picker.hour = setting.hour;
+        picker.minute = setting.minute;
+        const int days = chronvs_calendar_days(2000 + setting.year, setting.month);
+        const int min[] = {0, 0, 1, 1, 2024}, max[] = {23, 59, days, 12, 2099};
+        const int value[] = {setting.hour, setting.minute, setting.day, setting.month, 2000 + setting.year};
+        const chronvs_pick_part_t part = step == 0 ? CHRONVS_PICK_HOUR
+                                       : step == 1 ? CHRONVS_PICK_MINUTE : CHRONVS_PICK_NUMBER;
+        chronvs_time_picker_create(&picker, time_page, titles[step], part, min[step], max[step],
+                                   value[step] < min[step] ? min[step] : value[step]);
+    } else if (editing_sleep) {
+        lv_obj_t *title = chronvs_Relogio_label(time_page, "Sono", 44, &chronvs_Notas_font);
+        lv_obj_set_style_text_color(title, lv_color_hex(CHRONVS_UI_ACCENT), 0);
+        snprintf(text, sizeof(text), "%02u:%02u", sleep_setting.start / 60, sleep_setting.start % 60);
+        chronvs_Relogio_label(time_page, text, 110, CHRONVS_FONT_48);
+        chronvs_Relogio_label(time_page, "até", 166, &chronvs_Notas_font);
+        snprintf(text, sizeof(text), "%02u:%02u", sleep_setting.end / 60, sleep_setting.end % 60);
+        chronvs_Relogio_label(time_page, text, 196, CHRONVS_FONT_48);
+        if (chronvs_sleep_get().enabled) {
+            chronvs_Relogio_action(time_page, "Desligar", -66, 289, CHRONVS_UI_PAIR_WIDTH, true, sleep_save, 0);
+            chronvs_Relogio_action(time_page, "Salvar", 66, 289, CHRONVS_UI_PAIR_WIDTH, false, sleep_save, 1);
+        } else {
+            chronvs_Relogio_action(time_page, "Ativar", 0, 289, CHRONVS_UI_ACTION_WIDTH, false, sleep_save, 1);
+        }
+    } else {
+        lv_obj_t *title = chronvs_Relogio_label(time_page, "Data e hora", 44, &chronvs_Notas_font);
+        lv_obj_set_style_text_color(title, lv_color_hex(CHRONVS_UI_ACCENT), 0);
+        snprintf(text, sizeof(text), "%02u/%02u/%u", setting.day, setting.month, 2000U + setting.year);
+        chronvs_Relogio_label(time_page, text, 120, CHRONVS_FONT_24);
+        snprintf(text, sizeof(text), "%02u:%02u", setting.hour, setting.minute);
+        chronvs_Relogio_label(time_page, text, 170, CHRONVS_FONT_48);
+        chronvs_Relogio_action(time_page, "Salvar", 0, 289, CHRONVS_UI_ACTION_WIDTH, false, time_save, 0);
+    }
+    edit_status = chronvs_Relogio_label(time_page, "", 250, &chronvs_Notas_font);
+    /* Each child once; the "-"/"+" circles take the swipes too. */
+    for (unsigned i = 0; i < lv_obj_get_child_cnt(time_page); ++i) {
+        lv_obj_t *child = lv_obj_get_child(time_page, i);
+        chronvs_ui_app_input_bind(child, &time_input);
+    }
+}
+
 static lv_obj_t *create_time(lv_obj_t *parent) {
     lv_obj_t *page = lv_obj_create(parent);
     chronvs_Relogio_surface(page);
-    field_name = chronvs_Relogio_label(page, "", 95, &chronvs_Notas_font);
-    field_value = chronvs_Relogio_label(page, "", 168, CHRONVS_FONT_48);
-    chronvs_Relogio_label(page, "Deslize para mudar campo", 236, CHRONVS_FONT_18);
-    lv_obj_t *minus = chronvs_Relogio_action(page, "-", -112, 166, 76, true, edit_field, -1);
-    lv_obj_t *plus = chronvs_Relogio_action(page, "+", 112, 166, 76, true, edit_field, 1);
-    lv_obj_add_event_cb(minus, edit_field, LV_EVENT_LONG_PRESSED_REPEAT, (void *)(intptr_t)-1);
-    lv_obj_add_event_cb(plus, edit_field, LV_EVENT_LONG_PRESSED_REPEAT, (void *)(intptr_t)1);
-    chronvs_Relogio_action(page, "Salvar", 0, 289, CHRONVS_UI_ACTION_WIDTH, false, time_save, 0);
-    chronvs_ui_app_input_bind(page, &time_input);
+    lv_obj_add_flag(page, LV_OBJ_FLAG_CLICKABLE);
+    chronvs_ui_app_input_bind(page, &time_input); /* The page itself; its children per step. */
     return page;
 }
 
@@ -218,6 +312,7 @@ static lv_obj_t *create_settings(lv_obj_t *parent) {
     chronvs_phone_ota_about_t about;
     chronvs_phone_ota_about(&about);
     time_row = chronvs_arc_list_add(&arc, LV_SYMBOL_EDIT, "Data e hora", "", false, row_clicked, ROW_TIME);
+    sleep_row = chronvs_arc_list_add(&arc, LV_SYMBOL_EYE_CLOSE, "Sono", "", false, row_clicked, ROW_SLEEP);
     phone_row = chronvs_arc_list_add(&arc, LV_SYMBOL_REFRESH, "Hora pelo celular", "", false, row_clicked,
                                      ROW_PHONE);
     chronvs_arc_list_add(&arc, LV_SYMBOL_BELL, "Localizar celular", "Tocar no celular", false, row_clicked,

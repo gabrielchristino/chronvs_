@@ -197,6 +197,23 @@ int main(int argc, char **argv) {
         run(600);
         save(app->id);
     }
+    /* Ajustes > Sono: the second row, a tap. */
+    chronvs_app_open("settings");
+    run(300);
+    save("settings_list");
+    drag(140, 168, 140, 168, 1);
+    run(100);
+    save("settings_sleep");
+    for (int i = 0; i < 4; ++i) { drag(20, 200, 20, 90, 8); run(100); }
+    save("settings_sleep_review");
+    chronvs_app_open("watch");
+    chronvs_app_open("settings");
+    run(100);
+    drag(140, 120, 140, 120, 1);
+    run(100);
+    save("settings_time");
+    for (int i = 0; i < 5; ++i) { drag(20, 200, 20, 90, 8); run(100); }
+    save("settings_time_review");
     /* Relógio: stopwatch -> timer -> alarms, swiping up. */
     chronvs_app_open("Relogio");
     run(300);

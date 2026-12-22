@@ -23,7 +23,9 @@ uint32_t chronvs_system_ui_settings(uint8_t *light, uint8_t *power);
 /* From the phone app; -1 leaves a value as it is. UI task only. */
 void chronvs_system_ui_apply_settings(int light, int power);
 
-/* Updates the battery percentage shown in the quick-settings panel. */
+/* Sleep schedule: inside the window the display dims after 8 s and goes
+ * off after 15 s whatever the profile. */
+void chronvs_system_ui_set_night(bool night);
 
 #ifdef CHRONVS_PANEL_AUTOTEST
 /* Read-only state for the isolated scripted-gesture test. */

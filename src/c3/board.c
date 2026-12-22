@@ -247,6 +247,15 @@ bool chronvs_c3_boot_pressed(void) {
     return !gpio_get_level(BOOT);
 }
 
+bool chronvs_c3_board_timer_wake(void) {
+    return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+}
+
+void chronvs_c3_board_sleep_for(uint32_t seconds) {
+    ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL));
+    chronvs_c3_board_power_off();
+}
+
 void chronvs_c3_board_power_off(void) {
     /* The lateral switch drives the IP5306, so the touch IRQ is the wake
      * signal while the board remains powered. Keep the touch out of reset. */

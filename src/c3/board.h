@@ -18,3 +18,7 @@ bool chronvs_c3_boot_pressed(void);
 /* Desligar: panel off and deep sleep; a touch wakes the watch, which then
  * boots again. Does not return. */
 void chronvs_c3_board_power_off(void) __attribute__((noreturn));
+/* Same deep sleep, also woken by the RTC timer after seconds (sleep schedule). */
+void chronvs_c3_board_sleep_for(uint32_t seconds) __attribute__((noreturn));
+/* True when this boot came from that timer: the display starts off. */
+bool chronvs_c3_board_timer_wake(void);

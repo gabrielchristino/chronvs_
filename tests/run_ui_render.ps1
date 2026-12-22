@@ -12,7 +12,7 @@ try {
     $lvgl = 'managed_components/lvgl__lvgl'
     $lvglSources = @(Get-ChildItem -Recurse "$lvgl/src" -Filter *.c | ForEach-Object { $_.FullName })
     $project = @(Get-ChildItem src/apps, src/core, src/ui, src/services -Filter *.c | ForEach-Object { $_.FullName }) +
-        @('src/c3/settings_app.c', 'src/c3/emoji_font.c', 'src/c3/phone_notification_ui.c' | Where-Object { Test-Path $_ })
+        @('src/c3/settings_app.c', 'src/c3/emoji_font.c', 'src/c3/phone_notification_ui.c', 'src/c3/sleep_plan.c', 'src/c3/sleep_schedule.c' | Where-Object { Test-Path $_ })
     $common = @('-std=gnu11', '-O1', '-w', '-D_POSIX_THREAD_SAFE_FUNCTIONS', '-include', 'tests/ui_render/stubs/host_prelude.h', '-DLV_CONF_INCLUDE_SIMPLE', '-I', 'tests/ui_render', '-I', 'tests/ui_render/stubs',
         '-I', 'src', '-I', $lvgl)
     if ($Badge) { $common += "-DCHRONVS_ICON_BADGE=$Badge" }

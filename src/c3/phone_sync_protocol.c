@@ -76,15 +76,18 @@ bool chronvs_phone_sync_parse_contacts(const char *line, chronvs_phone_contact_t
 }
 
 bool chronvs_phone_sync_parse_config(const char *line, chronvs_sync_config_t *out) {
-    static const char *const names[] = {"light", "power"};
-    span_t type, values[2] = {0};
-    if (!fields(line, &type, names, values, 2) || !chronvs_phone_span_equal(type, "\"chronvs-cfg\"")) return false;
-    int32_t light = -1, power = -1;
-    if (values[0].start && !chronvs_phone_read_int(values[0], &light)) return false;
-    if (values[1].start && !chronvs_phone_read_int(values[1], &power)) return false;
+    static const char *const names[] = {"light", "power", "sleep", "sleep_from", "sleep_to"};
+    span_t type, values[5] = {0};
+    if (!fields(line, &type, names, values, 5) || !chronvs_phone_span_equal(type, "\"chronvs-cfg\"")) return false;
+    int32_t numbers[5] = {-1, -1, -1, -1, -1};
+    for (unsigned i = 0; i < 5; ++i)
+        if (values[i].start && !chronvs_phone_read_int(values[i], &numbers[i])) return false;
+    const int32_t light = numbers[0], power = numbers[1], sleep = numbers[2];
     if (light != -1 && light != 0 && light != 35 && light != 50 && light != 75 && light != 100) return false;
-    if (power < -1 || power > 2) return false;
-    *out = (chronvs_sync_config_t){(int8_t)light, (int8_t)power};
+    if (power < -1 || power > 2 || sleep < -1 || sleep > 1) return false;
+    if (numbers[3] < -1 || numbers[3] > 1439 || numbers[4] < -1 || numbers[4] > 1439) return false;
+    *out = (chronvs_sync_config_t){(int8_t)light, (int8_t)power, (int8_t)sleep,
+                                   (int16_t)numbers[3], (int16_t)numbers[4]};
     return true;
 }
 

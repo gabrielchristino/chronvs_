@@ -858,6 +858,12 @@ static void clock_touch_event(lv_event_t *event) {
     }
 }
 
+#define NIGHT_DIM_AFTER_MS 8000
+#define NIGHT_OFF_AFTER_MS 15000
+static bool night_mode;
+
+void chronvs_system_ui_set_night(bool night) { night_mode = night; }
+
 static void power_timer_event(lv_timer_t *timer) {
     (void)timer;
     if (display_state != DISPLAY_OFF && !lv_obj_has_flag(settings_panel,LV_OBJ_FLAG_HIDDEN)) {
@@ -868,8 +874,12 @@ static void power_timer_event(lv_timer_t *timer) {
 
     const uint32_t inactive_ms = lv_tick_elaps(last_activity_tick);
     const power_profile_t *profile = &power_profiles[selected_profile];
-    const uint32_t dim_after_ms = eco_enabled ? ECO_DIM_AFTER_MS : profile->dim_after_ms;
-    const uint32_t off_after_ms = eco_enabled ? ECO_OFF_AFTER_MS : profile->off_after_ms;
+    uint32_t dim_after_ms = eco_enabled ? ECO_DIM_AFTER_MS : profile->dim_after_ms;
+    uint32_t off_after_ms = eco_enabled ? ECO_OFF_AFTER_MS : profile->off_after_ms;
+    if (night_mode) {
+        if (dim_after_ms > NIGHT_DIM_AFTER_MS) dim_after_ms = NIGHT_DIM_AFTER_MS;
+        if (off_after_ms > NIGHT_OFF_AFTER_MS) off_after_ms = NIGHT_OFF_AFTER_MS;
+    }
     if (inactive_ms >= off_after_ms) {
         set_display_state(DISPLAY_OFF);
     }
@@ -892,7 +902,9 @@ void chronvs_system_ui_init(lv_obj_t *touch_surface,
     lv_obj_add_flag(clock_surface, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(clock_surface, clock_touch_event, LV_EVENT_ALL, NULL);
     lv_timer_create(power_timer_event, POWER_TIMER_PERIOD_MS, NULL);
-    set_display_state(DISPLAY_ACTIVE);
+    /* After a sleep-schedule timer wake the night is not over (or an alarm
+     * is near): keep the backlight off until a touch. */
+    set_display_state(chronvs_c3_board_timer_wake() ? DISPLAY_OFF : DISPLAY_ACTIVE);
 
     ESP_LOGI(TAG, "Touch controls ready: brightness %u%%, %s",
              selected_brightness, power_profiles[selected_profile].label);

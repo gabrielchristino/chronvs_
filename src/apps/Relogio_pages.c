@@ -3,6 +3,7 @@
 #include <string.h>
 #include "c3/phone_features.h"
 #include "services/Relogio_service.h"
+#include "ui/time_picker.h"
 #include "ui/Relogio_widgets.h"
 #include "ui/system_ui.h"
 #include "ui/Notas_font.h"
@@ -10,6 +11,7 @@
 
 typedef enum { LIST, HOUR, MINUTE, DAYS, DETAIL } alarm_view_t;
 static lv_obj_t *surface, *timer_text, *value_text, *arc, *error_text, *create_button;
+static chronvs_time_picker_t picker;
 static lv_obj_t *alarm_list;
 static chronvs_arc_list_t alarm_rows;
 static uint32_t shown_phone_alarm_revision;
@@ -39,8 +41,8 @@ static void open_alarm(lv_event_t *e) {
 static void next_step(lv_event_t *e) {
     (void)e;
     activity();
-    if (view == HOUR) { hour = lv_arc_get_value(arc); view = MINUTE; }
-    else if (view == MINUTE) { minute = lv_arc_get_value(arc); view = DAYS; }
+    if (view == HOUR) { hour = chronvs_time_picker_value(&picker); view = MINUTE; }
+    else if (view == MINUTE) { minute = chronvs_time_picker_value(&picker); view = DAYS; }
     else if (view == DAYS) {
         if (!chronvs_alarm_create(hour, minute, days)) {
             lv_label_set_text(error_text, "Falha ao salvar");
@@ -71,11 +73,6 @@ static void choose_day(lv_event_t *e) {
     else lv_obj_add_state(create_button, LV_STATE_DISABLED);
 }
 static void noop(lv_event_t *e) { (void)e; }
-static void arc_changed(lv_event_t *e) {
-    (void)e;
-    activity();
-    /* Text is coalesced by the app's 20 ms UI timer. */
-}
 static void title(const char *text) {
     lv_obj_t *label = chronvs_Relogio_label(surface, text, 44, &chronvs_Notas_font); /* Below the top clock. */
     lv_obj_set_style_text_color(label, lv_color_hex(0xF2B84B), 0);
@@ -174,19 +171,12 @@ static void rebuild(void) {
         if (full) lv_obj_add_state(new_row, LV_STATE_DISABLED);
         chronvs_arc_list_finish(&alarm_rows);
     } else if (view == HOUR || view == MINUTE) {
-        title(view == HOUR ? "Escolha a hora" : "Escolha o minuto");
-        arc = lv_arc_create(surface);
-        lv_obj_set_size(arc, CHRONVS_PX(260), CHRONVS_PX(260));
-        lv_obj_align(arc, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(82));
-        lv_arc_set_rotation(arc, 135);
-        lv_arc_set_bg_angles(arc, 0, 270);
-        lv_arc_set_range(arc, 0, view == HOUR ? 23 : 59);
-        lv_arc_set_value(arc, view == HOUR ? hour : minute);
-        chronvs_ui_style_arc(arc);
-        lv_obj_add_event_cb(arc, arc_changed, LV_EVENT_VALUE_CHANGED, NULL);
-        value_text = chronvs_Relogio_label(surface, "", 176, CHRONVS_FONT_48);
-        chronvs_Relogio_label(surface, view == HOUR ? "00 - 23" : "00 - 59", 238, CHRONVS_FONT_12);
-        chronvs_Relogio_label(surface, "Deslize para cima", 370, CHRONVS_FONT_12);
+        picker.hour = hour;
+        picker.minute = minute;
+        chronvs_time_picker_create(&picker, surface, view == HOUR ? "Escolha a hora" : "Escolha o minuto",
+                                   view == HOUR ? CHRONVS_PICK_HOUR : CHRONVS_PICK_MINUTE, 0, view == HOUR ? 23 : 59,
+                                   view == HOUR ? hour : minute);
+        arc = value_text = picker.value; /* arc: a picker step is open. */
     } else {
         if (view == DETAIL) {
             const chronvs_alarm_t *alarm = chronvs_alarm_get(selected);
@@ -229,7 +219,7 @@ void chronvs_Relogio_pages_show(unsigned next) {
 }
 bool chronvs_Relogio_pages_back(void) {
     if (page != 2 || view == LIST) return false;
-    if (view == MINUTE) { minute = lv_arc_get_value(arc); view = HOUR; }
+    if (view == MINUTE) { minute = chronvs_time_picker_value(&picker); view = HOUR; }
     else if (view == DAYS) view = MINUTE;
     else view = LIST;
     dirty = true;
@@ -238,22 +228,18 @@ bool chronvs_Relogio_pages_back(void) {
 bool chronvs_Relogio_pages_editing(void) { return page == 2 && view != LIST; }
 bool chronvs_Relogio_pages_can_swipe_vertical(lv_obj_t *target) {
     if (page != 2 || (view != HOUR && view != MINUTE && view != DAYS)) return false;
-    /* The hour/minute arc owns its drag. Vertical navigation starts on the
-     * surrounding surface so changing a value cannot also change the step. */
-    for (lv_obj_t *obj = target; obj; obj = lv_obj_get_parent(obj)) {
-        if (obj == arc) return false;
-    }
+    (void)target; /* The "-"/"+" circles take the vertical swipe too. */
     return true;
 }
 bool chronvs_Relogio_pages_vertical(int direction) {
     if (page != 2) return false;
     if (direction > 0) {
-        if (view == HOUR) { hour = lv_arc_get_value(arc); view = MINUTE; }
-        else if (view == MINUTE) { minute = lv_arc_get_value(arc); view = DAYS; }
+        if (view == HOUR) { hour = chronvs_time_picker_value(&picker); view = MINUTE; }
+        else if (view == MINUTE) { minute = chronvs_time_picker_value(&picker); view = DAYS; }
         else return false;
     } else {
         if (view == HOUR) view = LIST;
-        else if (view == MINUTE) { minute = lv_arc_get_value(arc); view = HOUR; }
+        else if (view == MINUTE) { minute = chronvs_time_picker_value(&picker); view = HOUR; }
         else if (view == DAYS) view = MINUTE;
         else return false;
     }
@@ -289,11 +275,5 @@ void chronvs_Relogio_pages_refresh(void) {
             previous_remaining = remaining;
             lv_label_set_text_fmt(timer_text, "%02u:%02u", remaining / 60, remaining % 60);
         }
-    }
-    if (arc && value_text) {
-        unsigned value = lv_arc_get_value(arc);
-        char text[16];
-        snprintf(text, sizeof(text), "%02u:%02u", view == HOUR ? value : hour, view == MINUTE ? value : minute);
-        if (strcmp(lv_label_get_text(value_text), text)) lv_label_set_text(value_text, text);
     }
 }

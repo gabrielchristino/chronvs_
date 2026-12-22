@@ -6,8 +6,11 @@
  *
  * Phone -> watch:
  *   GB({"t":"chronvs-contacts","c":[{"n":"NAME","p":"+5511..."},...]})  replaces the list
- *   GB({"t":"chronvs-cfg","light":50,"power":1})  light 0 (ECO), 35, 50, 75 or 100;
- *                                                  power 0 (15 s), 1 (30 s), 2 (always on)
+ *   GB({"t":"chronvs-cfg","light":50,"power":1,"sleep":1,"sleep_from":1380,"sleep_to":420})
+ *       light 0 (ECO), 35, 50, 75 or 100; power 0 (15 s), 1 (30 s), 2 (always on);
+ *       sleep schedule on (1) or off (0), bedtime and wake-up in minutes of the
+ *       day. Every field is optional; the watch sends the same message with all
+ *       of them after the hello and on every change made on it.
  *   GB({"t":"chronvs-note-get","slot":N})          asks for one note
  *   GB({"t":"chronvs-note","slot":N,"text":"..."}) writes one note ("" removes it)
  * Watch -> phone:
@@ -39,6 +42,8 @@ typedef enum {
 typedef struct {
     int8_t light; /* -1 unchanged, 0 ECO, 35, 50, 75, 100. */
     int8_t power; /* -1 unchanged, 0..2. */
+    int8_t sleep; /* -1 unchanged, 0 off, 1 on. */
+    int16_t sleep_from, sleep_to; /* -1 unchanged, 0..1439. */
 } chronvs_sync_config_t;
 
 /* Kind of a GB({...}) line, without copying anything. */

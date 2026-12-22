@@ -223,8 +223,12 @@ linhas:
 - **Hora pelo celular** (**Toque para sincronizar** ou o estado da
   conexão): conexão de até 1 min com o Gadgetbridge.
 - **Localizar celular**: **Tocar no celular** e **Parar toque**.
-- **Firmware** (a versão em uso): versão, data do build, partição e
-  **Atualiza pelo Gadgetbridge**.
+- **Firmware** (a versão em uso): versão, data do build e partição, a pílula
+  **Atualizar** e uma linha de estado (**Atualiza pelo Gadgetbridge**,
+  **Conectando ao celular...**, **Procurando...**, **Já está atualizado**,
+  **Celular sem internet**, **Baixando a versão nova...** etc.; veja
+  `docs/ota.md`). Enquanto procura, o Bluetooth fica aberto; arrastar para a
+  direita cancela.
 
 Arrastar para a direita volta um nível.
 

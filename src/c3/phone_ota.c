@@ -40,6 +40,17 @@ static const char *_Atomic error_reason;
 static _Atomic uint32_t total_bytes;
 static _Atomic int64_t failed_at_us;
 
+/* "Procurar atualização": state and when it changed. The phone answers
+ * "checking" at once; looking up and downloading takes up to about 40 s. */
+static const int64_t CHECK_CONNECT_US = 60000000, CHECK_ANSWER_US = 15000000, CHECK_RESULT_US = 90000000;
+static _Atomic int check_state;
+static _Atomic int64_t check_since_us;
+
+static void check_set(chronvs_phone_ota_check_t state) {
+    atomic_store(&check_since_us, esp_timer_get_time());
+    atomic_store(&check_state, state);
+}
+
 /* Main task. */
 static atomic_bool pending_verify, confirm_requested;
 static _Atomic int64_t restart_at_us;
@@ -122,7 +133,61 @@ void chronvs_phone_ota_receive(chronvs_ota_line_kind_t kind, const chronvs_ota_l
         case CHRONVS_OTA_LINE_ABORT:
             if (atomic_load(&active)) fail("cancelled by the phone");
             break;
+        case CHRONVS_OTA_LINE_STATE: {
+            const int state = atomic_load(&check_state);
+            if (state < CHRONVS_OTA_CHECK_CONNECTING || state > CHRONVS_OTA_CHECK_CHECKING) break;
+            static const chronvs_phone_ota_check_t states[] = {
+                [CHRONVS_OTA_ANSWER_CHECKING] = CHRONVS_OTA_CHECK_CHECKING,
+                [CHRONVS_OTA_ANSWER_LATEST] = CHRONVS_OTA_CHECK_LATEST,
+                [CHRONVS_OTA_ANSWER_ROLLED] = CHRONVS_OTA_CHECK_ROLLED,
+                [CHRONVS_OTA_ANSWER_OFFLINE] = CHRONVS_OTA_CHECK_OFFLINE,
+                [CHRONVS_OTA_ANSWER_FAILED] = CHRONVS_OTA_CHECK_FAILED,
+                [CHRONVS_OTA_ANSWER_SENDING] = CHRONVS_OTA_CHECK_SENDING,
+            };
+            check_set(states[line->answer]);
+            ESP_LOGI(TAG, "Update check: phone answered %d", (int)line->answer);
+            break;
+        }
         case CHRONVS_OTA_LINE_NONE: break;
+    }
+}
+
+void chronvs_phone_ota_check_start(void) {
+    const int state = atomic_load(&check_state);
+    if (state >= CHRONVS_OTA_CHECK_CONNECTING && state <= CHRONVS_OTA_CHECK_CHECKING) return;
+    check_set(CHRONVS_OTA_CHECK_CONNECTING);
+}
+
+void chronvs_phone_ota_check_cancel(void) { check_set(CHRONVS_OTA_CHECK_IDLE); }
+
+chronvs_phone_ota_check_t chronvs_phone_ota_check_state(void) {
+    const int state = atomic_load(&check_state);
+    const int64_t waited = esp_timer_get_time() - atomic_load(&check_since_us);
+    const bool late = (state == CHRONVS_OTA_CHECK_CONNECTING && waited > CHECK_CONNECT_US) ||
+        (state == CHRONVS_OTA_CHECK_ASKED && waited > CHECK_ANSWER_US) ||
+        (state == CHRONVS_OTA_CHECK_CHECKING && waited > CHECK_RESULT_US);
+    int expected = state;
+    if (late && atomic_compare_exchange_strong(&check_state, &expected, CHRONVS_OTA_CHECK_NO_ANSWER)) {
+        ESP_LOGW(TAG, "Update check: no answer (state %d)", state);
+        return CHRONVS_OTA_CHECK_NO_ANSWER;
+    }
+    return (chronvs_phone_ota_check_t)state;
+}
+
+bool chronvs_phone_ota_check_waiting(void) {
+    const chronvs_phone_ota_check_t state = chronvs_phone_ota_check_state();
+    /* SENDING: the phone is downloading; the update keeps the link after it starts. */
+    return (state >= CHRONVS_OTA_CHECK_CONNECTING && state <= CHRONVS_OTA_CHECK_CHECKING) ||
+        (state == CHRONVS_OTA_CHECK_SENDING &&
+         esp_timer_get_time() - atomic_load(&check_since_us) < CHECK_ANSWER_US);
+}
+
+void chronvs_phone_ota_send_check(uint16_t connection, bool (*write)(uint16_t connection, const char *line)) {
+    int expected = CHRONVS_OTA_CHECK_CONNECTING;
+    if (atomic_load(&check_state) != expected || !write(connection, CHRONVS_OTA_CHECK_LINE)) return;
+    if (atomic_compare_exchange_strong(&check_state, &expected, CHRONVS_OTA_CHECK_ASKED)) {
+        atomic_store(&check_since_us, esp_timer_get_time());
+        ESP_LOGI(TAG, "Update check: asked the phone");
     }
 }
 

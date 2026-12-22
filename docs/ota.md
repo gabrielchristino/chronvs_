@@ -39,6 +39,25 @@ O caminho normal é publicar uma release; o app faz o resto.
 A versão em uso aparece em **Ajustes → Firmware** no relógio e no cartão do
 relógio no app.
 
+Pelo relógio: em **Ajustes → Firmware**, toque em **Atualizar**. O relógio
+mantém o Bluetooth aberto e, depois do hello do app e da linha de versão,
+envia `{"t":"chronvs-ota","check":1}`. O app responde `checking` na hora e
+faz a mesma consulta forçada do gesto de sincronizar. O relógio mostra a
+resposta:
+
+| Resposta do app | No relógio |
+|---|---|
+| `checking` | Procurando... |
+| `latest` | Já está atualizado |
+| `rolled` | A versão nova falhou antes (o app não a reenvia) |
+| `offline` | Celular sem internet |
+| `failed` | Falha ao baixar |
+| `sending` | Baixando a versão nova... e depois a tela de progresso |
+
+Se o app não aparece em 60 s, não responde em 15 s ao pedido ou não dá o
+resultado em 90 s, o relógio mostra **O app não respondeu**. Sair da tela
+cancela a espera.
+
 Versões: a tag segue `vX.Y.Z`. Um build local depois da tag se apresenta
 como `v0.1.0-3-gabc1234-dirty` e só é substituído por uma release mais nova;
 um build sem nenhuma tag no histórico é substituído pela primeira release.
@@ -124,6 +143,8 @@ Linhas do protocolo do Gadgetbridge, como as fotos
 | relógio → celular | `{"t":"chronvs-ota","ok":1}` | Imagem válida (cabeçalho e SHA-256 do ESP-IDF). O relógio reinicia 1,5 s depois, ou até 3 s mais tarde, se ainda houver log a enviar. |
 | relógio → celular | `{"t":"chronvs-ota","err":"motivo"}` | Parou; o firmware atual continua. |
 | celular → relógio | `GB({"t":"chronvs-ota","abort":1})` | Desistência (erro ou 20 s sem resposta). |
+| relógio → celular | `{"t":"chronvs-ota","check":1}` | **Atualizar** no Ajustes: procurar release agora. |
+| celular → relógio | `GB({"t":"chronvs-ota","state":"latest"})` | Resposta: `checking`, `latest`, `rolled`, `offline`, `failed` ou `sending`. |
 | relógio → celular | `{"t":"chronvs-ver","v":"v0.1.0","fw":"DATA HORA","part":"ota_0"}` | Versão em uso (`git describe` do build ou a tag da release), data do build e partição, uma vez por conexão, depois da apresentação. |
 
 No relógio, `src/c3/phone_ota.c` grava com `esp_ota_write` no modo

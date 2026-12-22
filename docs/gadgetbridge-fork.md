@@ -80,7 +80,7 @@ acompanhando o upstream sem conflitos.
   Bangle.js.
 - Ao receber `chronvs-ver`, mostra a versão no cartão do relógio e pede ao
   `ChronvsFirmwareUpdater` a última release; se houver uma mais nova, envia
-  sozinho. O gesto de sincronizar (`onFetchRecordedData`) força a consulta.
+  sozinho. O gesto de sincronizar (`onFetchRecordedData`) força a consulta, assim como `{"t":"chronvs-ota","check":1}` do relógio, que recebe a resposta em `state`.
 - Sobrescreve `onInstallApp()`: envia o firmware por OTA. O
   `ChronvsCoordinator` declara `supportsFlashing` e devolve o
   `ChronvsInstallHandler`. Veja [ota.md](ota.md).

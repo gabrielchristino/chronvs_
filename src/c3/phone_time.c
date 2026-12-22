@@ -53,6 +53,8 @@ static atomic_bool subscribed, find_ack;
 static atomic_bool log_wanted;
 /* The fork said hello: send the build once (chronvs-ver). */
 static atomic_bool version_pending;
+/* The fork said hello on this connection: it understands chronvs-ota. */
+static atomic_bool fork_connected;
 static uint16_t notify_handle;
 static bool requested, received_time, window_manual, controls_visible;
 static int64_t next_window_us, next_live_attempt_us, next_command_attempt_us;
@@ -97,6 +99,7 @@ static void handle_line(const char *line) {
     if (chronvs_phone_hello_parse(line, &hello)) {
         log_wanted = hello.log;
         version_pending = true;
+        fork_connected = true;
         chronvs_phone_ota_confirm();
         ESP_LOGI(TAG, "Gadgetbridge Chronvs v%ld connected (log %s)", (long)hello.version,
                  hello.log ? "on" : "off");
@@ -194,6 +197,7 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
         connection_handle = event->connect.conn_handle;
         log_wanted = false;
         version_pending = false;
+        fork_connected = false;
         receiver.length = 0;
         receiver.overflow = false;
         if (status != CHRONVS_PHONE_SYNCED) status = CHRONVS_PHONE_CONNECTED;
@@ -217,6 +221,7 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
                      event->disconnect.reason, (esp_timer_get_time() - window_started_us) / 1000);
         else ESP_LOGI(TAG, "Bluetooth connection failed: status=%d", event->connect.status);
         subscribed = false;
+        fork_connected = false;
         connection_handle = BLE_HS_CONN_HANDLE_NONE;
         chronvs_phone_ota_link_lost();
         advertise();
@@ -268,6 +273,9 @@ static void send_pending(uint16_t connection, bool *request_weather) {
         if (chronvs_phone_ota_version_text(version, sizeof(version)) && send_line(connection, version))
             version_pending = false;
     }
+    /* The fork checks against the version it was just told. */
+    if (atomic_load(&fork_connected) && !atomic_load(&version_pending))
+        chronvs_phone_ota_send_check(connection, send_line);
     /* Commands, replies and SMS first; a refused line waits for the next turn. */
     if (!chronvs_phone_outbox_send(connection, send_line)) return;
     if (atomic_exchange(&find_ack, false)) {
@@ -455,7 +463,7 @@ void chronvs_c3_phone_time_poll(void) {
      * that show or send phone data keep it while on screen with the display on. */
     const bool foreground = ((controls_visible || phone_app_visible()) &&
                              !chronvs_system_ui_display_is_off()) ||
-        chronvs_c3_phone_call_active() || chronvs_phone_ota_active();
+        chronvs_c3_phone_call_active() || chronvs_phone_ota_active() || chronvs_phone_ota_check_waiting();
     if (foreground && !keep_link) next_live_attempt_us = now;
     keep_link = foreground;
     /* Without a valid time (after a power loss) the first window opens

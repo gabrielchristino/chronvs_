@@ -7,7 +7,7 @@
 
 chronvs_ota_line_kind_t chronvs_phone_ota_parse(const char *line, chronvs_ota_line_t *out) {
     if (strncmp(line, "GB({", 4) != 0) return CHRONVS_OTA_LINE_NONE;
-    chronvs_phone_span_t size = {0}, offset = {0}, data = {0};
+    chronvs_phone_span_t size = {0}, offset = {0}, data = {0}, state = {0};
     bool update = false, end = false, abort_update = false;
     const char *p = line + 4;
     chronvs_phone_span_t key, value;
@@ -21,9 +21,25 @@ chronvs_ota_line_kind_t chronvs_phone_ota_parse(const char *line, chronvs_ota_li
         else if (chronvs_phone_span_equal(key, "d")) data = value;
         else if (chronvs_phone_span_equal(key, "end")) end = true;
         else if (chronvs_phone_span_equal(key, "abort")) abort_update = true;
+        else if (chronvs_phone_span_equal(key, "state")) state = value;
     }
     if (field != CHRONVS_FIELD_END || !update) return CHRONVS_OTA_LINE_NONE;
     chronvs_ota_line_t result = {0};
+    if (state.start) {
+        static const char *const codes[] = {
+            [CHRONVS_OTA_ANSWER_CHECKING] = "\"checking\"", [CHRONVS_OTA_ANSWER_LATEST] = "\"latest\"",
+            [CHRONVS_OTA_ANSWER_ROLLED] = "\"rolled\"", [CHRONVS_OTA_ANSWER_OFFLINE] = "\"offline\"",
+            [CHRONVS_OTA_ANSWER_FAILED] = "\"failed\"", [CHRONVS_OTA_ANSWER_SENDING] = "\"sending\"",
+        };
+        for (unsigned i = 0; i < sizeof(codes) / sizeof(codes[0]); ++i) {
+            if (chronvs_phone_span_equal(state, codes[i])) {
+                result.answer = (chronvs_ota_answer_t)i;
+                *out = result;
+                return CHRONVS_OTA_LINE_STATE;
+            }
+        }
+        return CHRONVS_OTA_LINE_NONE;
+    }
     if (abort_update) {
         *out = result;
         return CHRONVS_OTA_LINE_ABORT;

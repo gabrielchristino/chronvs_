@@ -22,7 +22,7 @@ static chronvs_time_t setting;
 static unsigned field;
 static lv_obj_t *menu_page, *time_page, *about_page;
 static lv_obj_t *field_name, *field_value;
-static lv_obj_t *time_row, *phone_row;
+static lv_obj_t *time_row, *phone_row, *check_status;
 static chronvs_arc_list_t arc;
 static lv_timer_t *refresh_timer;
 
@@ -69,6 +69,20 @@ static void refresh(lv_timer_t *timer) {
         [CHRONVS_PHONE_ERROR] = "Falha na sincronização",
     };
     chronvs_arc_list_set_detail(phone_row, messages[chronvs_c3_phone_time_status()]);
+    static const char *const checks[] = {
+        [CHRONVS_OTA_CHECK_IDLE] = "Atualiza pelo Gadgetbridge",
+        [CHRONVS_OTA_CHECK_CONNECTING] = "Conectando ao celular...",
+        [CHRONVS_OTA_CHECK_ASKED] = "Procurando...",
+        [CHRONVS_OTA_CHECK_CHECKING] = "Procurando...",
+        [CHRONVS_OTA_CHECK_LATEST] = "Já está atualizado",
+        [CHRONVS_OTA_CHECK_ROLLED] = "A versão nova falhou antes",
+        [CHRONVS_OTA_CHECK_OFFLINE] = "Celular sem internet",
+        [CHRONVS_OTA_CHECK_FAILED] = "Falha ao baixar",
+        [CHRONVS_OTA_CHECK_SENDING] = "Baixando a versão nova...",
+        [CHRONVS_OTA_CHECK_NO_ANSWER] = "O app não respondeu",
+    };
+    const char *check = checks[chronvs_phone_ota_check_state()];
+    if (strcmp(lv_label_get_text(check_status), check)) lv_label_set_text(check_status, check);
 }
 
 static void show_page(lv_obj_t *page) {
@@ -87,6 +101,7 @@ static void show_settings(void) {
 
 static void hide_settings(void) {
     chronvs_c3_phone_time_cancel();
+    chronvs_phone_ota_check_cancel();
     lv_timer_pause(refresh_timer);
 }
 
@@ -113,8 +128,8 @@ static void row_clicked(lv_event_t *event) {
             break;
         case ROW_FIND: chronvs_app_open("find_phone"); break;
         case ROW_FIRMWARE:
-            hide_settings();
-            show_page(about_page);
+            chronvs_c3_phone_time_cancel();
+            show_page(about_page); /* The timer keeps the check status current. */
             break;
     }
 }
@@ -132,7 +147,18 @@ static void time_save(lv_event_t *event) {
 
 static chronvs_ui_app_input_t menu_input = {.back = settings_back};
 static chronvs_ui_app_input_t time_input = {.back = show_settings, .vertical = time_step};
-static chronvs_ui_app_input_t about_input = {.back = show_settings};
+static void about_back(void) {
+    chronvs_phone_ota_check_cancel();
+    show_settings();
+}
+
+static chronvs_ui_app_input_t about_input = {.back = about_back};
+
+static void check_update(lv_event_t *event) {
+    (void)event;
+    chronvs_phone_ota_check_start();
+    refresh(NULL);
+}
 
 static lv_obj_t *create_time(lv_obj_t *parent) {
     lv_obj_t *page = lv_obj_create(parent);
@@ -166,19 +192,16 @@ static lv_obj_t *create_about(lv_obj_t *parent) {
     chronvs_phone_ota_about(&about);
     lv_obj_t *page = lv_obj_create(parent);
     chronvs_Relogio_surface(page);
-    lv_obj_t *title = chronvs_Relogio_label(page, "Firmware", 92, &chronvs_Notas_font);
+    lv_obj_t *title = chronvs_Relogio_label(page, "Firmware", 74, &chronvs_Notas_font);
     lv_obj_set_style_text_color(title, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    chronvs_Relogio_text(page, about.version, 136, 300, CHRONVS_FONT_24, LV_LABEL_LONG_WRAP);
+    chronvs_Relogio_text(page, about.version, 112, 300, CHRONVS_FONT_24, LV_LABEL_LONG_WRAP);
     char date[16], text[48];
     build_date(about.date, date, sizeof(date));
-    snprintf(text, sizeof(text), "Compilado em %s, %.5s", date, about.time);
-    chronvs_Relogio_text(page, text, 214, 300, &chronvs_Notas_font, LV_LABEL_LONG_WRAP);
-    snprintf(text, sizeof(text), "Partição %s", about.partition);
-    lv_obj_t *slot = chronvs_Relogio_text(page, text, 252, 300, &chronvs_Notas_font, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_color(slot, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
-    lv_obj_t *note = chronvs_Relogio_text(page, "Atualiza pelo Gadgetbridge", 290, 300, &chronvs_Notas_font,
-                                          LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_color(note, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
+    snprintf(text, sizeof(text), "Compilado em %s, %.5s, %s", date, about.time, about.partition);
+    lv_obj_t *build = chronvs_Relogio_text(page, text, 178, 300, &chronvs_Notas_font, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(build, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
+    chronvs_Relogio_action(page, "Atualizar", 0, 262, CHRONVS_UI_ACTION_WIDTH, false, check_update, 0);
+    check_status = chronvs_Relogio_text(page, "", 318, 300, &chronvs_Notas_font, LV_LABEL_LONG_WRAP);
     chronvs_ui_app_input_bind(page, &about_input);
     return page;
 }

@@ -305,6 +305,14 @@ static void test_ota(void) {
     CHECK(line.offset == 1536 && line.data_end - line.data == 4 && !strncmp(line.data, "QUJD", 4));
     CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"end\":1})", &line) == CHRONVS_OTA_LINE_END);
     CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"abort\":1})", &line) == CHRONVS_OTA_LINE_ABORT);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"state\":\"latest\"})", &line) ==
+          CHRONVS_OTA_LINE_STATE);
+    CHECK(line.answer == CHRONVS_OTA_ANSWER_LATEST);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"state\":\"sending\"})", &line) ==
+          CHRONVS_OTA_LINE_STATE);
+    CHECK(line.answer == CHRONVS_OTA_ANSWER_SENDING);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"state\":\"later\"})", &line) ==
+          CHRONVS_OTA_LINE_NONE);
     CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"n\":0})", &line) == CHRONVS_OTA_LINE_NONE);
     CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"o\":-1,\"d\":\"QQ==\"})", &line) ==
           CHRONVS_OTA_LINE_NONE);

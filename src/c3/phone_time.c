@@ -254,7 +254,8 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
     } else if (event->type == BLE_GAP_EVENT_CONN_UPDATE) {
         struct ble_gap_conn_desc desc;
         if (!ble_gap_conn_find(event->conn_update.conn_handle, &desc))
-            ESP_LOGD(TAG, "Link parameters: status=%d interval=%u.%02u ms latency=%u timeout=%u ms",
+            ESP_LOG_LEVEL_LOCAL(KEEP_LINK_MODE ? ESP_LOG_INFO : ESP_LOG_DEBUG, TAG, /* Rare in keep mode. */
+                     "Link parameters: status=%d interval=%u.%02u ms latency=%u timeout=%u ms",
                      event->conn_update.status, desc.conn_itvl * 125 / 100, desc.conn_itvl * 125 % 100,
                      desc.conn_latency, desc.supervision_timeout * 10);
     } else if (event->type == BLE_GAP_EVENT_CONNECT || event->type == BLE_GAP_EVENT_DISCONNECT) {

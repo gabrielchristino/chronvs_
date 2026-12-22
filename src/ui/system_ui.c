@@ -883,7 +883,9 @@ static void power_timer_event(lv_timer_t *timer) {
     if (inactive_ms >= off_after_ms) {
         set_display_state(DISPLAY_OFF);
     }
-    else if (inactive_ms >= dim_after_ms) {
+    /* Only a lit display dims: one put to sleep early (a notification that
+     * woke it, chronvs_system_ui_display_sleep) must stay off. */
+    else if (inactive_ms >= dim_after_ms && display_state == DISPLAY_ACTIVE) {
         set_display_state(DISPLAY_DIMMED);
     }
 }

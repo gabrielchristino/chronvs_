@@ -5,6 +5,7 @@
 #include "services/Relogio_service.h"
 #include "ui/Relogio_widgets.h"
 #include "ui/system_ui.h"
+#include "ui/Notas_font.h"
 
 typedef enum { LIST, HOUR, MINUTE, DAYS, DETAIL } alarm_view_t;
 static lv_obj_t *surface, *timer_text, *value_text, *arc, *error_text, *create_button;
@@ -74,7 +75,7 @@ static void arc_changed(lv_event_t *e) {
     /* Text is coalesced by the app's 20 ms UI timer. */
 }
 static void title(const char *text) {
-    lv_obj_t *label = chronvs_Relogio_label(surface, text, 34, CHRONVS_FONT_24);
+    lv_obj_t *label = chronvs_Relogio_label(surface, text, 34, &chronvs_Notas_font);
     lv_obj_set_style_text_color(label, lv_color_hex(0xF2B84B), 0);
 }
 /* Days since 2000-01-01 (a Saturday) for a full year, month 1-12, day. */

@@ -61,14 +61,15 @@ static void refresh(lv_timer_t *timer) {
     else
         snprintf(text, sizeof(text), "Hora por acertar");
     chronvs_arc_list_set_detail(time_row, text);
+    /* At most 17 characters: longer details end in "..." on the arc list. */
     static const char *const messages[] = {
-        [CHRONVS_PHONE_IDLE] = "Toque para sincronizar",
-        [CHRONVS_PHONE_WAITING] = "Preparando Bluetooth...",
-        [CHRONVS_PHONE_SEARCHING] = "Procurando o celular...",
-        [CHRONVS_PHONE_CONNECTED] = "Aguardando a hora...",
+        [CHRONVS_PHONE_IDLE] = "Sincronizar agora",
+        [CHRONVS_PHONE_WAITING] = "Ligando o rádio...",
+        [CHRONVS_PHONE_SEARCHING] = "Procurando...",
+        [CHRONVS_PHONE_CONNECTED] = "Recebendo a hora",
         [CHRONVS_PHONE_SYNCED] = "Hora sincronizada",
         [CHRONVS_PHONE_EXPIRED] = "Tempo esgotado",
-        [CHRONVS_PHONE_ERROR] = "Falha na sincronização",
+        [CHRONVS_PHONE_ERROR] = "Falhou",
     };
     chronvs_arc_list_set_detail(phone_row, messages[chronvs_c3_phone_time_status()]);
     static const char *const checks[] = {

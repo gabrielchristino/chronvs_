@@ -49,6 +49,11 @@ arrastar de baixo para cima avança e de cima para baixo retorna; arrastar
 para a direita volta um nível. Não há botão Voltar no topo, setas que
 dupliquem gestos nem título que só repete o nome do app.
 
+Títulos de página (Cronômetro, Timer, Alarmes) usam `chronvs_Notas_font` em
+amarelo, que tem acentos; a Montserrat só cobre ASCII. Detalhes da lista em
+arco (como em Ajustes) têm até 17 caracteres, para caber numa linha; acima disso terminam
+em `...`.
+
 | Tela | Gesto | Resultado |
 | --- | --- | --- |
 | Mostrador | Arrastar da borda superior para baixo | Abre os acessos rápidos acompanhando o dedo; menos de 120 px cancela. |
@@ -124,8 +129,9 @@ tela apagada, não há renderização.
   Gadgetbridge Chronvs a cada conexão (`chronvs-phone`); o launcher continua
   no arraste para cima do mostrador. Silenciar exige que o app tenha acesso
   ao "Não perturbe" no Android.
-- **Clima** (à direita do celular) mostra ícone e temperatura do cache salvo,
-  ou `CLIMA` sem leitura; tocar abre o app.
+- **Clima** (à direita do celular), cheio como os demais, mostra o ícone e a
+  temperatura do cache salvo; sem leitura, sol com nuvem e `--°`. Tocar abre
+  o app.
 - **Brilho** (inferior esquerdo) alterna `35% → 50% → 75% → 100%` e
   desativa ECO. Mostra um sol vetorial e o nível sem `%`.
 - **Ajustes** (inferior direito, engrenagem) abre o app Ajustes.
@@ -219,9 +225,10 @@ locais e ponto claro marca eventos do celular. Eventos com horário mostram
 
 ## Clima
 
-Tela única com cidade, ícone, temperatura, condição, sensação, umidade,
-mínima e máxima, idade da leitura e a fonte (**Gadgetbridge**). Os dados
-vêm só do celular; sem leitura, aparece **Aguardando o celular**. Com o app
+Tela única, sem título, com cidade, ícone, temperatura, condição, sensação,
+umidade, mínima e máxima, idade da leitura e a fonte (**Gadgetbridge**). Os
+dados vêm só do celular; sem leitura, só `--°C`, **Sem dados** e
+**Aguardando o celular**, sem cidade nem fonte. Com o app
 na tela, a conexão Bluetooth fica mantida. Arrastar para a direita volta.
 Detalhes em [`weather.md`](weather.md).
 

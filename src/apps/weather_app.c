@@ -77,9 +77,9 @@ static void render(void) {
         set_text(condition,"Sem dados");
         set_text(apparent,""); set_text(humidity,""); set_text(range,"");
     }
-    set_text(location, snapshot.from_phone
-        ? (snapshot.location[0] ? snapshot.location : "Celular") : "São Paulo");
-    set_text(source, snapshot.from_phone ? "Gadgetbridge" : "Open-Meteo");
+    /* Weather comes only from Gadgetbridge since the firmware lost Wi-Fi. */
+    set_text(location, snapshot.valid ? (snapshot.location[0] ? snapshot.location : "Celular") : "");
+    set_text(source, snapshot.valid ? "Gadgetbridge" : "");
     shown_state = chronvs_weather_state();
     set_text(status, snapshot.valid ? "" : "Aguardando o celular");
     lv_obj_invalidate(symbol);
@@ -98,7 +98,7 @@ static void poll(lv_timer_t *timer) {
         chronvs_time_t time = {0};
         if (snapshot.valid) chronvs_Relogio_time(&time);
         chronvs_weather_age(&snapshot,chronvs_weather_local_epoch(&time),text,sizeof(text));
-        set_text(age,text);
+        set_text(age,snapshot.valid ? text : ""); /* "Sem dados" is the condition. */
         age_tick = lv_tick_get();
     }
     was_off = false;
@@ -111,9 +111,7 @@ static lv_obj_t *label(lv_obj_t *parent, const char *text, int y, int width, con
 static lv_obj_t *create(lv_obj_t *parent) {
     lv_obj_t *root = lv_obj_create(parent);
     chronvs_Relogio_surface(root);
-    lv_obj_t *title = label(root,"CLIMA",34,180,CHRONVS_FONT_24);
-    lv_obj_set_style_text_color(title,lv_color_hex(CHRONVS_UI_ACCENT),0);
-    location = label(root,"São Paulo",68,260,&chronvs_Notas_font);
+    location = label(root,"",60,260,&chronvs_Notas_font);
     symbol = lv_obj_create(root);
     lv_obj_remove_style_all(symbol);
     lv_obj_set_size(symbol, CHRONVS_PX(56), CHRONVS_PX(48));
@@ -127,7 +125,7 @@ static lv_obj_t *create(lv_obj_t *parent) {
     range = label(root,"",291,280,&chronvs_Notas_font);
     age = label(root,"Sem dados",324,270,&chronvs_Notas_font);
     status = label(root,"",349,240,&chronvs_Notas_font);
-    source = label(root,"Open-Meteo",380,165,CHRONVS_FONT_12);
+    source = label(root,"",380,165,CHRONVS_FONT_12);
     chronvs_ui_app_input_bind(root,&input);
     if (!refresh) refresh = lv_timer_create(poll,250,NULL); /* Kept across screens. */
     lv_timer_pause(refresh);

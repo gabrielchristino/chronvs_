@@ -13,6 +13,9 @@
 #include "core/app_manager.h"
 #include "ui/layout.h"
 #include "ui/icon_draw.h"
+#include "services/Notas_service.h"
+#include "services/Relogio_service.h"
+#include "services/weather_service.h"
 
 #define SIZE 240
 static lv_color_t frame[SIZE * SIZE];
@@ -69,6 +72,29 @@ static void save(const char *name) {
     fflush(stdout);
 }
 
+/* Simulated finger, read by LVGL every LV_INDEV_DEF_READ_PERIOD. */
+static lv_point_t finger;
+static bool finger_down;
+
+static void read_finger(lv_indev_drv_t *driver, lv_indev_data_t *data) {
+    (void)driver;
+    data->point = finger;
+    data->state = finger_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+/* Drags from (x0, y0) to (x1, y1) in steps of 20 ms, as the touch reports. */
+static void drag(int x0, int y0, int x1, int y1, int steps) {
+    finger = (lv_point_t){x0, y0};
+    finger_down = true;
+    run(60);
+    for (int i = 1; i <= steps; ++i) {
+        finger = (lv_point_t){x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps};
+        run(20);
+    }
+    finger_down = false;
+    run(400);
+}
+
 static lv_obj_t *find_scrollable(lv_obj_t *object) {
     for (uint32_t i = 0; i < lv_obj_get_child_cnt(object); ++i) {
         lv_obj_t *child = lv_obj_get_child(object, (int32_t)i);
@@ -122,6 +148,18 @@ int main(int argc, char **argv) {
     display.draw_buf = &buffer;
     lv_disp_drv_register(&display);
 
+    static lv_indev_drv_t touch;
+    lv_indev_drv_init(&touch);
+    touch.type = LV_INDEV_TYPE_POINTER;
+    touch.read_cb = read_finger;
+    lv_indev_drv_register(&touch);
+
+    chronvs_Relogio_init();
+    chronvs_Notas_init();
+    chronvs_weather_init();
+    const chronvs_time_t clock = {.second = 30, .minute = 9, .hour = 10, .day = 22, .weekday = 2,
+                                  .month = 12, .year = 26, .valid = true};
+    chronvs_Relogio_observe_time(&clock);
     chronvs_app_manager_init(lv_scr_act());
     if (!chronvs_apps_register_all() || !chronvs_app_open("watch")) {
         fprintf(stderr, "apps not registered\n");
@@ -129,6 +167,9 @@ int main(int argc, char **argv) {
     }
     run(600);
     save("watch");
+    drag(120, 4, 120, 200, 10);
+    save("quick_panel");
+    drag(120, 200, 120, 10, 10);
 
     chronvs_app_open("apps");
     run(600);

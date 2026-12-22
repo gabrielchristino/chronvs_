@@ -291,11 +291,11 @@ static void load_settings(void) {
 
 
 static void weather_symbol_draw(lv_event_t *event) {
-    if (!weather_snapshot.valid) return;
     lv_area_t bounds;
     lv_obj_get_coords(lv_event_get_target(event), &bounds);
     chronvs_ui_draw_weather_icon(lv_event_get_draw_ctx(event), &bounds,
-                                 chronvs_weather_icon(weather_snapshot.weather_code));
+                                 weather_snapshot.valid ? chronvs_weather_icon(weather_snapshot.weather_code)
+                                                        : WEATHER_PARTLY_CLOUDY);
 }
 
 static void update_weather_cache(void) {
@@ -308,14 +308,9 @@ static void update_weather_cache(void) {
         (!latest.valid || (latest.temperature_c == weather_snapshot.temperature_c &&
                            latest.weather_code == weather_snapshot.weather_code))) return;
     weather_snapshot = latest;
-    char text[16] = "CLIMA";
+    char text[16] = "--°";
     if (latest.valid) snprintf(text,sizeof(text),"%.0f°",latest.temperature_c);
     if (strcmp(lv_label_get_text(weather_label),text)) lv_label_set_text(weather_label,text);
-    lv_obj_set_style_text_font(weather_label,
-        latest.valid ? CHRONVS_UI_CONTROL_FONT : SHORTCUT_FONT,0);
-    lv_obj_align(weather_label, LV_ALIGN_CENTER, 0, CHRONVS_PX(latest.valid ? 17 : 0));
-    if (latest.valid) lv_obj_clear_flag(weather_symbol,LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(weather_symbol,LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(weather_symbol);
 }
 
@@ -713,7 +708,7 @@ static void create_quick_settings(void) {
     lv_obj_center(power_icon);
 
     weather_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[4].x,
-                                               chronvs_ui_hex_offsets[4].y - 72, false);
+                                               chronvs_ui_hex_offsets[4].y - 72, true);
     lv_obj_add_flag(weather_button,LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(weather_button,weather_event,LV_EVENT_CLICKED,NULL);
     weather_symbol = lv_obj_create(weather_button);
@@ -721,13 +716,12 @@ static void create_quick_settings(void) {
     lv_obj_set_size(weather_symbol, CHRONVS_PX(30), CHRONVS_PX(30));
     lv_obj_align(weather_symbol, LV_ALIGN_CENTER, 0, CHRONVS_PX(-12));
     lv_obj_clear_flag(weather_symbol,LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(weather_symbol,LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(weather_symbol,weather_symbol_draw,LV_EVENT_DRAW_MAIN,NULL);
     weather_label = lv_label_create(weather_button);
-    lv_label_set_text(weather_label,"CLIMA");
-    lv_obj_set_style_text_font(weather_label,SHORTCUT_FONT,0);
+    lv_label_set_text(weather_label,"--°");
+    lv_obj_set_style_text_font(weather_label,CHRONVS_UI_CONTROL_FONT,0);
     lv_obj_set_style_text_color(weather_label,lv_color_hex(COLOR_TEXT),0);
-    lv_obj_center(weather_label);
+    lv_obj_align(weather_label, LV_ALIGN_CENTER, 0, CHRONVS_PX(17));
 
     settings_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[6].x,
                                         chronvs_ui_hex_offsets[6].y - 72, true);

@@ -14,6 +14,7 @@
 #include "ui/Relogio_widgets.h"
 #include "services/Relogio_service.h"
 #include "ui/icon_draw.h"
+#include "ui/Notas_font.h"
 
 #define COLOR_PANEL       0x26302B
 #define COLOR_PANEL_EDGE  0x748173
@@ -168,8 +169,8 @@ static lv_obj_t *create_Relogio(lv_obj_t *parent) {
     chronvs_Relogio_surface(stopwatch_page);
 
     lv_obj_t *title = lv_label_create(stopwatch_page);
-    lv_label_set_text(title, "Cronometro");
-    lv_obj_set_style_text_font(title, CHRONVS_FONT_24, 0);
+    lv_label_set_text(title, "Cronômetro");
+    lv_obj_set_style_text_font(title, &chronvs_Notas_font, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(COLOR_ACCENT), 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(34));
 

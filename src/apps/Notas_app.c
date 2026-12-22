@@ -108,10 +108,6 @@ static void new_page(void) {
     page = lv_obj_create(root); lv_obj_remove_style_all(page);
     lv_obj_set_size(page, CHRONVS_SCREEN_SIZE, CHRONVS_SCREEN_SIZE);
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t *title = label(page, "Notas", 140, 34, 132);
-    lv_obj_set_style_text_font(title, CHRONVS_FONT_24, 0);
-    lv_obj_set_style_text_color(title, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
 }
 static bool save_note(void) {
     if (!editor_owned()) return !save_error;

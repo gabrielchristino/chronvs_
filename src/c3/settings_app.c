@@ -62,7 +62,7 @@ static void refresh(lv_timer_t *timer) {
     static const char *const messages[] = {
         [CHRONVS_PHONE_IDLE] = "Toque para sincronizar",
         [CHRONVS_PHONE_WAITING] = "Preparando Bluetooth...",
-        [CHRONVS_PHONE_SEARCHING] = "Bangle.js Chronvs",
+        [CHRONVS_PHONE_SEARCHING] = "Procurando o celular...",
         [CHRONVS_PHONE_CONNECTED] = "Aguardando a hora...",
         [CHRONVS_PHONE_SYNCED] = "Hora sincronizada",
         [CHRONVS_PHONE_EXPIRED] = "Tempo esgotado",

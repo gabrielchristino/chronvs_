@@ -55,9 +55,12 @@ acompanhando o upstream sem conflitos.
   de apps, atividade e treinos, frequência cardíaca, HRV, Sleep as Android,
   capturas de tela, dados em tempo real, busca de dados, GPS, navegação e
   alarmes. Assim o app não mostra telas que não funcionariam.
-- O relógio continua anunciando `Bangle.js Chronvs` (`src/c3/phone_time.c`).
-  Assim o Gadgetbridge oficial também o reconhece. Se o nome mudar para
-  `Chronvs`, o fork continua reconhecendo, mas o oficial deixa de reconhecer.
+- Desde 22/12/2026 o relógio anuncia `Tempus` (`src/c3/phone_time.c`), o
+  nome do relógio; o projeto e o firmware continuam como Chronvs. O fork
+  reconhece `Tempus*`, o antigo `Bangle.js Chronvs` e `Chronvs*`. O
+  Gadgetbridge oficial não reconhece mais o relógio num pareamento novo. Um
+  relógio já pareado reconecta pelo endereço, e o nome no cartão só muda ao
+  renomeá-lo no app ou parear de novo.
 
 ### ChronvsDeviceSupport
 

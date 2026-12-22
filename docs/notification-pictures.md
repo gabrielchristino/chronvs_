@@ -8,17 +8,16 @@ O fork **Gadgetbridge Chronvs** (pasta irmã `../chronvs-gadgetbridge`, branch
 
 Arquitetura, compilação e como evoluir o fork: [gadgetbridge-fork.md](gadgetbridge-fork.md).
 
-- `devices/chronvs/ChronvsCoordinator.java`: tipo de dispositivo **Chronvs**.
-  Reconhece `Bangle.js Chronvs` e `Chronvs*` antes do Bangle.js (prioridade
+- `devices/chronvs/ChronvsCoordinator.java`: tipo de dispositivo **Tempus**.
+  Reconhece `Tempus*`, `Bangle.js Chronvs` e `Chronvs*` antes do Bangle.js (prioridade
   −1) e desliga recursos do Espruino que o relógio não tem (apps, atividade,
   frequência cardíaca, alarmes, GPS, navegação, capturas de tela).
 - `service/devices/chronvs/ChronvsDeviceSupport.java`: herda o suporte
   Bangle.js. Depois da linha `notify`, envia a foto que o Gadgetbridge já
   extrai em `NotificationSpec.getPicturePath()`.
 - Sabor `chronvs` (`assembleChronvsDebug`): `applicationId` com sufixo
-  `.chronvs` e provider próprio, para instalar ao lado do app oficial. O
-  relógio continua anunciando `Bangle.js Chronvs`, então o Gadgetbridge
-  oficial ainda funciona, sem fotos.
+  `.chronvs` e provider próprio, para instalar ao lado do app oficial. Desde
+  22/12/2026 o relógio anuncia `Tempus`, e só o fork o reconhece.
 
 ## Protocolo
 

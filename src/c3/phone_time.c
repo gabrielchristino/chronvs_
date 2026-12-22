@@ -35,7 +35,9 @@
 #include "ui/system_ui.h"
 
 static const char *TAG = "chronvs_phone";
-static const char name[] = "Bangle.js Chronvs";
+/* Advertised name: the Gadgetbridge Chronvs fork claims "Tempus" (and the
+ * older "Bangle.js Chronvs"); stock Gadgetbridge no longer recognizes it. */
+static const char name[] = "Tempus";
 static const ble_uuid128_t uart_service = BLE_UUID128_INIT(
     0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0, 0x93, 0xf3, 0xa3, 0xb5, 0x01, 0x00, 0x40, 0x6e);
 static const ble_uuid128_t uart_receive = BLE_UUID128_INIT(
@@ -283,8 +285,8 @@ static void send_pending(uint16_t connection, bool *request_weather) {
         char message[100];
         if (!ble_gap_conn_rssi(connection, &rssi))
             snprintf(message, sizeof(message),
-                "{\"t\":\"info\",\"msg\":\"Chronvs ao alcance (%d dBm)\"}\r\n", (int)rssi);
-        else snprintf(message, sizeof(message), "{\"t\":\"info\",\"msg\":\"Chronvs ao alcance\"}\r\n");
+                "{\"t\":\"info\",\"msg\":\"Tempus ao alcance (%d dBm)\"}\r\n", (int)rssi);
+        else snprintf(message, sizeof(message), "{\"t\":\"info\",\"msg\":\"Tempus ao alcance\"}\r\n");
         if (!send_line(connection, message)) find_ack = true;
     }
     if (*request_weather && send_line(connection, "{\"t\":\"weather\",\"v\":1}\r\n"))

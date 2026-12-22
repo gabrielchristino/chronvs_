@@ -2,8 +2,9 @@
 
 Relógio pessoal com firmware próprio para a **ESP32-2424S012C-I**: ESP32-C3,
 tela redonda GC9A01 de 240 × 240 com touch CST816D, ESP-IDF 5.3.1 e
-LVGL 8.3.11. Conversa com o celular Android pelo Gadgetbridge, no perfil
-Bangle.js.
+LVGL 8.3.11. O relógio se chama **Tempus** (o nome no Bluetooth e na
+caixa). Conversa com o celular Android pelo fork Gadgetbridge Chronvs, com o
+protocolo Bangle.js.
 
 ## O que tem
 

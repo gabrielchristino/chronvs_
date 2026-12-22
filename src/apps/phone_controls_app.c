@@ -123,7 +123,7 @@ void chronvs_phone_locator_poll(void) {
     const bool visible = chronvs_phone_find_requested();
     if (visible && !locator) {
         locator = lv_label_create(lv_layer_top());
-        lv_label_set_text(locator, "Localizando Chronvs");
+        lv_label_set_text(locator, "Localizando Tempus");
         lv_obj_set_style_text_font(locator, &chronvs_Notas_font, 0);
         lv_obj_set_style_text_color(locator, lv_color_hex(CHRONVS_UI_ACCENT), 0);
         lv_obj_set_style_bg_color(locator, lv_color_hex(CHRONVS_UI_PANEL), 0);

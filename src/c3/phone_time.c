@@ -5,6 +5,10 @@
  * features; the main task applies them in chronvs_c3_phone_time_poll().
  * Measurements and Android setup: docs/esp32-2424s012c.md. */
 #include "c3/phone_time.h"
+#include <time.h>
+#include "c3/sleep_plan.h"
+#include "esp_sleep.h"
+#include "esp_attr.h"
 #include "c3/board.h"
 #include "c3/sleep_schedule.h"
 
@@ -86,6 +90,32 @@ static int64_t connect_delay_total_ms;
 #define CHRONVS_PHONE_PERIOD_MS 180000
 #endif
 static const int64_t PERIOD_US = CHRONVS_PHONE_PERIOD_MS * 1000LL;
+
+/* The window schedule in wall-clock seconds, in RTC memory: a deep-sleep
+ * wake (ECO, a touch at night) restarts the firmware, and without it every
+ * touch would push the next window three minutes away. */
+#define SCHEDULE_MAGIC 0x57494E31u /* "WIN1" */
+static RTC_NOINIT_ATTR struct { uint32_t magic, last, next; } schedule;
+
+static void schedule_next(int64_t now_us, int64_t at_us) {
+    const time_t wall = time(NULL);
+    if (!chronvs_c3_time_valid()) return;
+    schedule.next = (uint32_t)(wall + (at_us - now_us) / 1000000LL);
+    schedule.magic = SCHEDULE_MAGIC;
+}
+
+static void schedule_opened(void) {
+    if (!chronvs_c3_time_valid()) return;
+    schedule.last = (uint32_t)time(NULL);
+    schedule.next = schedule.last + CHRONVS_PHONE_PERIOD_MS / 1000;
+    schedule.magic = SCHEDULE_MAGIC;
+}
+
+int32_t chronvs_c3_phone_time_seconds_to_window(void) {
+    if (!next_window_us) return CHRONVS_PHONE_PERIOD_MS / 1000;
+    const int64_t left = (next_window_us - esp_timer_get_time()) / 1000000LL;
+    return left < 0 ? 0 : (int32_t)left;
+}
 /* Internal heap needed before starting NimBLE (see chronvs_c3_phone_time_poll). */
 enum { BLE_MIN_FREE_BYTES = 46000, BLE_MIN_BLOCK_BYTES = 20000 };
 static int64_t memory_retry_us;
@@ -492,10 +522,23 @@ void chronvs_c3_phone_time_poll(void) {
      * right after boot: the phone is the only clock source. */
     if (!next_window_us) {
         const bool clock_valid = chronvs_c3_time_valid();
-        /* A deep-sleep timer wake (ECO, the end of the night) is the moment to
-         * talk to the phone: the nap already waited for this window. */
-        const bool woke = chronvs_c3_board_timer_wake();
-        next_window_us = now + (clock_valid && !woke ? PERIOD_US : 5000000LL);
+        const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+        const bool slept = cause == ESP_SLEEP_WAKEUP_TIMER || cause == ESP_SLEEP_WAKEUP_GPIO;
+        if (!clock_valid) {
+            next_window_us = now + 5000000LL;
+        } else if (slept && schedule.magic == SCHEDULE_MAGIC) {
+            uint8_t light, power;
+            chronvs_system_ui_settings(&light, &power);
+            const int64_t wall = time(NULL);
+            const uint32_t delay = chronvs_sleep_window_delay(
+                wall - schedule.last, (int64_t)schedule.next - wall, cause == ESP_SLEEP_WAKEUP_TIMER,
+                cause == ESP_SLEEP_WAKEUP_GPIO && light == 0 && !chronvs_sleep_night());
+            next_window_us = now + delay * 1000000LL;
+            ESP_LOGI(TAG, "Woke from deep sleep: Bluetooth window in %u s", (unsigned)delay);
+        } else {
+            next_window_us = now + PERIOD_US;
+        }
+        schedule_next(now, next_window_us);
         if (!clock_valid) ESP_LOGI(TAG, "Clock not set: first Bluetooth window in 5 s");
     }
     if (running) return;
@@ -505,6 +548,7 @@ void chronvs_c3_phone_time_poll(void) {
      * with the display off (no notification may wake it). */
     if (periodic && chronvs_sleep_night() && chronvs_system_ui_display_is_off()) {
         next_window_us = now + PERIOD_US;
+        schedule_next(now, next_window_us);
         periodic = false;
     }
     if ((!requested && !queued && !periodic && !(foreground && now >= next_live_attempt_us)) ||
@@ -524,6 +568,7 @@ void chronvs_c3_phone_time_poll(void) {
     const unsigned kind = requested ? SESSION_MANUAL : periodic ? SESSION_PERIODIC :
         foreground ? SESSION_CONTROLS : SESSION_COMMAND;
     next_window_us = now + PERIOD_US;
+    schedule_opened();
     /* A lost link may retry promptly; a phone that cannot connect gets a
      * pause between its bounded discovery windows. */
     next_live_attempt_us = now + 20000000LL;

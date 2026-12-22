@@ -23,8 +23,15 @@ uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event) {
     return target >= CHRONVS_SLEEP_MIN_S ? (uint32_t)target : 0;
 }
 
-uint32_t chronvs_sleep_eco_duration(int64_t next_event) {
-    int64_t target = CHRONVS_ECO_PERIOD_S;
+uint32_t chronvs_sleep_window_delay(int64_t since_last, int64_t to_next, bool timer_wake, bool touch_in_eco) {
+    if (timer_wake) return 5;
+    if (touch_in_eco && since_last >= CHRONVS_ECO_FRESH_S) return 2;
+    if (to_next < 5) return 5;
+    return to_next > CHRONVS_ECO_PERIOD_S ? CHRONVS_ECO_PERIOD_S : (uint32_t)to_next;
+}
+
+uint32_t chronvs_sleep_eco_duration(int64_t to_window, int64_t next_event) {
+    int64_t target = to_window > CHRONVS_ECO_PERIOD_S ? CHRONVS_ECO_PERIOD_S : to_window;
     if (next_event >= 0 && next_event - CHRONVS_SLEEP_EARLY_S < target) target = next_event - CHRONVS_SLEEP_EARLY_S;
     return target >= CHRONVS_ECO_MIN_S ? (uint32_t)target : 0;
 }

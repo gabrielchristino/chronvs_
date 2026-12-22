@@ -26,7 +26,14 @@ uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event);
  * boot, stay awake with the display off. */
 #define CHRONVS_ECO_PERIOD_S 180
 #define CHRONVS_ECO_MIN_S 30
-uint32_t chronvs_sleep_eco_duration(int64_t next_event);
+uint32_t chronvs_sleep_eco_duration(int64_t to_window, int64_t next_event);
+/* Seconds until the first Bluetooth window after a deep-sleep wake, from
+ * the schedule kept in RTC memory: right away after the timer (the nap waited
+ * for it); soon after a touch in ECO when the last window is older than
+ * CHRONVS_ECO_FRESH_S, so a glance brings what the phone holds; otherwise the
+ * time left, so touches never postpone a window. */
+#define CHRONVS_ECO_FRESH_S 60
+uint32_t chronvs_sleep_window_delay(int64_t since_last, int64_t to_next, bool timer_wake, bool touch_in_eco);
 /* 32-bit NVS form: bit 22 enabled, bits 11..21 start, bits 0..10 end. */
 uint32_t chronvs_sleep_plan_pack(const chronvs_sleep_plan_t *plan);
 bool chronvs_sleep_plan_unpack(uint32_t value, chronvs_sleep_plan_t *plan);

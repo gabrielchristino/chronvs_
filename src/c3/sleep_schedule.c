@@ -88,7 +88,12 @@ void chronvs_sleep_init(void) {
 
 chronvs_sleep_plan_t chronvs_sleep_get(void) { return plan; }
 uint32_t chronvs_sleep_serial(void) { return serial; }
-bool chronvs_sleep_night(void) { return night; }
+/* Fresh, not the value of the last poll: phone_time asks it at boot before
+ * the first poll. */
+bool chronvs_sleep_night(void) {
+    chronvs_time_t now;
+    return chronvs_Relogio_time(&now) && chronvs_sleep_in_window(&plan, now.hour * 60u + now.minute);
+}
 
 bool chronvs_sleep_set(const chronvs_sleep_plan_t *value) {
     if (!chronvs_sleep_plan_valid(value)) return false;
@@ -132,7 +137,7 @@ void chronvs_sleep_poll(void) {
     const uint32_t seconds = night
         ? chronvs_sleep_duration(chronvs_sleep_seconds_to_end(&plan, now.hour * 60u + now.minute, now.second),
                                  chronvs_Relogio_next_event())
-        : chronvs_sleep_eco_duration(chronvs_Relogio_next_event());
+        : chronvs_sleep_eco_duration(chronvs_c3_phone_time_seconds_to_window(), chronvs_Relogio_next_event());
     if (!seconds) return; /* An alarm or the morning is minutes away: wait awake, display off. */
     ESP_LOGI(TAG, "Deep sleep for %u s (%s)", (unsigned)seconds, night ? "night" : "ECO");
     /* Leave apps through on_hide so edits are saved, as "Desligar" does. */

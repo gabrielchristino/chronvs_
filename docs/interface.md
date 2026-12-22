@@ -173,7 +173,9 @@ o relógio entra no repouso profundo por 3 min, ou até 90 s antes de um
 alarme ou lembrete mais próximo. Ao acordar pelo temporizador, a tela segue
 apagada e a janela Bluetooth abre em 5 s; notificações acendem a tela como de
 costume, e sem novidades ele volta a dormir. Um toque acorda na hora (o boot
-leva cerca de 0,7 s), mas não antecipa a conexão. As notificações ficam na
+leva cerca de 0,7 s) e, se a última conexão tiver mais de 1 min, conecta em
+2 s para trazer o que estiver no celular; senão, mantém a agenda. Toques nunca
+adiam a próxima conexão: a agenda fica na memória do RTC. As notificações ficam na
 memória do RTC e sobrevivem ao repouso; chamadas podem chegar com até 3 min
 de atraso. As mesmas condições do horário de sono impedem o repouso.
 

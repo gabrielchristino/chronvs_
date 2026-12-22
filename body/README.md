@@ -20,6 +20,6 @@ validam dimensões ou tolerâncias mecânicas.
 
 ## Berço para a ESP32‑2424S012C
 
-[`berco-2424s012c/`](berco-2424s012c/README.md) tem o berço de pulso que envolve
-a carcaça preta de fábrica da placa e guarda a bateria embaixo dela. A pasta
+[`berco-2424s012c/`](berco-2424s012c/README.md) tem a caixa de pulso para a placa
+sem a carcaça preta de fábrica, com a bateria embaixo e pulseira estilo Apple Watch. A pasta
 inclui as peças de teste e o gerador paramétrico em Blender.

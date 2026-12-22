@@ -168,6 +168,15 @@ volta ao painel). Confirmar põe a tela e o C3 em repouso profundo; o toque
 o acorda enquanto o IP5306 mantiver a alimentação. Alarmes, timers e
 janelas Bluetooth ficam inativos durante o repouso.
 
+**ECO** também dorme: quando a tela apaga (15 s) e nada está em andamento,
+o relógio entra no repouso profundo por 3 min, ou até 90 s antes de um
+alarme ou lembrete mais próximo. Ao acordar pelo temporizador, a tela segue
+apagada e a janela Bluetooth abre em 5 s; notificações acendem a tela como de
+costume, e sem novidades ele volta a dormir. Um toque acorda na hora (o boot
+leva cerca de 0,7 s), mas não antecipa a conexão. As notificações ficam na
+memória do RTC e sobrevivem ao repouso; chamadas podem chegar com até 3 min
+de atraso. As mesmas condições do horário de sono impedem o repouso.
+
 **Horário de sono** (Ajustes > Sono ou o app Gadgetbridge Chronvs): dentro
 da janela, por exemplo 23:00 às 07:00, a tela reduz o brilho após 8 s e apaga
 após 15 s em qualquer perfil, e nenhuma janela Bluetooth periódica abre, então

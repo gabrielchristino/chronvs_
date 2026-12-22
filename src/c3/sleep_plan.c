@@ -23,6 +23,12 @@ uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event) {
     return target >= CHRONVS_SLEEP_MIN_S ? (uint32_t)target : 0;
 }
 
+uint32_t chronvs_sleep_eco_duration(int64_t next_event) {
+    int64_t target = CHRONVS_ECO_PERIOD_S;
+    if (next_event >= 0 && next_event - CHRONVS_SLEEP_EARLY_S < target) target = next_event - CHRONVS_SLEEP_EARLY_S;
+    return target >= CHRONVS_ECO_MIN_S ? (uint32_t)target : 0;
+}
+
 uint32_t chronvs_sleep_plan_pack(const chronvs_sleep_plan_t *plan) {
     return (plan->enabled ? 1u << 22 : 0) | ((uint32_t)(plan->start & 0x7FF) << 11) | (plan->end & 0x7FF);
 }

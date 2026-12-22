@@ -27,6 +27,12 @@ int main(void) {
     assert(chronvs_sleep_duration(20000, 200) == 0);
     assert(chronvs_sleep_duration(100, -1) == 0);
 
+    /* ECO: the next Bluetooth window, or 90 s before a closer event. */
+    assert(chronvs_sleep_eco_duration(-1) == CHRONVS_ECO_PERIOD_S);
+    assert(chronvs_sleep_eco_duration(3600) == CHRONVS_ECO_PERIOD_S);
+    assert(chronvs_sleep_eco_duration(200) == 200 - CHRONVS_SLEEP_EARLY_S);
+    assert(chronvs_sleep_eco_duration(100) == 0);
+
     chronvs_sleep_plan_t back;
     assert(chronvs_sleep_plan_unpack(chronvs_sleep_plan_pack(&night), &back));
     assert(back.enabled && back.start == night.start && back.end == night.end);

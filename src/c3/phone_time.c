@@ -5,6 +5,7 @@
  * features; the main task applies them in chronvs_c3_phone_time_poll().
  * Measurements and Android setup: docs/esp32-2424s012c.md. */
 #include "c3/phone_time.h"
+#include "c3/board.h"
 #include "c3/sleep_schedule.h"
 
 #include <stdatomic.h>
@@ -491,7 +492,10 @@ void chronvs_c3_phone_time_poll(void) {
      * right after boot: the phone is the only clock source. */
     if (!next_window_us) {
         const bool clock_valid = chronvs_c3_time_valid();
-        next_window_us = now + (clock_valid ? PERIOD_US : 5000000LL);
+        /* A deep-sleep timer wake (ECO, the end of the night) is the moment to
+         * talk to the phone: the nap already waited for this window. */
+        const bool woke = chronvs_c3_board_timer_wake();
+        next_window_us = now + (clock_valid && !woke ? PERIOD_US : 5000000LL);
         if (!clock_valid) ESP_LOGI(TAG, "Clock not set: first Bluetooth window in 5 s");
     }
     if (running) return;

@@ -27,6 +27,7 @@
 #include "ui/system_ui.h"
 #include "ui/top_clock.h"
 #include "c3/sleep_schedule.h"
+#include "services/phone_notifications.h"
 
 /* Peak use of the LVGL heap (LV_MEM_SIZE in c3/lv_conf.h), logged when it
  * grows, to size the heap against the internal RAM the BLE stack needs. */
@@ -72,6 +73,7 @@ void app_main(void) {
     chronvs_weather_init();
     chronvs_c3_time_init();
     chronvs_sleep_init();
+    chronvs_phone_notifications_init(); /* Kept across deep sleep. */
     chronvs_app_manager_init(lv_scr_act());
     if (!chronvs_apps_register_all() || !chronvs_app_open("watch")) {
         ESP_LOGE("chronvs", "Could not start the watch");

@@ -21,6 +21,12 @@ uint32_t chronvs_sleep_seconds_to_end(const chronvs_sleep_plan_t *plan, unsigned
 #define CHRONVS_SLEEP_EARLY_S 90
 #define CHRONVS_SLEEP_MIN_S 180
 uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event);
+/* ECO: sleep until the next Bluetooth window, or CHRONVS_SLEEP_EARLY_S before
+ * the next event when it comes first. 0 below CHRONVS_ECO_MIN_S: not worth a
+ * boot, stay awake with the display off. */
+#define CHRONVS_ECO_PERIOD_S 180
+#define CHRONVS_ECO_MIN_S 30
+uint32_t chronvs_sleep_eco_duration(int64_t next_event);
 /* 32-bit NVS form: bit 22 enabled, bits 11..21 start, bits 0..10 end. */
 uint32_t chronvs_sleep_plan_pack(const chronvs_sleep_plan_t *plan);
 bool chronvs_sleep_plan_unpack(uint32_t value, chronvs_sleep_plan_t *plan);

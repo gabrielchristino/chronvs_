@@ -13,6 +13,7 @@
 #include "esp_sleep.h"
 #include "nvs.h"
 #include "services/Relogio_service.h"
+#include "services/phone_notifications.h"
 #include "ui/system_ui.h"
 
 static const char *TAG = "chronvs_sleep";
@@ -50,13 +51,11 @@ static void report_history(void) {
     }
     if (!history.count) return;
     sleep_record_t *last = &history.records[(history.count - 1) % HISTORY];
-    if (!last->cause) { /* This boot ends the last sleep. */
-        const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
-        last->cause = cause == ESP_SLEEP_WAKEUP_TIMER ? 1 : cause == ESP_SLEEP_WAKEUP_GPIO ? 2 : 3;
-        last->woke = (uint32_t)time(NULL);
-    }
-    const esp_sleep_wakeup_cause_t woke_by = esp_sleep_get_wakeup_cause();
-    if (woke_by != ESP_SLEEP_WAKEUP_TIMER && woke_by != ESP_SLEEP_WAKEUP_GPIO) return; /* Not after a sleep. */
+    /* Only the boot that ends a night sleep writes the history (not ECO naps). */
+    if (last->cause) return;
+    const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+    last->cause = cause == ESP_SLEEP_WAKEUP_TIMER ? 1 : cause == ESP_SLEEP_WAKEUP_GPIO ? 2 : 3;
+    last->woke = (uint32_t)time(NULL);
     static const char *const causes[] = {"?", "timer", "touch", "reset"};
     const uint32_t first = history.count > HISTORY ? history.count - HISTORY : 0;
     for (uint32_t i = first; i < history.count; ++i) {
@@ -121,18 +120,25 @@ void chronvs_sleep_poll(void) {
         chronvs_system_ui_set_night(night);
         ESP_LOGI(TAG, "Night %s", night ? "started" : "ended");
     }
+    uint8_t light, power;
+    chronvs_system_ui_settings(&light, &power);
+    const bool eco = light == 0;
     /* Sleep only when nothing would be lost or cut short. */
-    if (!night || !chronvs_system_ui_display_is_off() || chronvs_Relogio_busy() ||
+    if ((!night && !eco) || !chronvs_system_ui_display_is_off() || chronvs_Relogio_busy() ||
         chronvs_c3_phone_time_active() || chronvs_c3_phone_call_active() || chronvs_phone_ota_active())
         return;
-    const uint32_t seconds = chronvs_sleep_duration(
-        chronvs_sleep_seconds_to_end(&plan, now.hour * 60u + now.minute, now.second),
-        chronvs_Relogio_next_event());
+    /* At night until the morning (no Bluetooth); in ECO until the next
+     * Bluetooth window, which opens right after the timer wake. */
+    const uint32_t seconds = night
+        ? chronvs_sleep_duration(chronvs_sleep_seconds_to_end(&plan, now.hour * 60u + now.minute, now.second),
+                                 chronvs_Relogio_next_event())
+        : chronvs_sleep_eco_duration(chronvs_Relogio_next_event());
     if (!seconds) return; /* An alarm or the morning is minutes away: wait awake, display off. */
-    ESP_LOGI(TAG, "Deep sleep for %u s", (unsigned)seconds);
+    ESP_LOGI(TAG, "Deep sleep for %u s (%s)", (unsigned)seconds, night ? "night" : "ECO");
     /* Leave apps through on_hide so edits are saved, as "Desligar" does. */
     const char *active = chronvs_app_active_id();
     if (active && strcmp(active, "watch")) chronvs_app_open("watch");
-    record_sleep(seconds);
+    if (night) record_sleep(seconds); /* ECO naps would push the night out of the history. */
+    chronvs_phone_notifications_keep();
     chronvs_c3_board_sleep_for(seconds);
 }

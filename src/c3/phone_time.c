@@ -253,11 +253,13 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
                  (esp_timer_get_time() - window_started_us) / 1000);
     } else if (event->type == BLE_GAP_EVENT_CONN_UPDATE) {
         struct ble_gap_conn_desc desc;
-        if (!ble_gap_conn_find(event->conn_update.conn_handle, &desc))
-            ESP_LOG_LEVEL_LOCAL(KEEP_LINK_MODE ? ESP_LOG_INFO : ESP_LOG_DEBUG, TAG, /* Rare in keep mode. */
-                     "Link parameters: status=%d interval=%u.%02u ms latency=%u timeout=%u ms",
-                     event->conn_update.status, desc.conn_itvl * 125 / 100, desc.conn_itvl * 125 % 100,
-                     desc.conn_latency, desc.supervision_timeout * 10);
+        if (!ble_gap_conn_find(event->conn_update.conn_handle, &desc)) {
+#define LINK_FORMAT "Link parameters: status=%d interval=%u.%02u ms latency=%u timeout=%u ms"
+#define LINK_ARGS event->conn_update.status, desc.conn_itvl * 125 / 100, desc.conn_itvl * 125 % 100, \
+                  desc.conn_latency, desc.supervision_timeout * 10
+            if (KEEP_LINK_MODE) ESP_LOGI(TAG, LINK_FORMAT, LINK_ARGS); /* Rare in keep mode. */
+            else ESP_LOGD(TAG, LINK_FORMAT, LINK_ARGS);
+        }
     } else if (event->type == BLE_GAP_EVENT_CONNECT || event->type == BLE_GAP_EVENT_DISCONNECT) {
         if (event->type == BLE_GAP_EVENT_DISCONNECT)
             ESP_LOGI(TAG, "Bluetooth peer disconnected: reason=0x%03x after %lld ms",

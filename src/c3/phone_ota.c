@@ -168,6 +168,12 @@ void chronvs_phone_ota_send(uint16_t connection, chronvs_phone_ota_write_t write
         atomic_store(&restart_at_us, esp_timer_get_time() + RESTART_DELAY_US);
 }
 
+void chronvs_phone_ota_about(chronvs_phone_ota_about_t *out) {
+    const esp_app_desc_t *app = esp_app_get_description();
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    *out = (chronvs_phone_ota_about_t){app->version, app->date, app->time, running ? running->label : "?"};
+}
+
 size_t chronvs_phone_ota_version_text(char *out, size_t capacity) {
     const esp_app_desc_t *app = esp_app_get_description();
     const esp_partition_t *running = esp_ota_get_running_partition();

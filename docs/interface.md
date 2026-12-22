@@ -213,11 +213,20 @@ algarismos significativos.
 
 ## Ajustes
 
-Lista com **Data e hora** (hora, minutos, dia, mês e ano por deslizes
-verticais, **−**/**+** e **Salvar**; fuso São Paulo), **Hora pelo celular**
-(conexão de até 1 min com o Gadgetbridge) e **Localizar celular**
-(**Tocar no celular** e **Parar toque**). Arrastar para a direita volta um
-nível.
+Lista em arco, como no SMS e nas notificações (`ui/arc_list.h`). Cada linha
+mostra o valor atual na segunda linha, e novas opções entram como novas
+linhas:
+
+- **Data e hora** (`22/12  10:55` ou **Hora por acertar**): hora, minutos,
+  dia, mês e ano por deslizes verticais, **−**/**+** e **Salvar**; fuso São
+  Paulo.
+- **Hora pelo celular** (**Toque para sincronizar** ou o estado da
+  conexão): conexão de até 1 min com o Gadgetbridge.
+- **Localizar celular**: **Tocar no celular** e **Parar toque**.
+- **Firmware** (a versão em uso): versão, data do build, partição e
+  **Atualiza pelo Gadgetbridge**.
+
+Arrastar para a direita volta um nível.
 
 ## Notificações
 

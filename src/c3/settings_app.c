@@ -1,7 +1,12 @@
-/* Ajustes (C3): manual date and time (one field at a time, swipe to change
- * field), "Hora pelo celular" with its sync status, and the entry to
- * Localizar celular. */
+/* Ajustes (C3): a list in the launcher style (ui/arc_list.h) whose rows show
+ * their current value: manual date and time (one field at a time, swipe to
+ * change field), "Hora pelo celular" with its sync status, Localizar celular
+ * and the running firmware. New settings are new rows. */
+#include <stdio.h>
+#include <string.h>
+
 #include "apps/app_catalog.h"
+#include "c3/phone_ota.h"
 #include "c3/phone_time.h"
 #include "c3/time.h"
 #include "core/calendar.h"
@@ -9,14 +14,17 @@
 #include "ui/Notas_font.h"
 #include "ui/Relogio_widgets.h"
 #include "ui/app_input.h"
+#include "ui/arc_list.h"
+
+enum { ROW_TIME, ROW_PHONE, ROW_FIND, ROW_FIRMWARE };
 
 static chronvs_time_t setting;
 static unsigned field;
-static lv_obj_t *menu_page, *time_page, *time_summary;
+static lv_obj_t *menu_page, *time_page, *about_page;
 static lv_obj_t *field_name, *field_value;
-static lv_obj_t *phone_status;
-static lv_timer_t *phone_timer;
-static chronvs_phone_time_status_t shown_phone_status;
+static lv_obj_t *time_row, *phone_row;
+static chronvs_arc_list_t arc;
+static lv_timer_t *refresh_timer;
 
 static void update_field(void) {
     static const char *const names[] = {"Hora", "Minutos", "Dia", "Mês", "Ano"};
@@ -41,25 +49,18 @@ static void edit_field(lv_event_t *event) {
     update_field();
 }
 
-static void settings_back(void) { chronvs_app_open("apps"); }
-
-static void update_time_summary(void) {
-    chronvs_time_t now;
-    if (chronvs_Relogio_time(&now)) {
-        lv_label_set_text_fmt(time_summary, "%02u/%02u/%04u  %02u:%02u",
-                              now.day, now.month, 2000U + now.year, now.hour, now.minute);
-    } else {
-        lv_label_set_text(time_summary, "Hora por acertar");
-    }
-}
-
-static void update_phone_status(lv_timer_t *timer) {
+/* Row details follow the clock and the Bluetooth sync; cheap when unchanged. */
+static void refresh(lv_timer_t *timer) {
     (void)timer;
-    const chronvs_phone_time_status_t status = chronvs_c3_phone_time_status();
-    if (status == shown_phone_status) return;
-    shown_phone_status = status;
+    char text[24];
+    chronvs_time_t now;
+    if (chronvs_Relogio_time(&now))
+        snprintf(text, sizeof(text), "%02u/%02u  %02u:%02u", now.day, now.month, now.hour, now.minute);
+    else
+        snprintf(text, sizeof(text), "Hora por acertar");
+    chronvs_arc_list_set_detail(time_row, text);
     static const char *const messages[] = {
-        [CHRONVS_PHONE_IDLE] = "",
+        [CHRONVS_PHONE_IDLE] = "Toque para sincronizar",
         [CHRONVS_PHONE_WAITING] = "Preparando Bluetooth...",
         [CHRONVS_PHONE_SEARCHING] = "Bangle.js Chronvs",
         [CHRONVS_PHONE_CONNECTED] = "Aguardando a hora...",
@@ -67,32 +68,55 @@ static void update_phone_status(lv_timer_t *timer) {
         [CHRONVS_PHONE_EXPIRED] = "Tempo esgotado",
         [CHRONVS_PHONE_ERROR] = "Falha na sincronização",
     };
-    lv_label_set_text(phone_status, messages[status]);
-    if (status == CHRONVS_PHONE_SYNCED) update_time_summary();
+    chronvs_arc_list_set_detail(phone_row, messages[chronvs_c3_phone_time_status()]);
+}
+
+static void show_page(lv_obj_t *page) {
+    lv_obj_t *const pages[] = {menu_page, time_page, about_page};
+    for (unsigned i = 0; i < sizeof(pages) / sizeof(pages[0]); ++i) {
+        if (pages[i] == page) lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 static void show_settings(void) {
-    lv_obj_add_flag(time_page, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(menu_page, LV_OBJ_FLAG_HIDDEN);
-    update_time_summary();
-    update_phone_status(NULL);
-    lv_timer_resume(phone_timer);
+    show_page(menu_page);
+    refresh(NULL);
+    lv_timer_resume(refresh_timer);
 }
 
 static void hide_settings(void) {
     chronvs_c3_phone_time_cancel();
-    lv_timer_pause(phone_timer);
+    lv_timer_pause(refresh_timer);
 }
 
-static void sync_phone(lv_event_t *event) {
-    (void)event;
-    chronvs_c3_phone_time_start();
-    update_phone_status(NULL);
+static void settings_back(void) { chronvs_app_open("apps"); }
+
+static void show_time(void) {
+    hide_settings();
+    if (!chronvs_Relogio_time(&setting))
+        setting = (chronvs_time_t){.year = 26, .month = 12, .day = 1};
+    field = 0;
+    update_field();
+    show_page(time_page);
 }
 
-static void open_find_phone(lv_event_t *event) {
-    (void)event;
-    chronvs_app_open("find_phone");
+static chronvs_ui_app_input_t menu_input;
+
+static void row_clicked(lv_event_t *event) {
+    if (menu_input.consumed) return; /* The back swipe ended on a row. */
+    switch ((intptr_t)lv_event_get_user_data(event)) {
+        case ROW_TIME: show_time(); break;
+        case ROW_PHONE:
+            chronvs_c3_phone_time_start();
+            refresh(NULL);
+            break;
+        case ROW_FIND: chronvs_app_open("find_phone"); break;
+        case ROW_FIRMWARE:
+            hide_settings();
+            show_page(about_page);
+            break;
+    }
 }
 
 static void time_step(int direction) {
@@ -108,17 +132,7 @@ static void time_save(lv_event_t *event) {
 
 static chronvs_ui_app_input_t menu_input = {.back = settings_back};
 static chronvs_ui_app_input_t time_input = {.back = show_settings, .vertical = time_step};
-
-static void show_time(lv_event_t *event) {
-    (void)event;
-    hide_settings();
-    if (!chronvs_Relogio_time(&setting))
-        setting = (chronvs_time_t){.year = 26, .month = 12, .day = 1};
-    field = 0;
-    update_field();
-    lv_obj_add_flag(menu_page, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(time_page, LV_OBJ_FLAG_HIDDEN);
-}
+static chronvs_ui_app_input_t about_input = {.back = show_settings};
 
 static lv_obj_t *create_time(lv_obj_t *parent) {
     lv_obj_t *page = lv_obj_create(parent);
@@ -135,21 +149,61 @@ static lv_obj_t *create_time(lv_obj_t *parent) {
     return page;
 }
 
+/* "Dec 22 2026" (__DATE__ of the build) as 22/12/2026. */
+static void build_date(const char *date, char *out, size_t size) {
+    static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    char name[4] = {0};
+    unsigned day = 0, year = 0;
+    const char *found = sscanf(date, "%3s %u %u", name, &day, &year) == 3 ? strstr(months, name) : NULL;
+    if (found && (found - months) % 3 == 0)
+        snprintf(out, size, "%02u/%02u/%u", day, (unsigned)((found - months) / 3 + 1), year);
+    else
+        snprintf(out, size, "%s", date);
+}
+
+static lv_obj_t *create_about(lv_obj_t *parent) {
+    chronvs_phone_ota_about_t about;
+    chronvs_phone_ota_about(&about);
+    lv_obj_t *page = lv_obj_create(parent);
+    chronvs_Relogio_surface(page);
+    lv_obj_t *title = chronvs_Relogio_label(page, "Firmware", 92, &chronvs_Notas_font);
+    lv_obj_set_style_text_color(title, lv_color_hex(CHRONVS_UI_ACCENT), 0);
+    chronvs_Relogio_text(page, about.version, 136, 300, CHRONVS_FONT_24, LV_LABEL_LONG_WRAP);
+    char date[16], text[48];
+    build_date(about.date, date, sizeof(date));
+    snprintf(text, sizeof(text), "Compilado em %s, %.5s", date, about.time);
+    chronvs_Relogio_text(page, text, 214, 300, &chronvs_Notas_font, LV_LABEL_LONG_WRAP);
+    snprintf(text, sizeof(text), "Partição %s", about.partition);
+    lv_obj_t *slot = chronvs_Relogio_text(page, text, 252, 300, &chronvs_Notas_font, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(slot, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
+    lv_obj_t *note = chronvs_Relogio_text(page, "Atualiza pelo Gadgetbridge", 290, 300, &chronvs_Notas_font,
+                                          LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(note, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
+    chronvs_ui_app_input_bind(page, &about_input);
+    return page;
+}
+
 static lv_obj_t *create_settings(lv_obj_t *parent) {
     lv_obj_t *root = lv_obj_create(parent);
     chronvs_Relogio_surface(root);
     menu_page = lv_obj_create(root);
     chronvs_Relogio_surface(menu_page);
-    time_summary = chronvs_Relogio_label(menu_page, "", 68, &chronvs_Notas_font);
-    chronvs_Relogio_action(menu_page, "Data e hora", 0, 108, 222, false, show_time, 0);
-    chronvs_Relogio_action(menu_page, "Hora pelo celular", 0, 175, 222, true, sync_phone, 0);
-    chronvs_Relogio_action(menu_page, "Localizar celular", 0, 242, 222, true, open_find_phone, 0);
-    phone_status = chronvs_Relogio_label(menu_page, "", 313, &chronvs_Notas_font);
-    phone_timer = lv_timer_create(update_phone_status, 250, NULL);
-    lv_timer_pause(phone_timer);
-    chronvs_ui_app_input_bind(menu_page, &menu_input);
+    lv_obj_t *list = chronvs_arc_list_create(&arc, menu_page);
+    chronvs_phone_ota_about_t about;
+    chronvs_phone_ota_about(&about);
+    time_row = chronvs_arc_list_add(&arc, LV_SYMBOL_EDIT, "Data e hora", "", false, row_clicked, ROW_TIME);
+    phone_row = chronvs_arc_list_add(&arc, LV_SYMBOL_REFRESH, "Hora pelo celular", "", false, row_clicked,
+                                     ROW_PHONE);
+    chronvs_arc_list_add(&arc, LV_SYMBOL_BELL, "Localizar celular", "Tocar no celular", false, row_clicked,
+                         ROW_FIND);
+    chronvs_arc_list_add(&arc, LV_SYMBOL_DOWNLOAD, "Firmware", about.version, false, row_clicked, ROW_FIRMWARE);
+    chronvs_arc_list_finish(&arc);
+    chronvs_ui_app_input_bind(list, &menu_input);
+    refresh_timer = lv_timer_create(refresh, 250, NULL);
+    lv_timer_pause(refresh_timer);
     time_page = create_time(root);
-    lv_obj_add_flag(time_page, LV_OBJ_FLAG_HIDDEN);
+    about_page = create_about(root);
+    show_page(menu_page);
     return root;
 }
 

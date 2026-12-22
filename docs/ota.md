@@ -28,10 +28,25 @@ O caminho normal é publicar uma release; o app faz o resto.
    imagem uma vez, confere tamanho, SHA-256 e a versão gravada no cabeçalho,
    e a envia se for mais nova. O envio começa na mesma janela, e a
    notificação de instalação do app mostra o progresso.
+4. Para não esperar as 6 h, sincronize com o relógio conectado, por
+   exemplo logo depois de tocar em **Ajustes → Hora pelo celular**: arraste
+   para baixo a lista de dispositivos do app ou use o botão de sincronizar
+   do cartão do relógio. O app consulta o GitHub na hora (no máximo uma vez
+   por minuto), envia se houver versão nova e avisa o resultado numa
+   mensagem. Cada pedido ao GitHub tenta até 3 vezes, porque o DNS do
+   celular às vezes falha por um instante.
+
+A versão em uso aparece em **Ajustes → Firmware** no relógio e no cartão do
+relógio no app.
 
 Versões: a tag segue `vX.Y.Z`. Um build local depois da tag se apresenta
 como `v0.1.0-3-gabc1234-dirty` e só é substituído por uma release mais nova;
 um build sem nenhuma tag no histórico é substituído pela primeira release.
+A versão de um build local é calculada quando o CMake configura o projeto.
+Depois de um commit ou de uma tag, apague
+`.pio/build/esp32_2424s012c/CMakeCache.txt` antes de compilar uma imagem
+para o relógio. Senão ela leva a versão antiga, e o app pode trocá-la pela
+release.
 O app nunca reenvia uma release da qual o relógio voltou (rollback) e
 desiste depois de 3 envios com falha, a cada 15 min ou mais.
 

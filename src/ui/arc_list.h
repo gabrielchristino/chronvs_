@@ -22,5 +22,7 @@ lv_obj_t *chronvs_arc_list_create(chronvs_arc_list_t *arc, lv_obj_t *parent);
 lv_obj_t *chronvs_arc_list_add(chronvs_arc_list_t *arc, const char *badge, const char *title,
                                const char *detail, bool highlight, lv_event_cb_t clicked,
                                intptr_t value);
+/* Replaces the second line of a row returned by chronvs_arc_list_add. */
+void chronvs_arc_list_set_detail(lv_obj_t *row, const char *detail);
 /* Call after adding rows: places them and starts at the first row. */
 void chronvs_arc_list_finish(chronvs_arc_list_t *arc);

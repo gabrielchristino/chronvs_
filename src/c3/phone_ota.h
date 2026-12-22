@@ -45,6 +45,12 @@ void chronvs_phone_ota_progress(chronvs_phone_ota_progress_t *out);
 /* Bluetooth session task: sends the pending reply, if any. */
 typedef bool (*chronvs_phone_ota_write_t)(uint16_t connection, const char *line);
 void chronvs_phone_ota_send(uint16_t connection, chronvs_phone_ota_write_t write);
+/* Running firmware, for Ajustes: version (git describe of the build, the tag
+ * in a release), build date and time, and app slot. Static strings. */
+typedef struct {
+    const char *version, *date, *time, *partition;
+} chronvs_phone_ota_about_t;
+void chronvs_phone_ota_about(chronvs_phone_ota_about_t *out);
 /* {"t":"chronvs-ver",...} line with the version (git describe), the build
  * date and the running slot. */
 size_t chronvs_phone_ota_version_text(char *out, size_t capacity);

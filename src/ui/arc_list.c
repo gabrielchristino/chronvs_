@@ -1,6 +1,7 @@
 #include "ui/arc_list.h"
 
 #include <math.h>
+#include <string.h>
 #include "ui/Notas_font.h"
 #include "ui/control_style.h"
 #include "ui/system_ui.h"
@@ -104,6 +105,12 @@ lv_obj_t *chronvs_arc_list_add(chronvs_arc_list_t *arc, const char *badge, const
     }
     arc->rows[arc->count++] = row;
     return row;
+}
+
+void chronvs_arc_list_set_detail(lv_obj_t *row, const char *detail) {
+    lv_obj_t *label = row ? lv_obj_get_child(row, 2) : NULL; /* badge, title, detail */
+    if (label && strcmp(lv_label_get_text(label), detail ? detail : ""))
+        lv_label_set_text(label, detail ? detail : "");
 }
 
 void chronvs_arc_list_finish(chronvs_arc_list_t *arc) {

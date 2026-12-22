@@ -13,6 +13,7 @@
 #include "apps/Relogio_pages.h"
 #include "ui/Relogio_widgets.h"
 #include "services/Relogio_service.h"
+#include "ui/icon_draw.h"
 
 #define COLOR_PANEL       0x26302B
 #define COLOR_PANEL_EDGE  0x748173
@@ -38,74 +39,16 @@ static bool returning_to_list;
 static bool page_back_allowed;
 static bool page_vertical_allowed;
 
-static void draw_icon_rect(lv_draw_ctx_t *ctx, const lv_area_t *area,
-                           uint32_t color, lv_coord_t radius) {
-    lv_draw_rect_dsc_t dsc;
-    lv_draw_rect_dsc_init(&dsc);
-    dsc.bg_color = lv_color_hex(color);
-    dsc.bg_opa = LV_OPA_COVER;
-    dsc.radius = radius;
-    lv_draw_rect(ctx, &dsc, area);
+/* Stopwatch: ring, crown and side button in the accent, a light hand. */
+static void draw_Relogio_icon(const chronvs_icon_t *icon) {
+    chronvs_icon_arc(icon, 22, 26, 13, 0, 360, COLOR_ACCENT);
+    chronvs_icon_line(icon, 22, 13, 22, 8, COLOR_ACCENT);
+    chronvs_icon_line(icon, 17, 6, 27, 6, COLOR_ACCENT);
+    chronvs_icon_line(icon, 33, 13, 36, 10, COLOR_ACCENT);
+    chronvs_icon_line(icon, 22, 26, 27, 19, COLOR_TEXT);
 }
 
-static void Relogio_icon_draw_event(lv_event_t *event) {
-    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(event);
-    lv_area_t area;
-    lv_obj_get_coords(lv_event_get_target(event), &area);
-
-    const lv_coord_t size = lv_area_get_width(&area);
-    const lv_coord_t center_x = area.x1 + size / 2;
-    const lv_coord_t center_y = area.y1 + size * 5 / 8;
-    const lv_coord_t radius = size * 3 / 8;
-
-    lv_draw_arc_dsc_t ring;
-    lv_draw_arc_dsc_init(&ring);
-    ring.color = lv_color_hex(COLOR_ACCENT);
-    ring.width = CHRONVS_PX(3);
-    ring.rounded = true;
-    lv_point_t center = {.x = center_x, .y = center_y};
-    lv_draw_arc(ctx, &ring, &center, radius, 0, 359);
-
-    const lv_area_t crown = {
-        .x1 = center_x - size / 8, .y1 = area.y1 + 1,
-        .x2 = center_x + size / 8, .y2 = area.y1 + size / 8,
-    };
-    draw_icon_rect(ctx, &crown, COLOR_ACCENT, size / 16);
-
-    const lv_area_t stem = {
-        .x1 = center_x - size / 16, .y1 = area.y1 + size / 8,
-        .x2 = center_x + size / 16, .y2 = area.y1 + size / 5,
-    };
-    draw_icon_rect(ctx, &stem, COLOR_TEXT_DIM, 0);
-
-    const lv_area_t side_button = {
-        .x1 = area.x2 - size / 10, .y1 = center_y - size / 5,
-        .x2 = area.x2, .y2 = center_y,
-    };
-    draw_icon_rect(ctx, &side_button, COLOR_TEXT_DIM, size / 16);
-
-    lv_draw_line_dsc_t hand;
-    lv_draw_line_dsc_init(&hand);
-    hand.color = lv_color_hex(COLOR_TEXT);
-    hand.width = CHRONVS_PX(2);
-    hand.round_start = true;
-    hand.round_end = true;
-    const lv_point_t hand_start = {.x = center_x, .y = center_y};
-    const lv_point_t hand_end = {.x = center_x + size / 8,
-                                 .y = center_y - size / 6};
-    lv_draw_line(ctx, &hand, &hand_start, &hand_end);
-
-    const lv_area_t pivot = {
-        .x1 = center_x - size / 14, .y1 = center_y - size / 14,
-        .x2 = center_x + size / 14, .y2 = center_y + size / 14,
-    };
-    draw_icon_rect(ctx, &pivot, COLOR_TEXT, LV_RADIUS_CIRCLE);
-}
-
-static void create_Relogio_icon(lv_obj_t *parent) {
-    lv_obj_add_event_cb(parent, Relogio_icon_draw_event, LV_EVENT_DRAW_MAIN, NULL);
-    lv_obj_invalidate(parent);
-}
+static void create_Relogio_icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_Relogio_icon); }
 
 static void update_display(void) {
     if (elapsed_label == NULL) return;
@@ -255,7 +198,7 @@ static lv_obj_t *create_Relogio(lv_obj_t *parent) {
 
 const chronvs_app_t chronvs_Relogio_app = {
     .id = "Relogio",
-    .name = "Relogio",
+    .name = "Relógio",
     .create_icon = create_Relogio_icon,
     .launcher_visible = true,
     .create = create_Relogio,

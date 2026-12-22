@@ -15,6 +15,7 @@
 #include "ui/app_input.h"
 #include "ui/control_style.h"
 #include "ui/system_ui.h"
+#include "ui/icon_draw.h"
 
 static lv_obj_t *arrow, *distance, *instruction, *arrival;
 static lv_timer_t *refresh;
@@ -148,21 +149,17 @@ static void show(void) {
 
 static void hide(void) { lv_timer_pause(refresh); }
 
-/* A bent arrow: up, then to the right, in the 44 px (reference) icon box. */
-static void icon(lv_obj_t *parent) {
-    static const int16_t reference[2][3][2] = {{{12, 36}, {12, 16}, {34, 16}}, {{26, 8}, {34, 16}, {26, 24}}};
-    static lv_point_t points[2][3];
-    for (unsigned i = 0; i < 2; ++i) {
-        for (unsigned p = 0; p < 3; ++p)
-            points[i][p] = (lv_point_t){CHRONVS_PX(reference[i][p][0]), CHRONVS_PX(reference[i][p][1])};
-        lv_obj_t *path = lv_line_create(parent);
-        lv_line_set_points(path, points[i], 3);
-        lv_obj_set_style_line_width(path, CHRONVS_PX(7), 0);
-        lv_obj_set_style_line_color(path, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-        lv_obj_set_style_line_rounded(path, true, 0);
-        lv_obj_set_pos(path, 0, 0);
-    }
+/* Turn arrow: a heavy route up and to the right, ending in a solid head. */
+static void draw_icon(const chronvs_icon_t *icon) {
+    const float route[] = {14, 37, 14, 21, 26, 21};
+    for (int i = 0; i < 2; ++i)
+        chronvs_icon_bar(icon, route[2 * i], route[2 * i + 1], route[2 * i + 2], route[2 * i + 3],
+                         CHRONVS_PX(8), CHRONVS_UI_ACCENT);
+    const float head[] = {24, 9, 37, 21, 24, 33};
+    chronvs_icon_fill(icon, head, 3, CHRONVS_UI_ACCENT);
 }
+
+static void icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 
 static const chronvs_app_t navigation_app = {
     .id = "navigation", .name = "Navegação", .launcher_visible = true,

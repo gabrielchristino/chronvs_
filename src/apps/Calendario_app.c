@@ -17,6 +17,7 @@ static uint32_t phone_days, phone_revision;
 #include "ui/app_input.h"
 #include "ui/Notas_font.h"
 #include "ui/system_ui.h"
+#include "ui/icon_draw.h"
 
 enum { CELL_W = 42, CELL_H = 29, GRID_X = 59, GRID_Y = 154 };
 enum { CELL_PX_W = CHRONVS_PX(CELL_W), CELL_PX_H = CHRONVS_PX(CELL_H) };
@@ -203,46 +204,20 @@ static void poll(lv_timer_t *timer) {
     read_tick = lv_tick_get();
 }
 
-static void draw_icon(lv_event_t *event) {
-    lv_area_t a; lv_obj_get_coords(lv_event_get_target(event), &a);
-    int x = a.x1 + (lv_area_get_width(&a) - CHRONVS_PX(34)) / 2;
-    int y = a.y1 + (lv_area_get_height(&a) - CHRONVS_PX(36)) / 2;
-    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(event);
-    /* Bound page with a folded corner and one large date, never a key grid. */
-    static const lv_point_t outline[] = {
-        {0, 5}, {33, 5}, {33, 27}, {25, 35}, {0, 35}, {0, 5},
-    };
-    lv_draw_line_dsc_t line; lv_draw_line_dsc_init(&line);
-    line.color = lv_color_hex(CHRONVS_UI_ACCENT); line.width = CHRONVS_PX(2);
-    line.round_start = line.round_end = true;
-    for (unsigned i = 1; i < sizeof(outline) / sizeof(outline[0]); ++i) {
-        lv_point_t p = {x + CHRONVS_PX(outline[i-1].x), y + CHRONVS_PX(outline[i-1].y)};
-        lv_point_t q = {x + CHRONVS_PX(outline[i].x), y + CHRONVS_PX(outline[i].y)};
-        lv_draw_line(ctx, &line, &p, &q);
-    }
-    lv_point_t p = {x, y + CHRONVS_PX(12)}, q = {x + CHRONVS_PX(33), y + CHRONVS_PX(12)};
-    lv_draw_line(ctx, &line, &p, &q);
-    p = (lv_point_t){x + CHRONVS_PX(25), y + CHRONVS_PX(35)}; q = (lv_point_t){x + CHRONVS_PX(25), y + CHRONVS_PX(27)};
-    lv_draw_line(ctx, &line, &p, &q);
-    p = (lv_point_t){x + CHRONVS_PX(33), y + CHRONVS_PX(27)};
-    lv_draw_line(ctx, &line, &q, &p);
-    line.color = lv_color_hex(CHRONVS_UI_TEXT);
-    for (int col = 0; col < 2; ++col) {
-        p = (lv_point_t){x + CHRONVS_PX(8 + col * 17), y};
-        q = (lv_point_t){p.x, y + CHRONVS_PX(7)};
-        lv_draw_line(ctx, &line, &p, &q);
-    }
-    lv_draw_label_dsc_t date; lv_draw_label_dsc_init(&date);
-    date.font = CHRONVS_FONT_18;
-    date.color = lv_color_hex(CHRONVS_UI_TEXT);
-    date.align = LV_TEXT_ALIGN_CENTER;
-    lv_area_t number = {x + CHRONVS_PX(2), y + CHRONVS_PX(13), x + CHRONVS_PX(28), y + CHRONVS_PX(34)};
-    lv_draw_label(ctx, &date, &number, "31", NULL);
+/* Bound page with a folded corner and one marked day, never a key grid
+ * (digits are under 10 px tall at this size and blur). */
+static void draw_icon(const chronvs_icon_t *icon) {
+    const float page[] = {5, 9, 39, 9, 39, 31, 32, 38, 5, 38, 5, 9};
+    chronvs_icon_path(icon, page, 6, CHRONVS_UI_ACCENT);
+    const float fold[] = {32, 38, 32, 31, 39, 31};
+    chronvs_icon_path(icon, fold, 3, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 5, 15, 39, 15, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 13, 5, 13, 10, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 31, 5, 31, 10, CHRONVS_UI_ACCENT);
+    chronvs_icon_block(icon, 11, 21, 21, 31, 2, CHRONVS_UI_TEXT);        /* today */
 }
 
-static void create_icon(lv_obj_t *parent) {
-    lv_obj_add_event_cb(parent, draw_icon, LV_EVENT_DRAW_MAIN, NULL);
-}
+static void create_icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 
 static lv_obj_t *label(lv_obj_t *parent, const char *text, int y, int width, const lv_font_t *font) {
     return chronvs_Relogio_text(parent, text, y, width, font, LV_LABEL_LONG_CLIP);
@@ -314,7 +289,7 @@ static void hide(void) {
 }
 
 const chronvs_app_t chronvs_Calendario_app = {
-    .id = "Calendario", .name = "Calendario", .launcher_visible = true,
+    .id = "Calendario", .name = "Calendário", .launcher_visible = true,
     .create_icon = create_icon, .create = create, .on_show = show, .on_hide = hide,
     .release_on_hide = true,
 };

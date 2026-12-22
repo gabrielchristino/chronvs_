@@ -12,6 +12,7 @@
 #include "ui/app_input.h"
 #include "ui/control_style.h"
 #include "ui/system_ui.h"
+#include "ui/icon_draw.h"
 
 typedef enum { KEY_APPEND, KEY_CLEAR, KEY_DELETE, KEY_EVALUATE } key_action_t;
 
@@ -188,35 +189,18 @@ static void pad_event(lv_event_t *event) {
     }
 }
 
-static void draw_icon(lv_event_t *event) {
-    lv_area_t area;
-    lv_obj_get_coords(lv_event_get_target(event), &area);
-    const int x = area.x1 + (lv_area_get_width(&area) - CHRONVS_PX(36)) / 2;
-    const int y = area.y1 + (lv_area_get_height(&area) - CHRONVS_PX(36)) / 2;
-    lv_draw_ctx_t *context = lv_event_get_draw_ctx(event);
-    /* Open mathematical marks give this app a silhouette unlike a page. */
-    static const lv_point_t strokes[][2] = {
-        {{1, 8}, {15, 8}}, {{8, 1}, {8, 15}},       /* + */
-        {{23, 8}, {35, 8}},                        /* - */
-        {{3, 25}, {13, 35}}, {{3, 35}, {13, 25}},  /* x */
-        {{23, 26}, {35, 26}}, {{23, 33}, {35, 33}},/* = */
-    };
-    lv_draw_line_dsc_t line;
-    lv_draw_line_dsc_init(&line);
-    line.width = CHRONVS_PX(3);
-    line.round_start = line.round_end = true;
-    for (unsigned i = 0; i < sizeof(strokes) / sizeof(strokes[0]); ++i) {
-        line.color = lv_color_hex(i < 2 || i >= 5 ? CHRONVS_UI_ACCENT : CHRONVS_UI_TEXT);
-        lv_point_t start = {x + CHRONVS_PX(strokes[i][0].x), y + CHRONVS_PX(strokes[i][0].y)};
-        lv_point_t end = {x + CHRONVS_PX(strokes[i][1].x), y + CHRONVS_PX(strokes[i][1].y)};
-        lv_draw_line(context, &line, &start, &end);
-    }
+/* Open mathematical marks give this app a silhouette unlike a page. */
+static void draw_icon(const chronvs_icon_t *icon) {
+    chronvs_icon_line(icon, 5, 13, 19, 13, CHRONVS_UI_ACCENT);   /* + */
+    chronvs_icon_line(icon, 12, 6, 12, 20, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 26, 13, 39, 13, CHRONVS_UI_ACCENT);  /* - */
+    chronvs_icon_line(icon, 7, 26, 17, 36, CHRONVS_UI_ACCENT);   /* x */
+    chronvs_icon_line(icon, 7, 36, 17, 26, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 26, 27, 39, 27, CHRONVS_UI_TEXT);    /* = */
+    chronvs_icon_line(icon, 26, 35, 39, 35, CHRONVS_UI_TEXT);
 }
 
-static void create_icon(lv_obj_t *parent) {
-    lv_obj_add_event_cb(parent, draw_icon, LV_EVENT_DRAW_MAIN, NULL);
-    lv_obj_invalidate(parent);
-}
+static void create_icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 
 static void back(void) {
     chronvs_app_open("apps");

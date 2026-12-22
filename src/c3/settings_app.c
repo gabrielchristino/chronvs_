@@ -15,6 +15,8 @@
 #include "ui/Relogio_widgets.h"
 #include "ui/app_input.h"
 #include "ui/arc_list.h"
+#include "ui/icon_draw.h"
+#include <math.h>
 
 enum { ROW_TIME, ROW_PHONE, ROW_FIND, ROW_FIRMWARE };
 
@@ -230,13 +232,17 @@ static lv_obj_t *create_settings(lv_obj_t *parent) {
     return root;
 }
 
-static void settings_icon(lv_obj_t *parent) {
-    lv_obj_t *gear = lv_label_create(parent);
-    lv_label_set_text(gear, LV_SYMBOL_SETTINGS);
-    lv_obj_set_style_text_font(gear, CHRONVS_FONT_24, 0);
-    lv_obj_set_style_text_color(gear, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_center(gear);
+/* Gear: a ring with eight teeth around a light hub. */
+static void draw_settings_icon(const chronvs_icon_t *icon) {
+    for (int i = 0; i < 8; ++i) {
+        const float angle = (float)i * 0.785398f, c = cosf(angle), s = sinf(angle);
+        chronvs_icon_bar(icon, 22 + 10 * c, 22 + 10 * s, 22 + 14 * c, 22 + 14 * s, CHRONVS_PX(6), CHRONVS_UI_ACCENT);
+    }
+    chronvs_icon_arc(icon, 22, 22, 9.5f, 0, 360, CHRONVS_UI_ACCENT);
+    chronvs_icon_arc(icon, 22, 22, 3.5f, 0, 360, CHRONVS_UI_TEXT);
 }
+
+static void settings_icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_settings_icon); }
 
 static const chronvs_app_t settings_app = {
     .id = "settings", .name = "Ajustes", .launcher_visible = true, .create_icon = settings_icon,

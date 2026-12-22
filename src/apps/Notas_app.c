@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "ui/icon_draw.h"
 
 static lv_obj_t *root, *page, *textarea, *status, *keyboard, *shift_key, *dialog;
 static lv_timer_t *refresh;
@@ -371,21 +372,15 @@ static void poll(lv_timer_t *timer) {
         lv_obj_set_style_opa(textarea, cursor_visible ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_CURSOR);
     }
 }
-static void create_icon(lv_obj_t *parent) {
-    lv_obj_t *paper = lv_obj_create(parent); lv_obj_remove_style_all(paper);
-    lv_obj_set_size(paper, CHRONVS_PX(28), CHRONVS_PX(36)); lv_obj_center(paper);
-    lv_obj_set_style_radius(paper, CHRONVS_PX(4), 0);
-    lv_obj_set_style_border_width(paper, CHRONVS_PX(2), 0);
-    lv_obj_set_style_border_color(paper, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_clear_flag(paper, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    for (unsigned i = 0; i < 3; ++i) {
-        lv_obj_t *line = lv_obj_create(paper); lv_obj_remove_style_all(line);
-        lv_obj_set_pos(line, CHRONVS_PX(5), CHRONVS_PX(8+i*7)); lv_obj_set_size(line, CHRONVS_PX(i == 2 ? 9 : 16), CHRONVS_PX(2));
-        lv_obj_set_style_bg_color(line, lv_color_hex(CHRONVS_UI_TEXT), 0);
-        lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
-        lv_obj_clear_flag(line, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    }
+/* Page with three lines of text. */
+static void draw_icon(const chronvs_icon_t *icon) {
+    chronvs_icon_frame(icon, 9, 4, 35, 40, 4, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 15, 14, 29, 14, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 15, 22, 29, 22, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 15, 30, 22, 30, CHRONVS_UI_TEXT);
 }
+
+static void create_icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 static lv_obj_t *create(lv_obj_t *parent) {
     root = lv_obj_create(parent); lv_obj_remove_style_all(root); lv_obj_set_size(root, CHRONVS_SCREEN_SIZE, CHRONVS_SCREEN_SIZE);
     lv_obj_set_style_bg_color(root, lv_color_hex(CHRONVS_UI_PANEL), 0);

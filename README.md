@@ -50,7 +50,8 @@ pio device monitor -p COM4 -b 115200
 ```
 
 Use a porta que o Windows atribuir à placa. Os testes no PC ficam em
-`tests/run_*_tests.ps1` e usam o `gcc`.
+`tests/run_*_tests.ps1` e usam o `gcc`. `tests/run_ui_render.ps1` desenha as
+telas no PC com o mesmo LVGL do firmware, em `.pio/host-tests/ui-render/`.
 
 ## Histórico
 

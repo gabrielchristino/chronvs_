@@ -16,11 +16,11 @@
 #include "ui/app_input.h"
 #include "ui/system_ui.h"
 #include "ui/panel_motion.h"
+#include "ui/icon_draw.h"
 
 /* Keep the panel optimization isolated from drivers and other apps. */
 
 #define COLOR_PANEL       0x26302B
-#define COLOR_PANEL_EDGE  0x748173
 #define COLOR_TEXT        0xF2F2E9
 #define COLOR_TEXT_DIM    0xB7C0B5
 #define COLOR_ACCENT      0xF2B84B
@@ -360,7 +360,7 @@ static lv_obj_t *create_app_list(lv_obj_t *parent) {
         lv_obj_set_size(badge, CHRONVS_PX(60), CHRONVS_PX(60));
         lv_obj_align(badge, LV_ALIGN_LEFT_MID, CHRONVS_PX(2), 0);
         lv_obj_set_style_radius(badge, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(badge, lv_color_hex(COLOR_PANEL_EDGE), 0);
+        lv_obj_set_style_bg_color(badge, lv_color_hex(CHRONVS_ICON_BADGE), 0);
         lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
         lv_obj_clear_flag(badge, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_t *icon = lv_obj_create(badge);

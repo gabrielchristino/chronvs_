@@ -164,9 +164,26 @@ para fechar. A primeira abertura centraliza a lista; as seguintes preservam
 a rolagem.
 
 Ícones vetoriais (`create_icon`), com silhueta e símbolo próprios por app,
-legíveis em 44 × 44 px: Calculadora com operadores, Calendario com folha e
-`31`, Notas com folha pautada, Relogio com cronômetro, Clima com sol e
-nuvem, SMS com balão.
+legíveis em 44 × 44 px, todos com os traçadores de `ui/icon_draw.h`:
+
+- traço único de 2 px no painel (`CHRONVS_PX(3)`), pontas arredondadas;
+- amarelo de acento, com no máximo um detalhe em texto claro, nunca mais
+  fino que o traço; nada de 1 px nem de texto (dígitos com menos de 10 px
+  borram);
+- disco do launcher `#55634F` (`CHRONVS_ICON_BADGE`), onde o amarelo fica em
+  cerca de 3,6:1; com `#748173` ficava em 2,3:1.
+
+Desenhos: Ajustes engrenagem, Clima sol atrás de nuvem clara, SMS balão com
+reticências, Relógio cronômetro, Notificações sino em contorno, Música duas
+notas ligadas, Notas folha pautada, Navegação seta grossa de curva, Câmera
+corpo com visor e lente clara, Calendário folha com argolas e um dia
+marcado, Calculadora com operadores.
+
+`tests/run_ui_render.ps1` compila no PC o mesmo LVGL e `lv_conf.h` do
+firmware e grava em `.pio/host-tests/ui-render/` o mostrador, as páginas do
+launcher, a tela inicial de cada app e `icons.png`, a folha com todos os
+ícones (`-Badge 0x...` testa outro disco). Confira essa folha a cada ícone
+novo ou alterado.
 
 ## Relogio: cronômetro, timer e alarmes
 

@@ -88,7 +88,10 @@ Calendário começa pelo mês.
 automaticamente.
 
 `create_icon` recebe um objeto de 44 × 44 px sem estilo próprio. O ícone
-desenha tudo dentro dele, de preferência com `LV_EVENT_DRAW_MAIN`, sem bitmap.
+desenha tudo dentro dele com `chronvs_icon_bind()` e os traçadores de
+`ui/icon_draw.h`, em coordenadas da caixa de 44, sem bitmap. As regras de
+traço e cor estão em `interface.md`; `tests/run_ui_render.ps1` gera a folha
+de ícones no PC.
 
 ## Contrato para novos apps
 

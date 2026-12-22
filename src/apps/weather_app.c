@@ -14,6 +14,7 @@
 #include "ui/Notas_font.h"
 #include "ui/system_ui.h"
 #include "ui/weather_icon.h"
+#include "ui/icon_draw.h"
 
 static lv_obj_t *temperature, *condition, *apparent, *humidity, *range, *age, *status, *symbol;
 static lv_obj_t *location, *source;
@@ -34,9 +35,26 @@ static void draw_symbol(lv_event_t *event) {
         launcher ? WEATHER_PARTLY_CLOUDY : chronvs_weather_icon(snapshot.weather_code));
 }
 
-static void create_icon(lv_obj_t *parent) {
-    lv_obj_add_event_cb(parent, draw_symbol, LV_EVENT_DRAW_MAIN, (void *)1);
+/* Sun behind a cloud, both in the shared stroke. */
+static void draw_launcher_icon(const chronvs_icon_t *icon) {
+    chronvs_icon_arc(icon, 17, 17, 6, 0, 360, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 17, 5, 17, 6, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 5, 17, 6, 17, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 8.5f, 8.5f, 9.5f, 9.5f, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 25.5f, 8.5f, 24.5f, 9.5f, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 8.5f, 25.5f, 9.5f, 24.5f, CHRONVS_UI_ACCENT);
+    /* Cloud body in the badge colour hides the sun behind it. */
+    chronvs_icon_dot(icon, 15, 30, 6, CHRONVS_ICON_BADGE);
+    chronvs_icon_dot(icon, 25, 25, 9, CHRONVS_ICON_BADGE);
+    chronvs_icon_dot(icon, 33, 30, 6, CHRONVS_ICON_BADGE);
+    chronvs_icon_block(icon, 13, 28, 35, 37, 0, CHRONVS_ICON_BADGE);
+    chronvs_icon_arc(icon, 15, 30, 6, 90, 250, CHRONVS_UI_TEXT);
+    chronvs_icon_arc(icon, 25, 25, 8.5f, 195, 345, CHRONVS_UI_TEXT);
+    chronvs_icon_arc(icon, 33, 30, 6, 290, 90, CHRONVS_UI_TEXT);
+    chronvs_icon_line(icon, 15, 36, 33, 36, CHRONVS_UI_TEXT);
 }
+
+static void create_icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_launcher_icon); }
 
 static void set_text(lv_obj_t *label, const char *text) {
     if (strcmp(lv_label_get_text(label), text)) lv_label_set_text(label, text);

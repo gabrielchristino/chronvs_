@@ -1,0 +1,154 @@
+/* Renders the watch's screens on the PC with the firmware's own LVGL code
+ * and configuration (240 x 240, RGB565), into BMP files:
+ *   watch.bmp, apps_0.bmp, apps_1.bmp ... (launcher pages), <app id>.bmp
+ * Hardware, Bluetooth and storage calls are stubbed (stubs/ and the
+ * generated host_stubs.c); screens show what they show after a fresh flash
+ * with no phone. Run with tests/run_ui_render.ps1. */
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "lvgl.h"
+#include "apps/app_catalog.h"
+#include "core/app_manager.h"
+#include "ui/layout.h"
+#include "ui/icon_draw.h"
+
+#define SIZE 240
+static lv_color_t frame[SIZE * SIZE];
+static lv_color_t strip[SIZE * 60];
+static int64_t now_us;
+static const char *out_dir = ".";
+
+int64_t esp_timer_get_time(void) { return now_us; }
+
+static void flush(lv_disp_drv_t *driver, const lv_area_t *area, lv_color_t *colors) {
+    const int width = lv_area_get_width(area);
+    for (int y = area->y1; y <= area->y2; ++y)
+        memcpy(&frame[y * SIZE + area->x1], &colors[(y - area->y1) * width], (size_t)width * sizeof(lv_color_t));
+    lv_disp_flush_ready(driver);
+}
+
+/* Lets timers and animations run for ms of simulated time. */
+static void run(unsigned ms) {
+    for (unsigned t = 0; t < ms; t += 5) {
+        lv_tick_inc(5);
+        now_us += 5000;
+        lv_timer_handler();
+    }
+}
+
+static void save(const char *name) {
+    lv_obj_invalidate(lv_scr_act());
+    lv_refr_now(NULL);
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%s.bmp", out_dir, name);
+    FILE *file = fopen(path, "wb");
+    if (!file) {
+        fprintf(stderr, "cannot write %s\n", path);
+        return;
+    }
+    const uint32_t row = SIZE * 3, data = row * SIZE;
+    uint8_t header[54] = {'B', 'M'};
+    const uint32_t fields[] = {54 + data, 0, 54, 40, SIZE, (uint32_t)-SIZE};
+    memcpy(header + 2, &fields[0], 4);
+    memcpy(header + 10, &fields[2], 4);
+    memcpy(header + 14, &fields[3], 4);
+    memcpy(header + 18, &fields[4], 4);
+    memcpy(header + 22, &fields[5], 4);
+    header[26] = 1;
+    header[28] = 24;
+    fwrite(header, 1, sizeof(header), file);
+    for (int i = 0; i < SIZE * SIZE; ++i) {
+        const lv_color32_t c = {.full = lv_color_to32(frame[i])};
+        const uint8_t bgr[3] = {c.ch.blue, c.ch.green, c.ch.red};
+        fwrite(bgr, 1, 3, file);
+    }
+    fclose(file);
+    printf("%s\n", path);
+    fflush(stdout);
+}
+
+static lv_obj_t *find_scrollable(lv_obj_t *object) {
+    for (uint32_t i = 0; i < lv_obj_get_child_cnt(object); ++i) {
+        lv_obj_t *child = lv_obj_get_child(object, (int32_t)i);
+        if (lv_obj_has_flag(child, LV_OBJ_FLAG_SCROLLABLE) && lv_obj_get_scroll_bottom(child) > 0) return child;
+        lv_obj_t *found = find_scrollable(child);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+/* Every launcher icon in its badge, as in the list, four per row. */
+static void icon_sheet(void) {
+    lv_obj_t *sheet = lv_obj_create(NULL);
+    lv_obj_remove_style_all(sheet);
+    lv_obj_set_style_bg_color(sheet, lv_color_hex(0x26302B), 0);
+    lv_obj_set_style_bg_opa(sheet, LV_OPA_COVER, 0);
+    unsigned shown = 0;
+    for (size_t i = 0; i < chronvs_app_count(); ++i) {
+        const chronvs_app_t *app = chronvs_app_at(i);
+        if (!app || !app->launcher_visible || !app->create_icon) continue;
+        lv_obj_t *badge = lv_obj_create(sheet);
+        lv_obj_remove_style_all(badge);
+        lv_obj_set_size(badge, CHRONVS_PX(60), CHRONVS_PX(60));
+        lv_obj_set_pos(badge, 30 + (shown % 4) * 48, 36 + (shown / 4) * 56);
+        lv_obj_set_style_radius(badge, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(badge, lv_color_hex(CHRONVS_ICON_BADGE), 0);
+        lv_obj_set_style_bg_opa(badge, LV_OPA_COVER, 0);
+        lv_obj_t *icon = lv_obj_create(badge);
+        lv_obj_remove_style_all(icon);
+        lv_obj_set_size(icon, CHRONVS_PX(44), CHRONVS_PX(44));
+        lv_obj_center(icon);
+        app->create_icon(icon);
+        printf("icon %u: %s\n", shown, app->id);
+        ++shown;
+    }
+    lv_scr_load(sheet);
+    run(100);
+    save("icons");
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1) out_dir = argv[1];
+    lv_init();
+    static lv_disp_draw_buf_t buffer;
+    lv_disp_draw_buf_init(&buffer, strip, NULL, SIZE * 60);
+    static lv_disp_drv_t display;
+    lv_disp_drv_init(&display);
+    display.hor_res = SIZE;
+    display.ver_res = SIZE;
+    display.flush_cb = flush;
+    display.draw_buf = &buffer;
+    lv_disp_drv_register(&display);
+
+    chronvs_app_manager_init(lv_scr_act());
+    if (!chronvs_apps_register_all() || !chronvs_app_open("watch")) {
+        fprintf(stderr, "apps not registered\n");
+        return 1;
+    }
+    run(600);
+    save("watch");
+
+    chronvs_app_open("apps");
+    run(600);
+    save("apps_0");
+    lv_obj_t *list = find_scrollable(lv_scr_act());
+    for (int page = 1; list && page < 8 && lv_obj_get_scroll_bottom(list) > 0; ++page) {
+        lv_obj_scroll_by(list, 0, -150, LV_ANIM_OFF);
+        run(300);
+        char name[16];
+        snprintf(name, sizeof(name), "apps_%d", page);
+        save(name);
+    }
+
+    for (size_t i = 0; i < chronvs_app_count(); ++i) {
+        const chronvs_app_t *app = chronvs_app_at(i);
+        if (!app || !app->launcher_visible) continue;
+        chronvs_app_open(app->id);
+        run(600);
+        save(app->id);
+    }
+    icon_sheet();
+    return 0;
+}

@@ -3,6 +3,7 @@
 #include "apps/app_catalog.h"
 #include "c3/phone_notification_ui.h"
 #include "ui/Relogio_widgets.h"
+#include "ui/icon_draw.h"
 
 static lv_obj_t *root;
 
@@ -20,13 +21,17 @@ static lv_obj_t *create(lv_obj_t *parent) {
     return root;
 }
 
-static void create_icon(lv_obj_t *parent) {
-    lv_obj_t *symbol = lv_label_create(parent);
-    lv_label_set_text(symbol, LV_SYMBOL_BELL);
-    lv_obj_set_style_text_font(symbol, CHRONVS_FONT_24, 0);
-    lv_obj_set_style_text_color(symbol, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_center(symbol);
+/* Bell: dome, flared sides and rim, with a light clapper. */
+static void draw_icon(const chronvs_icon_t *icon) {
+    chronvs_icon_arc(icon, 22, 19, 9, 180, 360, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 13, 19, 12, 30, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 31, 19, 32, 30, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 8, 31, 36, 31, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 22, 7, 22, 9, CHRONVS_UI_ACCENT);
+    chronvs_icon_arc(icon, 22, 34, 3.5f, 0, 180, CHRONVS_UI_TEXT);
 }
+
+static void create_icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 
 static const chronvs_app_t app = {
     .id = "notifications", .name = "Notificações", .launcher_visible = true,

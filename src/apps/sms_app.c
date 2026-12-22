@@ -19,6 +19,7 @@
 #include "ui/Relogio_widgets.h"
 #include "ui/app_input.h"
 #include "ui/arc_list.h"
+#include "ui/icon_draw.h"
 
 static const char *TAG = "chronvs_sms";
 enum { NAME_CHARS = 20, MESSAGE_CHARS = 120, NEW_ROW = -1 };
@@ -267,27 +268,15 @@ static lv_obj_t *create(lv_obj_t *parent) {
 }
 
 /* Speech bubble with "SMS", distinct from the bell of Notificações. */
-static void create_icon(lv_obj_t *parent) {
-    lv_obj_t *bubble = lv_obj_create(parent);
-    lv_obj_remove_style_all(bubble);
-    lv_obj_set_size(bubble, CHRONVS_PX(34), CHRONVS_PX(24));
-    lv_obj_align(bubble, LV_ALIGN_CENTER, 0, -CHRONVS_PX(3));
-    lv_obj_set_style_radius(bubble, CHRONVS_PX(8), 0);
-    lv_obj_set_style_border_width(bubble, CHRONVS_PX(2), 0);
-    lv_obj_set_style_border_color(bubble, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_t *tail = lv_obj_create(parent);
-    lv_obj_remove_style_all(tail);
-    lv_obj_set_size(tail, CHRONVS_PX(8), CHRONVS_PX(8));
-    lv_obj_align_to(tail, bubble, LV_ALIGN_OUT_BOTTOM_LEFT, CHRONVS_PX(6), -CHRONVS_PX(5));
-    lv_obj_set_style_bg_color(tail, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_set_style_bg_opa(tail, LV_OPA_COVER, 0);
-    lv_obj_set_style_transform_angle(tail, 450, 0);
-    lv_obj_t *text = lv_label_create(bubble);
-    lv_label_set_text(text, "SMS");
-    lv_obj_set_style_text_font(text, CHRONVS_FONT_12, 0);
-    lv_obj_set_style_text_color(text, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_center(text);
+/* Speech bubble with three light dots (Notificações is the bell). */
+static void draw_icon(const chronvs_icon_t *icon) {
+    chronvs_icon_frame(icon, 6, 9, 38, 30, 8, CHRONVS_UI_ACCENT);
+    const float tail[] = {13, 30, 11, 37, 20, 30};
+    chronvs_icon_path(icon, tail, 3, CHRONVS_UI_ACCENT);
+    for (int i = 0; i < 3; ++i) chronvs_icon_dot(icon, 15 + 7 * i, 19.5f, 2, CHRONVS_UI_TEXT);
 }
+
+static void create_icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 
 static const chronvs_app_t app = {
     .id = "sms", .name = "SMS", .launcher_visible = true,

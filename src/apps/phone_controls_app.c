@@ -12,6 +12,7 @@
 #include "ui/Relogio_widgets.h"
 #include "ui/app_input.h"
 #include "ui/system_ui.h"
+#include "ui/icon_draw.h"
 
 static lv_obj_t *track_label, *artist_label, *play_icon, *music_status, *find_status, *locator;
 static lv_timer_t *refresh;
@@ -110,13 +111,16 @@ static void hide(void) {
     lv_timer_pause(refresh);
 }
 
-static void icon(lv_obj_t *parent) {
-    lv_obj_t *symbol = lv_label_create(parent);
-    lv_label_set_text(symbol, LV_SYMBOL_AUDIO);
-    lv_obj_set_style_text_color(symbol, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_set_style_text_font(symbol, CHRONVS_FONT_24, 0);
-    lv_obj_center(symbol);
+/* Two beamed notes. */
+static void draw_icon(const chronvs_icon_t *icon) {
+    chronvs_icon_line(icon, 17, 31, 17, 13, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 33, 28, 33, 10, CHRONVS_UI_ACCENT);
+    chronvs_icon_bar(icon, 17, 12, 33, 9, CHRONVS_PX(6), CHRONVS_UI_ACCENT);
+    chronvs_icon_dot(icon, 13.5f, 31, 4.5f, CHRONVS_UI_ACCENT);
+    chronvs_icon_dot(icon, 29.5f, 28, 4.5f, CHRONVS_UI_ACCENT);
 }
+
+static void icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 
 void chronvs_phone_locator_poll(void) {
     if (chronvs_system_ui_display_is_off()) return;

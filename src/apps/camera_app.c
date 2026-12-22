@@ -13,6 +13,7 @@
 #include "ui/app_input.h"
 #include "ui/control_style.h"
 #include "ui/system_ui.h"
+#include "ui/icon_draw.h"
 
 static lv_obj_t *status;
 static lv_timer_t *refresh;
@@ -82,33 +83,15 @@ static void hide(void) {
     lv_timer_pause(refresh);
 }
 
-/* Camera body with a lens: a wide rounded box, a bump on top and a ring. */
-static void icon(lv_obj_t *parent) {
-    lv_obj_t *body = lv_obj_create(parent);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, CHRONVS_PX(40), CHRONVS_PX(28));
-    lv_obj_align(body, LV_ALIGN_CENTER, 0, CHRONVS_PX(3));
-    lv_obj_set_style_radius(body, CHRONVS_PX(6), 0);
-    lv_obj_set_style_bg_color(body, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_set_style_bg_opa(body, LV_OPA_COVER, 0);
-    lv_obj_t *bump = lv_obj_create(parent);
-    lv_obj_remove_style_all(bump);
-    lv_obj_set_size(bump, CHRONVS_PX(14), CHRONVS_PX(8));
-    lv_obj_align(bump, LV_ALIGN_CENTER, CHRONVS_PX(-6), CHRONVS_PX(-14));
-    lv_obj_set_style_radius(bump, CHRONVS_PX(2), 0);
-    lv_obj_set_style_bg_color(bump, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-    lv_obj_set_style_bg_opa(bump, LV_OPA_COVER, 0);
-    lv_obj_t *lens = lv_obj_create(body);
-    lv_obj_remove_style_all(lens);
-    lv_obj_set_size(lens, CHRONVS_PX(16), CHRONVS_PX(16));
-    lv_obj_center(lens);
-    lv_obj_set_style_radius(lens, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(lens, lv_color_hex(CHRONVS_UI_PANEL), 0);
-    lv_obj_set_style_bg_opa(lens, LV_OPA_COVER, 0);
-    lv_obj_clear_flag(body, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(bump, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(lens, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+/* Camera body with a raised viewfinder and the lens. */
+static void draw_icon(const chronvs_icon_t *icon) {
+    const float top[] = {15, 15, 18, 9, 26, 9, 29, 15};
+    chronvs_icon_fill(icon, top, 4, CHRONVS_UI_ACCENT);
+    chronvs_icon_frame(icon, 6, 14, 38, 35, 4, CHRONVS_UI_ACCENT);
+    chronvs_icon_arc(icon, 22, 24.5f, 6, 0, 360, CHRONVS_UI_TEXT);
 }
+
+static void icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 
 static const chronvs_app_t camera_app = {
     .id = "camera", .name = "Câmera", .launcher_visible = true,

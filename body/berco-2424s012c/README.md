@@ -26,8 +26,9 @@ passagem é reto, na altura do teto da fenda (`EXIT_FLAT_ROOF`). Onde a cunha
 sob a pulseira ficaria com menos de 0,8 mm, ela é cortada até a mesa.
 A base é reta (sem arredondamento, para não deixar cicatriz onde as aletas encostam), a borda superior é arredondada com raio de 1,0 mm (`TOP_ROUND`; 0 volta ao bisel de 45°), deixando ~0,35 mm de borda plana antes do degrau do vidro, e a janela do USB‑C tem
 um rebaixo externo para o plugue. Esses detalhes ficam no bloco **Acabamento** de `berco.py`.
-A caixa também tem lateral inclinada, aro serrilhado e "CHRONVS" gravado no
-fundo; veja [Estilo](#estilo).
+A caixa também tem lateral inclinada e aro serrilhado; veja [Estilo](#estilo).
+O fundo sai liso: a gravação do nome não ficou boa na impressão e está
+desligada.
 
 ![Montado](preview-montado.png)
 ![Vista de cima](preview-cima.png)
@@ -42,7 +43,7 @@ fundo; veja [Estilo](#estilo).
 | `berco.stl` | Caixa do relógio, com o estilo. É a versão impressa e aprovada. |
 | `tampa-saida.stl` | Tampa solta que fecha a saída em volta da pulseira (imprima duas, uma por lado): 41,5 × 13,4 × 4,85 mm, com a face do teto na mesa e sem balanço. Em cima, é a antiga rampa do teto, deixando 3,55 mm perpendiculares sobre o piso inclinado (`CAP_H`). Dos lados, abas descem até o piso e fecham o vão onde a pulseira afina de 31 mm, no conector, para 22 mm, na face externa (`BAND_W`, `BAND_TAPER_END`). Braços entram na fenda além das pontas do conector: fecham a entrada lateral e travam o conector de lado. A face externa fica 0,25 mm para dentro da caixa (`CAP_INSET`). Folgas: 0,7 mm para a borda da pulseira (`CAP_SIDE_CLEAR`), 0,35 mm no piso da fenda e da rampa, no fundo da fenda e no corte da cunha (`CAP_SLOT_CLEAR`) e 0,05 mm no teto (`CAP_TOP_CLEAR`). Histórico: com folgas de 0,2 mm, vão de 3,5 mm e nenhuma no teto, a primeira quase não encaixou; com 0,35 mm, lateral 0,7 mm, vão de 3,7 mm e 0,15 mm no teto, a segunda encaixou bem dos lados mas ficou frouxa na altura, então só a altura baixou 0,25 mm. Coloque a pulseira e depois empurre a tampa pela saída, com a face plana contra o teto. |
 | `suporte-mesa.stl` | Suporte de mesa em C, como os de loja, para dois relógios lado a lado: 110 mm de comprimento, 66 de base e 64 de altura (`STAND_*`). O C (raio 25 mm, o "pulso") fica em balanço, preso só por uma parede numa ponta e aberto embaixo, 10 mm acima da base. A pulseira fechada entra deslizando pela ponta livre, abraça o C e a caixa fica em cima. O STL sai com a parede na mesa e o C para cima, como imprime: sem balanço e sem suporte. Lâmina de 3 mm. |
-| `berco-fino.stl` e `tampa-saida-fino.stl` | Variante sem aro, em teste, gerada com `-- --fino` (sem a opção, os arquivos aprovados não mudam). O vidro de cima (42 mm) apoia sobre o topo da caixa e cobre a borda toda: de frente, só se vê o vidro. Caixa de Ø 41,9 mm (0,05 mm menor que o vidro) e 12,64 mm, 13,64 mm com o vidro; 4,10 cm³ (−43%). A borda onde o vidro é colado tem ~1,05 mm, que também é a parede toda; sem degrau, sem anel interno do USB-C e sem rebaixo do plugue. Fendas 0,5 mm para dentro (`MOUTH_Y` 13,7, `BAY_WALL` 1,5), para os cantos da ponta de 31 mm caberem; lateral de baixo a 2°, estrias de 0,2 mm, fundo de 0,64 mm sob a bateria, piso da fenda de 1,2 mm e gravação de 0,24 mm. A tampa é só a rampa: a pulseira ocupa a saída inteira e não sobra lugar para os braços. Pensada para camadas de 0,08 mm e linhas de 0,42 mm. |
+| `berco-fino.stl` e `tampa-saida-fino.stl` | Variante fina, em teste, gerada com `-- --fino` (sem a opção, os arquivos aprovados não mudam). O vidro de cima (42 mm) apoia sobre o topo da caixa, sem degrau. 1ª impressão (Ø 41,9, parede de 1,05 mm sem anel de dentro): bem mais agradável no pulso, mas o USB‑C empurrou a placa e o vidro ficou desalinhado com a caixa. Agora a caixa cresce 2 linhas de 0,42 mm para fora em toda a volta (`FINO_EXTRA`): Ø 43,6 mm, 12,64 mm (13,64 com o vidro), 5,24 cm³. Essa sobra forma o anel de dentro, com o corte no lado do USB‑C até o topo, como na caixa aprovada; ali a parede fica com ~1,05 mm. Fendas na posição da caixa aprovada; lateral de baixo a 2°, topo com raio 0,4 mm, estrias de 0,2 mm, fundo de 0,64 mm sob a bateria, piso da fenda de 1,2 mm e gravação de 0,24 mm. A tampa é só a rampa: ao lado da pulseira não sobra lugar para os braços. Pensada para camadas de 0,08 mm e linhas de 0,42 mm. |
 
 | Medida gerada | Valor |
 | --- | --- |
@@ -66,7 +67,7 @@ bloco **Estilo** de `berco.py`, e `ESTILO = False` desliga todos de uma vez:
 | Topo inclinado | `STYLE_TOP_TAPER_DEG` = 6 | Acima do apoio da placa, a parede também estreita 6°, agora para cima, e o topo fecha 0,5 mm. As estrias acompanham a inclinação. Mais que isso come a borda plana em volta do degrau do vidro. |
 | Aro serrilhado | `STYLE_KNURL`, `KNURL_*` | 60 estrias arredondadas, de 0,25 mm de profundidade, nos 3 mm de cima. |
 | Saídas da pulseira | `STYLE_EXIT_ROUND` = 0,8 | Só para a saída reta (`STRAP_TILT = 0`): arredonda a borda do piso e chanfra a do teto. Com a saída angulada, fica desligado. |
-| Gravação no fundo | `STYLE_ENGRAVE`, `ENGRAVE_*` | "CHRONVS" em baixo relevo de 0,4 mm sob a bateria, espelhado para ler com o relógio virado. |
+| Gravação no fundo | `STYLE_ENGRAVE`, `ENGRAVE_*` | Desligada (`''`): o texto ficou ruim na impressão. Com um texto, como `'TEMPUS'`, sai em baixo relevo de 0,4 mm sob a bateria, espelhado para ler com o relógio virado. |
 
 O teto das letras gravadas é uma ponte de 0,4 mm sobre cada traço, como em
 qualquer texto no fundo. Se as letras fecharem na primeira camada, aumente

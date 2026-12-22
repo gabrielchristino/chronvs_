@@ -171,7 +171,7 @@ KNURL_COUNT = 60
 KNURL_H = 3.0           # Altura da faixa serrilhada, a partir do topo.
 KNURL_DEPTH = 0.25      # Rasa: as estrias afinam a parede.
 STYLE_EXIT_ROUND = 0.8  # Arredonda as saídas retas da pulseira; ignorado com STRAP_TILT (0 desliga).
-STYLE_ENGRAVE = 'CHRONVS'  # Gravação no fundo, espelhada para ler por baixo ('' desliga).
+STYLE_ENGRAVE = ''  # Gravação no fundo, espelhada para ler por baixo ('' desliga).
 ENGRAVE_SIZE = 6.5
 ENGRAVE_DEPTH = 0.4
 
@@ -195,23 +195,27 @@ EPS = 0.02
 # linhas de 0,42 mm.
 FINO = '--fino' in sys.argv
 if FINO:
+    # 1ª impressão (Ø 41,9, parede de 1,05 sem anel de dentro): mais leve e
+    # agradável, mas sem a sobra de dentro o USB-C empurrou a placa e o vidro
+    # ficou desalinhado com a caixa. Agora a caixa cresce 2 linhas para fora
+    # (FINO_EXTRA) em toda a volta: essa sobra é o anel de dentro, com o corte
+    # no lado do USB-C, como na caixa aprovada. O vidro apoia sobre o topo.
+    LINE_W = 0.42
+    FINO_EXTRA = 2 * LINE_W
     GLASS_TOP_T = 1.0       # Vidro de cima: antes ficava no degrau de 1 mm, rente ao aro.
-    R_OUT_FINO = GLASS_TOP_D / 2 - 0.05  # Rente ao vidro, um fio menor: o vidro cobre a borda.
-    WALL = R_OUT_FINO - (GLASS_D / 2 + CLEARANCE)   # ~1,05 mm: é a borda onde o vidro é colado.
-    USB_OUTER_WALL = WALL   # Sem anel de dentro: a parede toda já é fina.
-    USB_RELIEF = 0.0
-    USB_PLUG_DEPTH = 0.0    # Sem rebaixo do plugue: a parede inteira tem ~1 mm.
-    USB_TOP_STEP = 0.0      # Sem degrau: o vidro fica por cima.
+    R_OUT_FINO = GLASS_TOP_D / 2 - 0.05 + FINO_EXTRA   # Ø 43,6.
+    WALL = R_OUT_FINO - (GLASS_D / 2 + CLEARANCE)
+    USB_OUTER_WALL = WALL - FINO_EXTRA   # ~1,05 mm no corte do USB-C.
+    USB_RELIEF = FINO_EXTRA
+    USB_PLUG_DEPTH = 0.0    # Sem rebaixo do plugue: a parede do USB-C já é fina.
+    USB_TOP_STEP = 0.0      # Sem degrau: o vidro fica por cima; o corte do USB-C vai até o topo.
     WALL_COVER = WALL_COVER - GLASS_TOP_T  # A caixa para onde o vidro começa.
-    MOUTH_Y = 13.7          # Fenda 0,5 mm para dentro: os cantos da ponta de 31 mm
-    BAY_WALL = 1.5          # ficam em r = 20,8, dentro da borda. A bateria segue com ±7 mm.
     FLOOR = 0.64            # 8 camadas de 0,08 sob a bateria.
-    CH_FLOOR = 1.2          # 15 camadas; 1,2 flexionou antes (camadas mais grossas): testar.
-    STYLE_TAPER_DEG = 2.0   # Mais que isso deixaria os cantos da pulseira para fora da face.
+    CH_FLOOR = 1.2          # 15 camadas: aguentou na 1ª impressão fina.
+    STYLE_TAPER_DEG = 2.0
     STYLE_TOP_TAPER_DEG = 0.0
     KNURL_DEPTH = 0.2
-    TOP_ROUND = 0.0         # Topo reto, com chanfro mínimo, para o vidro apoiar na borda toda.
-    TOP_BEVEL = 0.15
+    TOP_ROUND = 0.4
     ENGRAVE_DEPTH = 0.24    # 3 camadas: sobram 0,4 mm de fundo sob a gravação.
 SUFFIX = '-fino' if FINO else ''
 

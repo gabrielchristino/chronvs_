@@ -1,3 +1,6 @@
+/* Música and Localizar celular screens: send play/pause, track and volume,
+ * or ring/stop commands through the phone command queue, keep the link open
+ * while visible, and show the phone's "find watch" banner. */
 #include "apps/phone_controls_app.h"
 
 #include <string.h>

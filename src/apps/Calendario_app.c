@@ -1,3 +1,7 @@
+/* Calendario: month grid drawn in a single object with hit-testing per day
+ * (instead of 42 buttons), vertical swipes to change month, and the date
+ * detail with Lembretes (Calendario_reminders.c) and Celular events
+ * (Calendario_phone.c). Released on hide to save LVGL heap. */
 #include "apps/app_catalog.h"
 
 #include <stdio.h>

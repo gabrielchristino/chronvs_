@@ -1,3 +1,6 @@
+/* Ajustes (C3): manual date and time (one field at a time, swipe to change
+ * field), "Hora pelo celular" with its sync status, and the entry to
+ * Localizar celular. */
 #include "apps/app_catalog.h"
 #include "c3/phone_time.h"
 #include "c3/time.h"

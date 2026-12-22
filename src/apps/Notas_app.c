@@ -1,3 +1,6 @@
+/* Notas: list of notes and the editor (text on top, multi-tap keyboard
+ * below) using the shared Notas editor; saves 1.5 s after the last edit and
+ * on leaving, through services/Notas_service.c. See docs/apps.md#notas. */
 #include "apps/app_catalog.h"
 #include "services/Notas_service.h"
 #include "ui/control_style.h"

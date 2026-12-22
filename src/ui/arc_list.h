@@ -16,6 +16,7 @@ typedef struct {
     bool dirty;
 } chronvs_arc_list_t;
 
+/* Creates the scrolling list inside parent; arc must outlive it. */
 lv_obj_t *chronvs_arc_list_create(chronvs_arc_list_t *arc, lv_obj_t *parent);
 /* badge: one short glyph. highlight paints the badge with the accent color. */
 lv_obj_t *chronvs_arc_list_add(chronvs_arc_list_t *arc, const char *badge, const char *title,

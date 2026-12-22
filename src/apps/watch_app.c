@@ -1,3 +1,8 @@
+/* Watch face ("watch", internal app): analog dial with the date ring and
+ * the hour, weekday and temperature subdials. Drawn in one LV_EVENT_DRAW_MAIN
+ * callback; the ring comes from a prerendered image and only the visible
+ * clip is redrawn. Static at rest: refreshed on wake, on return and once a
+ * second while a 600 ms hold lasts (see docs/interface.md). */
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>

@@ -1,3 +1,5 @@
+/* Calculadora: display plus a keypad drawn in a single object (no button
+ * per key); evaluation is in core/calculator.c. */
 #include "apps/app_catalog.h"
 
 #include <ctype.h>

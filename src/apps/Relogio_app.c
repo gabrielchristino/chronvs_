@@ -1,3 +1,6 @@
+/* Relogio: stopwatch page plus the timer and alarm pages of Relogio_pages.c,
+ * switched by vertical swipes. Counting lives in services/Relogio_service.c,
+ * so it continues while the screen is released on hide. */
 #include "apps/app_catalog.h"
 
 #include <stdbool.h>

@@ -14,7 +14,9 @@ typedef struct {
 } chronvs_phone_contact_t;
 
 unsigned chronvs_phone_contacts_count(void);
+/* Copies contact index (alphabetical order); false when out of range. */
 bool chronvs_phone_contacts_get(unsigned index, chronvs_phone_contact_t *contact);
 /* Kept sorted by name. False when full, invalid or not saved. */
 bool chronvs_phone_contacts_add(const char *name, const char *phone);
+/* Removes contact index and saves; false when out of range or not saved. */
 bool chronvs_phone_contacts_delete(unsigned index);

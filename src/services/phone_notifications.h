@@ -32,11 +32,14 @@ void chronvs_phone_notifications_delete(int32_t id);
 int32_t chronvs_phone_notifications_reply_target(int32_t id);
 /* Call once the reply through `id` is queued. */
 void chronvs_phone_notifications_mark_replied(int32_t id);
+/* Increments on every change, so screens know when to rebuild. */
 uint32_t chronvs_phone_notifications_revision(void);
+/* Copies a notification by id; false when it is not kept. */
 bool chronvs_phone_notifications_get(int32_t id, chronvs_phone_notification_t *message);
 /* Newest-first ids, optionally only unread ones; returns how many were written. */
 unsigned chronvs_phone_notifications_ids(int32_t *ids, unsigned capacity, bool unread_only);
 unsigned chronvs_phone_notifications_unread(void);
+/* Opened on the watch: clears the unread mark. */
 void chronvs_phone_notifications_mark_read(int32_t id);
 /* Counts new arrivals (not updates), so the UI can announce each burst once. */
 uint32_t chronvs_phone_notifications_arrivals(int32_t *latest_id);

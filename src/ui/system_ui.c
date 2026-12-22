@@ -1,3 +1,9 @@
+/* System layer above every app: the quick panel (top tray with the 2-3-2
+ * circles: profile, ECO, power, APPS, weather, brightness, Ajustes), the
+ * watch-face gestures that open it or the launcher, and the display power
+ * policy (active -> dimmed -> off after inactivity, brightness and ECO
+ * saved in NVS, first touch on a dark screen only wakes it). Gesture and
+ * timing limits are in docs/interface.md. LVGL task only. */
 #include "ui/system_ui.h"
 #include "ui/panel_motion.h"
 
@@ -20,8 +26,6 @@
 #include "services/weather_service.h"
 #include "ui/weather_icon.h"
 
-
-/* PlatformIO debug flags otherwise leave this translation unit at -Og. */
 
 #define COLOR_PANEL       0x26302B
 #define COLOR_PANEL_EDGE  0x748173

@@ -1,3 +1,8 @@
+/* GC9A01 display over SPI at 80 MHz and CST816D touch over I2C. LVGL draws
+ * into one 60-row DMA strip; flush() waits for the DMA interrupt before
+ * lv_disp_flush_ready(). The panel itself rotates the image 90 degrees
+ * (swap_xy), and read_pointer() rotates the touch to match. Pins and
+ * measurements: docs/esp32-2424s012c.md. */
 #include "c3/board.h"
 #include "ui/layout.h"
 #include "ui/system_ui.h"

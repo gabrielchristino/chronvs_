@@ -1,3 +1,6 @@
+/* Clima: shows the cached reading from Gadgetbridge (services/
+ * weather_service.c) with its age, refreshed every minute while visible.
+ * Released on hide to save LVGL heap. See docs/weather.md. */
 #include "apps/app_catalog.h"
 
 #include <stdio.h>

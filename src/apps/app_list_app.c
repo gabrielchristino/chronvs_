@@ -1,3 +1,7 @@
+/* Launcher ("apps", internal app): every launcher_visible app in a list
+ * that follows the round screen as an arc, with smoothed scrolling. A tap
+ * opens an app; a drag down that starts in the top 60 px returns to the
+ * watch face after 120 px, following the finger (docs/interface.md). */
 #include "apps/app_list_app.h"
 
 #include <stdbool.h>

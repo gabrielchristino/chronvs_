@@ -58,7 +58,9 @@ apenas para trocar páginas ou períodos. Em sequências, arrastar de baixo para
 cima avança e de cima para baixo retorna; arrastar para a direita mantém o
 retorno hierárquico. Preserve toques para selecionar conteúdo e executar ações.
 Evite duplicar os gestos com setas e não exiba o nome do app no topo quando ele
-apenas repetir a identificação do launcher; deixe espaço de respiro. Considere
+apenas repetir a identificação do launcher; deixe espaço de respiro. Toda tela
+de app mostra a hora no topo (`ui/top_clock.c`); título de página é opcional,
+logo abaixo dela, e o conteúdo começa abaixo de 44 px (referência). Considere
 conflitos com conteúdo rolável e documente exceções e mapeamentos por app.
 
 Preserve estes contratos, salvo pedido explícito do usuário:

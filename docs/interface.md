@@ -49,8 +49,13 @@ arrastar de baixo para cima avança e de cima para baixo retorna; arrastar
 para a direita volta um nível. Não há botão Voltar no topo, setas que
 dupliquem gestos nem título que só repete o nome do app.
 
-Títulos de página (Cronômetro, Timer, Alarmes) usam `chronvs_Notas_font` em
-amarelo, que tem acentos; a Montserrat só cobre ASCII. Detalhes da lista em
+Toda tela de app (fora o mostrador e a lista de apps) mostra a hora no topo,
+em texto atenuado na fonte das Notas, a 12 px da referência
+(`ui/top_clock.c`). Ela muda só uma vez por minuto e some com a tela
+apagada. Título de página é opcional: só onde orienta (Cronômetro, Timer,
+Alarmes e etapas como "Escolha a hora"), logo abaixo da hora, a 44 px, em
+`chronvs_Notas_font` amarela, que tem acentos (a Montserrat só cobre ASCII).
+O conteúdo começa abaixo de 44 px. Detalhes da lista em
 arco (como em Ajustes) têm até 17 caracteres, para caber numa linha; acima disso terminam
 em `...`.
 
@@ -217,9 +222,10 @@ para símbolos e 😀 para a grade de emojis. Tocar no texto posiciona o
 cursor, arraste vertical rola e arrastar para a direita salva e volta. A
 lixeira pede confirmação. Grupos e limites em [`apps.md`](apps.md#notas).
 
-## Calendario
+## Calendário
 
-Mês do relógio, semana começando no domingo, sem setas: subir avança e
+Mês do relógio, com mês e ano como título ("Dezembro 2026") abaixo da hora,
+semana começando no domingo, sem setas: subir avança e
 descer retorna um mês, inclusive sobre a grade. **Hoje** volta ao mês
 atual. Tocar um dia abre o detalhe, com distância até hoje e as pílulas
 **Lembretes** e **Celular**. **Celular** lista os eventos do Gadgetbridge

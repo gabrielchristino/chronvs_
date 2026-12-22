@@ -171,12 +171,12 @@ static lv_obj_t *create_Relogio(lv_obj_t *parent) {
     lv_label_set_text(title, "Cronômetro");
     lv_obj_set_style_text_font(title, &chronvs_Notas_font, 0);
     lv_obj_set_style_text_color(title, lv_color_hex(COLOR_ACCENT), 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(34));
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(44)); /* Below the top clock. */
 
     status_label = lv_label_create(stopwatch_page);
     lv_obj_set_style_text_font(status_label, CHRONVS_FONT_12, 0);
     lv_obj_set_style_text_color(status_label, lv_color_hex(COLOR_TEXT_DIM), 0);
-    lv_obj_align(status_label, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(68));
+    lv_obj_align(status_label, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(74));
 
     elapsed_label = lv_label_create(stopwatch_page);
     lv_obj_set_style_text_font(elapsed_label, CHRONVS_FONT_48, 0);

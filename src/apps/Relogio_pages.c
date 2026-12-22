@@ -77,7 +77,7 @@ static void arc_changed(lv_event_t *e) {
     /* Text is coalesced by the app's 20 ms UI timer. */
 }
 static void title(const char *text) {
-    lv_obj_t *label = chronvs_Relogio_label(surface, text, 34, &chronvs_Notas_font);
+    lv_obj_t *label = chronvs_Relogio_label(surface, text, 44, &chronvs_Notas_font); /* Below the top clock. */
     lv_obj_set_style_text_color(label, lv_color_hex(0xF2B84B), 0);
 }
 /* Days since 2000-01-01 (a Saturday) for a full year, month 1-12, day. */
@@ -103,7 +103,7 @@ static void phone_next_alarm(void) {
     char text[32];
     snprintf(text, sizeof(text), "Celular %02ld:%02ld%s%s", (long)(minute / 60), (long)(minute % 60),
              day == today ? "" : " ", day == today ? "" : day_names[(day + 6) % 7]);
-    lv_obj_t *label = chronvs_Relogio_label(surface, text, 66, CHRONVS_FONT_12);
+    lv_obj_t *label = chronvs_Relogio_label(surface, text, 74, CHRONVS_FONT_12);
     lv_obj_set_style_text_color(label, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
 }
 
@@ -147,7 +147,7 @@ static void rebuild(void) {
         /* Launcher-style list under the title; "Novo alarme" is the last row. */
         alarm_list = chronvs_arc_list_create(&alarm_rows, surface);
         lv_obj_add_flag(alarm_list, LV_OBJ_FLAG_EVENT_BUBBLE);
-        chronvs_arc_list_set_top(&alarm_rows, 90);
+        chronvs_arc_list_set_top(&alarm_rows, 98);
         for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) {
             const chronvs_alarm_t *alarm = chronvs_alarm_get(i);
             if (!alarm) continue;

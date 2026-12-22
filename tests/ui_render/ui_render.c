@@ -13,6 +13,7 @@
 #include "core/app_manager.h"
 #include "ui/layout.h"
 #include "ui/icon_draw.h"
+#include "ui/top_clock.h"
 #include "services/Notas_service.h"
 #include "services/Relogio_service.h"
 #include "services/weather_service.h"
@@ -170,6 +171,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "apps not registered\n");
         return 1;
     }
+    chronvs_top_clock_init();
     run(600);
     save("watch");
     drag(120, 4, 120, 200, 10);

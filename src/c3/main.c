@@ -25,6 +25,7 @@
 #include "services/weather_service.h"
 #include "ui/Relogio_alert.h"
 #include "ui/system_ui.h"
+#include "ui/top_clock.h"
 
 /* Peak use of the LVGL heap (LV_MEM_SIZE in c3/lv_conf.h), logged when it
  * grows, to size the heap against the internal RAM the BLE stack needs. */
@@ -74,6 +75,7 @@ void app_main(void) {
         ESP_LOGE("chronvs", "Could not start the watch");
         return;
     }
+    chronvs_top_clock_init();
     chronvs_panel_autotest_init();
     int64_t tick_us = esp_timer_get_time();
     bool boot_was_pressed = false;

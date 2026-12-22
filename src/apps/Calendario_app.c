@@ -19,13 +19,13 @@ static uint32_t phone_days, phone_revision;
 #include "ui/system_ui.h"
 #include "ui/icon_draw.h"
 
-enum { CELL_W = 42, CELL_H = 29, GRID_X = 59, GRID_Y = 154 };
+enum { CELL_W = 42, CELL_H = 29, GRID_X = 59, GRID_Y = 124 };
 enum { CELL_PX_W = CHRONVS_PX(CELL_W), CELL_PX_H = CHRONVS_PX(CELL_H) };
 static const char *months[] = {"Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
     "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"};
 static const char *weekdays[] = {"Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira",
     "Quinta-feira", "Sexta-feira", "Sábado"};
-static lv_obj_t *month_page, *detail_page, *grid, *month_label, *year_label;
+static lv_obj_t *month_page, *detail_page, *grid, *month_label;
 static lv_obj_t *today_button, *unavailable;
 static lv_obj_t *detail_day, *detail_month, *detail_weekday, *distance_label;
 static lv_timer_t *refresh;
@@ -163,12 +163,10 @@ static void render(void) {
     hidden(unavailable, today.valid);
     disabled(today_button, !today.valid);
     if (year) {
-        char text[12]; snprintf(text, sizeof(text), "%d", year);
-        lv_label_set_text(month_label, months[month - 1]);
-        lv_label_set_text(year_label, text);
+        char text[24]; snprintf(text, sizeof(text), "%s %d", months[month - 1], year);
+        lv_label_set_text(month_label, text);
     } else {
         lv_label_set_text(month_label, "Sem data");
-        lv_label_set_text(year_label, "--");
     }
     lv_obj_invalidate(grid);
 }
@@ -237,13 +235,14 @@ static lv_obj_t *create(lv_obj_t *parent) {
     lv_obj_t *root = lv_obj_create(parent); chronvs_Relogio_surface(root);
     month_page = lv_obj_create(root); chronvs_Relogio_surface(month_page);
     detail_page = lv_obj_create(root); chronvs_Relogio_surface(detail_page);
-    month_label = label(month_page, "", 68, 150, &chronvs_Notas_font);
-    year_label = label(month_page, "", 95, 100, CHRONVS_FONT_18);
+    /* The month is the page title, below the top clock. */
+    month_label = label(month_page, "", 44, 260, &chronvs_Notas_font);
+    lv_obj_set_style_text_color(month_label, lv_color_hex(CHRONVS_UI_ACCENT), 0);
     static const char *short_days[] = {"D", "S", "T", "Q", "Q", "S", "S"};
     for (int i = 0; i < 7; ++i) {
-        lv_obj_t *day = label(month_page, short_days[i], 132, CELL_W, CHRONVS_FONT_12);
+        lv_obj_t *day = label(month_page, short_days[i], 102, CELL_W, CHRONVS_FONT_12);
         lv_obj_set_align(day, LV_ALIGN_TOP_LEFT);
-        lv_obj_set_pos(day, CHRONVS_PX(GRID_X) + i * CELL_PX_W, CHRONVS_PX(132));
+        lv_obj_set_pos(day, CHRONVS_PX(GRID_X) + i * CELL_PX_W, CHRONVS_PX(102));
         lv_obj_set_style_text_color(day, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
     }
     grid = lv_obj_create(month_page);

@@ -1,13 +1,16 @@
 #include "c3/sleep_schedule.h"
 
 #include <string.h>
+#include <time.h>
 
 #include "c3/board.h"
 #include "c3/phone_call.h"
 #include "c3/phone_ota.h"
 #include "c3/phone_time.h"
 #include "core/app_manager.h"
+#include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 #include "nvs.h"
 #include "services/Relogio_service.h"
 #include "ui/system_ui.h"
@@ -17,7 +20,64 @@ static chronvs_sleep_plan_t plan = {false, 23 * 60, 7 * 60};
 static uint32_t serial;
 static bool night;
 
+/* The log ring lives in RAM and the Bluetooth is off at night, so a short
+ * history of the last sleeps stays in RTC memory, which deep sleep keeps,
+ * and every boot writes it to the log: the morning connection delivers the
+ * whole night. Times are local seconds since 1970 (as the system clock). */
+#define HISTORY 8
+#define HISTORY_MAGIC 0x534C5031u /* "SLP1" */
+typedef struct {
+    uint32_t slept, planned, woke;
+    uint8_t cause; /* 0 not woken yet, 1 timer, 2 touch, 3 other. */
+} sleep_record_t;
+static RTC_NOINIT_ATTR struct {
+    uint32_t magic, count;
+    sleep_record_t records[HISTORY];
+} history;
+
+static void hhmm(uint32_t seconds, char *out) {
+    const time_t value = seconds;
+    struct tm tm;
+    localtime_r(&value, &tm);
+    strftime(out, 6, "%H:%M", &tm);
+}
+
+static void report_history(void) {
+    if (history.magic != HISTORY_MAGIC || history.count > 1000000) {
+        memset(&history, 0, sizeof(history));
+        history.magic = HISTORY_MAGIC;
+        return;
+    }
+    if (!history.count) return;
+    sleep_record_t *last = &history.records[(history.count - 1) % HISTORY];
+    if (!last->cause) { /* This boot ends the last sleep. */
+        const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+        last->cause = cause == ESP_SLEEP_WAKEUP_TIMER ? 1 : cause == ESP_SLEEP_WAKEUP_GPIO ? 2 : 3;
+        last->woke = (uint32_t)time(NULL);
+    }
+    const esp_sleep_wakeup_cause_t woke_by = esp_sleep_get_wakeup_cause();
+    if (woke_by != ESP_SLEEP_WAKEUP_TIMER && woke_by != ESP_SLEEP_WAKEUP_GPIO) return; /* Not after a sleep. */
+    static const char *const causes[] = {"?", "timer", "touch", "reset"};
+    const uint32_t first = history.count > HISTORY ? history.count - HISTORY : 0;
+    for (uint32_t i = first; i < history.count; ++i) {
+        const sleep_record_t *r = &history.records[i % HISTORY];
+        char slept[6], woke[6], planned[6];
+        hhmm(r->slept, slept);
+        hhmm(r->woke, woke);
+        hhmm(r->slept + r->planned, planned);
+        ESP_LOGI(TAG, "Sleep %u: %s -> %s by %s (planned %s)", (unsigned)(i + 1), slept, woke,
+                 causes[r->cause < 4 ? r->cause : 0], planned);
+    }
+}
+
+static void record_sleep(uint32_t seconds) {
+    sleep_record_t *r = &history.records[history.count % HISTORY];
+    *r = (sleep_record_t){.slept = (uint32_t)time(NULL), .planned = seconds};
+    ++history.count;
+}
+
 void chronvs_sleep_init(void) {
+    report_history();
     nvs_handle_t storage;
     uint32_t value;
     if (nvs_open("chronvs_sleep", NVS_READONLY, &storage) != ESP_OK) return;
@@ -73,5 +133,6 @@ void chronvs_sleep_poll(void) {
     /* Leave apps through on_hide so edits are saved, as "Desligar" does. */
     const char *active = chronvs_app_active_id();
     if (active && strcmp(active, "watch")) chronvs_app_open("watch");
+    record_sleep(seconds);
     chronvs_c3_board_sleep_for(seconds);
 }

@@ -64,7 +64,7 @@ CHRONVS_REGISTER_APP(chronvs_timer_app)
 
 Inclua o arquivo em `src/CMakeLists.txt`. O catálogo descobre os
 descritores registrados, sem vetor central, e comporta `CHRONVS_MAX_APPS`
-(14) registros, incluindo os internos; hoje são 12. Se faltar espaço, o boot
+(16) registros, incluindo os internos; hoje são 14. Se faltar espaço, o boot
 registra na serial quantos apps ficaram de fora. IDs repetidos são
 rejeitados. Abra um app com `chronvs_app_open("timer")`.
 

@@ -37,7 +37,7 @@ src/
 
 - Todo app é um `chronvs_app_t`, registrado com `CHRONVS_REGISTER_APP`.
   Não mantenha um array central de apps. O catálogo comporta
-  `CHRONVS_MAX_APPS` (14); o boot avisa na serial se algum app ficar de fora.
+  `CHRONVS_MAX_APPS` (16); o boot avisa na serial se algum app ficar de fora.
 - Apps criam seus objetos LVGL como filhos do `parent` recebido. Hardware e
   rádio são acessados por `services/` ou `c3/`, nunca diretamente no app.
 - Use `on_show` e `on_hide` para iniciar/pausar timers ou trabalho visual.

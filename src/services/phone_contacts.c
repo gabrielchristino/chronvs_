@@ -83,3 +83,22 @@ bool chronvs_phone_contacts_delete(unsigned index) {
     ESP_LOGI(TAG, "Contact deleted (%u left)", (unsigned)bank.count);
     return save();
 }
+
+bool chronvs_phone_contacts_replace(const chronvs_phone_contact_t *contacts, unsigned count) {
+    load();
+    if (count > CHRONVS_PHONE_CONTACT_LIMIT) count = CHRONVS_PHONE_CONTACT_LIMIT;
+    memset(&bank, 0, sizeof(bank));
+    for (unsigned i = 0; i < count; ++i) {
+        const chronvs_phone_contact_t *contact = &contacts[i];
+        if (!contact->name[0] || !contact->phone[0]) continue;
+        unsigned at = 0;
+        while (at < bank.count && strcasecmp(bank.items[at].name, contact->name) <= 0) ++at;
+        memmove(bank.items + at + 1, bank.items + at, (bank.count - at) * sizeof(bank.items[0]));
+        bank.items[at] = *contact;
+        bank.items[at].name[sizeof(bank.items[at].name) - 1] = '\0';
+        bank.items[at].phone[sizeof(bank.items[at].phone) - 1] = '\0';
+        ++bank.count;
+    }
+    ESP_LOGI(TAG, "Contacts replaced from the phone (%u)", (unsigned)bank.count);
+    return save();
+}

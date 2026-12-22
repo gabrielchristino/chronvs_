@@ -1,5 +1,5 @@
 /* System layer above every app: the quick panel (top tray with the 2-3-2
- * circles: profile, ECO, power, APPS, weather, brightness, Ajustes), the
+ * circles: profile, ECO, power, phone, weather, brightness, Ajustes), the
  * watch-face gestures that open it or the launcher, and the display power
  * policy (active -> dimmed -> off after inactivity, brightness and ECO
  * saved in NVS, first touch on a dark screen only wakes it). Gesture and
@@ -19,6 +19,8 @@
 #include "nvs_flash.h"
 
 #include "c3/board.h"
+#include "c3/phone_features.h"
+#include "c3/phone_time.h"
 #include "c3/power_menu.h"
 #include "core/app_manager.h"
 #include "apps/watch_app.h"
@@ -80,7 +82,9 @@ static lv_obj_t *profile_label;
 static lv_obj_t *brightness_control;
 static lv_obj_t *profile_button;
 static lv_obj_t *battery_button;
-static lv_obj_t *app_launcher_button;
+static lv_obj_t *phone_button, *phone_symbol, *phone_value;
+static chronvs_phone_status_t phone_shown;
+static bool phone_shown_known, phone_drawn;
 static lv_obj_t *settings_button;
 static lv_obj_t *power_button;
 static lv_obj_t *weather_label;
@@ -132,6 +136,7 @@ static lv_timer_t *clock_animation_timer;
 static nvs_handle_t settings_storage;
 static uint8_t selected_brightness = DEFAULT_BRIGHTNESS;
 static uint8_t selected_profile;
+static uint32_t settings_serial = 1; /* Grows on every change made on the watch. */
 static bool eco_enabled;
 /* Keep persisted IDs: 100% was already stored as 2. */
 enum { LIGHT_ECO, LIGHT_50, LIGHT_100, LIGHT_75, LIGHT_35, LIGHT_MODE_COUNT };
@@ -340,6 +345,7 @@ static void brightness_event(lv_event_t *event) {
         update_brightness_control();
         update_battery_eco_button();
         store_u8("light_mode", lighting_mode);
+        ++settings_serial;
         mark_activity();
     }
 }
@@ -361,6 +367,7 @@ static void eco_event(lv_event_t *event) {
     set_output_brightness(active_output_brightness());
     update_battery_eco_button();
     store_u8("light_mode", lighting_mode);
+    ++settings_serial;
     mark_activity();
     ESP_LOGI(TAG, "Economy mode %s", eco_enabled ? "enabled" : "disabled");
 }
@@ -371,12 +378,78 @@ static void profile_event(lv_event_t *event) {
         (sizeof(power_profiles) / sizeof(power_profiles[0])));
     lv_label_set_text(profile_label, power_profile_short_labels[selected_profile]);
     store_u8("power", selected_profile);
+    ++settings_serial;
     mark_activity();
 }
 
-static void app_launcher_event(lv_event_t *event) {
+/* Light as the phone app shows it: 0 ECO, else the percentage. */
+static uint8_t light_percent(void) {
+    return lighting_mode == LIGHT_ECO ? 0 : lighting_mode == LIGHT_35 ? 35 :
+           lighting_mode == LIGHT_50 ? 50 : lighting_mode == LIGHT_75 ? 75 : 100;
+}
+
+uint32_t chronvs_system_ui_settings(uint8_t *light, uint8_t *power) {
+    *light = light_percent();
+    *power = selected_profile;
+    return settings_serial;
+}
+
+void chronvs_system_ui_apply_settings(int light, int power) {
+    bool changed = false;
+    if (light >= 0 && light != light_percent()) {
+        const uint8_t mode = light == 0 ? LIGHT_ECO : light == 35 ? LIGHT_35 : light == 50 ? LIGHT_50 :
+                             light == 75 ? LIGHT_75 : LIGHT_100;
+        select_lighting_mode(mode);
+        if (display_state == DISPLAY_ACTIVE) set_output_brightness(active_output_brightness());
+        if (brightness_label) update_brightness_control();
+        if (battery_button) update_battery_eco_button();
+        store_u8("light_mode", lighting_mode);
+        changed = true;
+    }
+    if (power >= 0 && power < (int)(sizeof(power_profiles) / sizeof(power_profiles[0])) &&
+        power != selected_profile) {
+        selected_profile = (uint8_t)power;
+        if (profile_label) lv_label_set_text(profile_label, power_profile_short_labels[selected_profile]);
+        store_u8("power", selected_profile);
+        changed = true;
+    }
+    if (changed) ESP_LOGI(TAG, "Settings changed from the phone");
+}
+
+/* Phone circle: ringer symbol over the phone's battery, from the fork's
+ * chronvs-phone line; "--" before the first one. */
+static void update_phone_circle(void) {
+    if (!phone_value || display_state == DISPLAY_OFF) return;
+    chronvs_phone_status_t status;
+    const bool known = chronvs_phone_status_get(&status);
+    if (phone_drawn && known == phone_shown_known &&
+        (!known || !memcmp(&status, &phone_shown, sizeof(status)))) return;
+    phone_drawn = true;
+    phone_shown = status;
+    phone_shown_known = known;
+    static const char *const symbols[] = {LV_SYMBOL_BELL, "VIB", LV_SYMBOL_MUTE};
+    const unsigned ringer = known && status.ringer <= CHRONVS_RINGER_SILENT ? status.ringer : 0;
+    lv_label_set_text(phone_symbol, symbols[ringer]);
+    lv_obj_set_style_text_font(phone_symbol, ringer == CHRONVS_RINGER_VIBRATE ? SHORTCUT_FONT : CHRONVS_FONT_24, 0);
+    char text[12] = "--";
+    if (known && status.battery >= 0)
+        snprintf(text, sizeof(text), "%d%%%s", status.battery, status.charging ? "+" : "");
+    lv_label_set_text(phone_value, text);
+}
+
+/* Tap: normal -> vibrate -> silent -> normal, applied by the phone at the
+ * next connection (the queued command opens one). */
+static void phone_event(lv_event_t *event) {
     if (lv_event_get_code(event) != LV_EVENT_CLICKED || menu_suppress_click) return;
-    if (chronvs_app_open("apps")) animate_menu(false);
+    chronvs_phone_status_t status;
+    if (!chronvs_phone_status_get(&status)) return;
+    const chronvs_ringer_t next = (chronvs_ringer_t)((status.ringer + 1) % 3);
+    static const chronvs_phone_command_t commands[] = {
+        CHRONVS_PHONE_RINGER_NORMAL, CHRONVS_PHONE_RINGER_VIBRATE, CHRONVS_PHONE_RINGER_SILENT,
+    };
+    if (!chronvs_c3_phone_send(commands[next])) return;
+    chronvs_phone_status_set_ringer(next);
+    update_phone_circle();
 }
 
 static void weather_event(lv_event_t *event) {
@@ -453,7 +526,7 @@ static void set_menu_interactive(bool interactive) {
     lv_obj_t *objects[] = {
         settings_panel, brightness_control, profile_button,
         battery_button,
-        app_launcher_button,
+        phone_button,
         weather_button,
         settings_button, power_button,
     };
@@ -470,6 +543,7 @@ static void animate_menu(bool open) {
 
     if (open) {
         update_weather_cache();
+        update_phone_circle();
         lv_obj_clear_flag(settings_panel, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(settings_panel);
     }
@@ -490,7 +564,10 @@ static void animate_menu(bool open) {
 }
 
 static void begin_menu_drag(bool opening) {
-    if (opening) update_weather_cache();
+    if (opening) {
+        update_weather_cache();
+        update_phone_circle();
+    }
     lv_anim_del(settings_panel, NULL);
     lv_obj_clear_flag(settings_panel, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(settings_panel);
@@ -612,15 +689,18 @@ static void create_quick_settings(void) {
     update_battery_eco_button();
     update_brightness_control();
 
-    app_launcher_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[3].x,
-                                             chronvs_ui_hex_offsets[3].y - 72, true);
-    lv_obj_add_flag(app_launcher_button, LV_OBJ_FLAG_EVENT_BUBBLE);
-    lv_obj_add_event_cb(app_launcher_button, app_launcher_event, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *app_launcher_label = lv_label_create(app_launcher_button);
-    lv_label_set_text(app_launcher_label, "APPS");
-    lv_obj_set_style_text_font(app_launcher_label, SHORTCUT_FONT, 0);
-    lv_obj_set_style_text_color(app_launcher_label, lv_color_hex(COLOR_TEXT), 0);
-    lv_obj_center(app_launcher_label);
+    phone_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[3].x,
+                                     chronvs_ui_hex_offsets[3].y - 72, true);
+    lv_obj_add_flag(phone_button, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_event_cb(phone_button, phone_event, LV_EVENT_CLICKED, NULL);
+    phone_symbol = lv_label_create(phone_button);
+    lv_obj_set_style_text_color(phone_symbol, lv_color_hex(COLOR_TEXT), 0);
+    lv_obj_align(phone_symbol, LV_ALIGN_CENTER, 0, CHRONVS_PX(-13));
+    phone_value = lv_label_create(phone_button);
+    lv_obj_set_style_text_font(phone_value, SHORTCUT_FONT, 0);
+    lv_obj_set_style_text_color(phone_value, lv_color_hex(COLOR_TEXT), 0);
+    lv_obj_align(phone_value, LV_ALIGN_CENTER, 0, CHRONVS_PX(17));
+    update_phone_circle();
 
     power_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[2].x,
                                      chronvs_ui_hex_offsets[2].y - 72, true);
@@ -787,8 +867,10 @@ static void clock_touch_event(lv_event_t *event) {
 
 static void power_timer_event(lv_timer_t *timer) {
     (void)timer;
-    if (display_state != DISPLAY_OFF && !lv_obj_has_flag(settings_panel,LV_OBJ_FLAG_HIDDEN))
+    if (display_state != DISPLAY_OFF && !lv_obj_has_flag(settings_panel,LV_OBJ_FLAG_HIDDEN)) {
         update_weather_cache();
+        update_phone_circle();
+    }
     if (menu_open || menu_dragging) return;
 
     const uint32_t inactive_ms = lv_tick_elaps(last_activity_tick);

@@ -11,7 +11,7 @@
  * (apps/app_catalog.h); see docs/apps.md. */
 
 /* 12 registered on 20/12/2026 (SMS was the 12th and pushed Ajustes out). */
-#define CHRONVS_MAX_APPS 14
+#define CHRONVS_MAX_APPS 16
 
 /* Draws the app icon inside a plain 44 x 44 px object. */
 typedef void (*chronvs_app_icon_create_cb_t)(lv_obj_t *parent);

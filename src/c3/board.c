@@ -3,6 +3,7 @@
  * lv_disp_flush_ready(). The panel itself rotates the image 90 degrees
  * (swap_xy), and read_pointer() rotates the touch to match. Pins and
  * measurements: docs/esp32-2424s012c.md. */
+#include "c3/phone_shot.h"
 #include "c3/board.h"
 #include "ui/layout.h"
 #include "ui/system_ui.h"
@@ -59,6 +60,7 @@ static bool transfer_complete(esp_lcd_panel_io_handle_t io,
 
 static void flush(lv_disp_drv_t *driver, const lv_area_t *area, lv_color_t *data) {
     static bool first_frame_sent;
+    chronvs_phone_shot_tap(area, data);
     esp_err_t err = esp_lcd_panel_draw_bitmap(panel, area->x1, area->y1,
                                              area->x2 + 1, area->y2 + 1, data);
     if (err == ESP_OK) {

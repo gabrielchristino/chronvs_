@@ -25,6 +25,8 @@ bool chronvs_phone_span_equal(chronvs_phone_span_t value, const char *text);
  * atob("...")) into UTF-8, truncating to capacity - 1 bytes. Other values
  * give an empty string. */
 void chronvs_phone_read_text(chronvs_phone_span_t value, char *text, size_t capacity);
+/* Same, keeping \n as line breaks (notes). */
+void chronvs_phone_read_lines(chronvs_phone_span_t value, char *text, size_t capacity);
 /* Whole decimal int32 value; false otherwise. */
 bool chronvs_phone_read_int(chronvs_phone_span_t value, int32_t *out);
 /* End of the value starting at p (the next top-level ",", "}" or "]"). */

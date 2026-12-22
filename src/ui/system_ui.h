@@ -17,6 +17,11 @@ void chronvs_system_ui_display_sleep(void);
 
 /* Lets apps reset the inactivity timer and wake a dimmed display. */
 void chronvs_system_ui_notify_activity(void);
+/* Light (0 ECO, 35, 50, 75, 100) and screen time (0 15 s, 1 30 s, 2 always
+ * on) for the phone app; the serial grows on every change made on the watch. */
+uint32_t chronvs_system_ui_settings(uint8_t *light, uint8_t *power);
+/* From the phone app; -1 leaves a value as it is. UI task only. */
+void chronvs_system_ui_apply_settings(int light, int power);
 
 /* Updates the battery percentage shown in the quick-settings panel. */
 

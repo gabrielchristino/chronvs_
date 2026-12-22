@@ -1,0 +1,244 @@
+/* Phone sync runtime. The Bluetooth task parses lines into the inbox; the
+ * main task applies them (NVS, LVGL) and leaves answers in the outbox, which
+ * the Bluetooth task writes during the session. Large buffers (a note is up
+ * to 1 KB of text) are allocated only while a line is in flight. */
+#include "c3/phone_sync.h"
+
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "c3/phone_protocol.h"
+#include "c3/phone_shot.h"
+#include "c3/phone_sync_protocol.h"
+#include "core/app_manager.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "ui/system_ui.h"
+
+static const char *TAG = "chronvs_sync";
+static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+
+static struct {
+    chronvs_phone_contact_t *contacts;
+    unsigned contact_count;
+    chronvs_sync_config_t config;
+    bool config_ready;
+    uint16_t note_gets;  /* Bit per slot. */
+    char *note_put;      /* Text of note_put_slot, or NULL. */
+    unsigned note_put_slot;
+} inbox;
+
+static struct {
+    char *note;          /* chronvs-note answer, or NULL. */
+    char notes[112];     /* chronvs-notes revisions, "" when sent. */
+    char config[64];     /* chronvs-cfg, "" when sent. */
+} outbox;
+
+static atomic_bool announce; /* Hello seen: send revisions and settings. */
+static bool fork_known;
+static uint32_t sent_revision;
+static uint32_t sent_settings;
+static uint16_t note_gets;
+static char *deferred_put; /* Waits while Notas is on screen. */
+static unsigned deferred_slot;
+
+static void *take_internal(size_t size) {
+    return heap_caps_malloc(size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
+bool chronvs_phone_sync_receive(const char *line) {
+    switch (chronvs_phone_sync_kind(line)) {
+        case CHRONVS_SYNC_LINE_NONE:
+            return false;
+        case CHRONVS_SYNC_LINE_SHOT:
+            chronvs_phone_shot_request();
+            return true;
+        case CHRONVS_SYNC_LINE_CONTACTS: {
+            chronvs_phone_contact_t *contacts =
+                take_internal(sizeof(*contacts) * CHRONVS_PHONE_CONTACT_LIMIT);
+            unsigned count = 0;
+            if (!contacts || !chronvs_phone_sync_parse_contacts(line, contacts, &count)) {
+                free(contacts);
+                ESP_LOGW(TAG, "Contacts not accepted");
+                return true;
+            }
+            portENTER_CRITICAL(&lock);
+            chronvs_phone_contact_t *old = inbox.contacts;
+            inbox.contacts = contacts;
+            inbox.contact_count = count;
+            portEXIT_CRITICAL(&lock);
+            free(old);
+            return true;
+        }
+        case CHRONVS_SYNC_LINE_CONFIG: {
+            chronvs_sync_config_t config;
+            if (!chronvs_phone_sync_parse_config(line, &config)) return true;
+            portENTER_CRITICAL(&lock);
+            inbox.config = config;
+            inbox.config_ready = true;
+            portEXIT_CRITICAL(&lock);
+            return true;
+        }
+        case CHRONVS_SYNC_LINE_NOTE_GET: {
+            unsigned slot;
+            if (!chronvs_phone_sync_parse_note(line, &slot, NULL, 0)) return true;
+            portENTER_CRITICAL(&lock);
+            inbox.note_gets |= (uint16_t)(1u << slot);
+            portEXIT_CRITICAL(&lock);
+            return true;
+        }
+        case CHRONVS_SYNC_LINE_NOTE_PUT: {
+            char *text = take_internal(Notas_TEXT_BYTES);
+            unsigned slot;
+            if (!text || !chronvs_phone_sync_parse_note(line, &slot, text, Notas_TEXT_BYTES)) {
+                free(text);
+                return true;
+            }
+            /* One note at a time: the fork sends the next one after the
+             * revisions that answer this one, and resends if it got none. */
+            portENTER_CRITICAL(&lock);
+            const bool free_slot = !inbox.note_put;
+            if (free_slot) {
+                inbox.note_put = text;
+                inbox.note_put_slot = slot;
+            }
+            portEXIT_CRITICAL(&lock);
+            if (!free_slot) free(text);
+            return true;
+        }
+    }
+    return false;
+}
+
+void chronvs_phone_sync_connected(void) { announce = true; }
+
+bool chronvs_phone_sync_send(uint16_t connection, chronvs_phone_sync_write_t write) {
+    char line[sizeof(outbox.notes)];
+    portENTER_CRITICAL(&lock);
+    char *note = outbox.note;
+    outbox.note = NULL;
+    portEXIT_CRITICAL(&lock);
+    if (note) {
+        const bool sent = write(connection, note);
+        if (sent) free(note);
+        else {
+            portENTER_CRITICAL(&lock);
+            const bool keep = !outbox.note;
+            if (keep) outbox.note = note;
+            portEXIT_CRITICAL(&lock);
+            if (!keep) free(note);
+            return false;
+        }
+    }
+    char *const fields[] = {outbox.notes, outbox.config};
+    for (unsigned i = 0; i < 2; ++i) {
+        portENTER_CRITICAL(&lock);
+        strcpy(line, fields[i]);
+        fields[i][0] = '\0';
+        portEXIT_CRITICAL(&lock);
+        if (line[0] && !write(connection, line)) {
+            portENTER_CRITICAL(&lock);
+            if (!fields[i][0]) strcpy(fields[i], line);
+            portEXIT_CRITICAL(&lock);
+            return false;
+        }
+    }
+    return chronvs_phone_shot_send(connection, write);
+}
+
+static void save_note(unsigned slot, char *text) {
+    if (!chronvs_Notas_save(slot, text)) ESP_LOGW(TAG, "Note from the phone not saved");
+    else ESP_LOGI(TAG, "Note %u saved from the phone", slot);
+    free(text);
+}
+
+static void prepare_note(void) {
+    if (!note_gets) return;
+    portENTER_CRITICAL(&lock);
+    const bool busy = outbox.note != NULL;
+    portEXIT_CRITICAL(&lock);
+    if (busy) return;
+    unsigned slot = 0;
+    while (!(note_gets & (1u << slot))) ++slot;
+    note_gets &= (uint16_t)~(1u << slot);
+    Notas_note_t *note = take_internal(sizeof(*note));
+    char *line = note ? take_internal(CHRONVS_PHONE_NOTE_LINE_BYTES) : NULL;
+    if (line && chronvs_Notas_read(slot, note) &&
+        chronvs_phone_note_text(line, CHRONVS_PHONE_NOTE_LINE_BYTES, slot,
+                                note->text[0] ? note->revision : 0, note->text)) {
+        portENTER_CRITICAL(&lock);
+        outbox.note = line;
+        portEXIT_CRITICAL(&lock);
+        line = NULL;
+    } else ESP_LOGW(TAG, "Note %u not prepared for the phone", slot);
+    free(line);
+    free(note);
+}
+
+void chronvs_phone_sync_poll(void) {
+    chronvs_phone_shot_poll();
+    portENTER_CRITICAL(&lock);
+    chronvs_phone_contact_t *contacts = inbox.contacts;
+    const unsigned contact_count = inbox.contact_count;
+    const chronvs_sync_config_t config = inbox.config;
+    const bool config_ready = inbox.config_ready;
+    char *put = inbox.note_put;
+    const unsigned put_slot = inbox.note_put_slot;
+    note_gets |= inbox.note_gets;
+    inbox.contacts = NULL;
+    inbox.config_ready = false;
+    inbox.note_put = NULL;
+    inbox.note_gets = 0;
+    portEXIT_CRITICAL(&lock);
+
+    if (contacts) {
+        if (!chronvs_phone_contacts_replace(contacts, contact_count)) ESP_LOGW(TAG, "Contacts not saved");
+        free(contacts);
+    }
+    if (config_ready) {
+        chronvs_system_ui_apply_settings(config.light, config.power);
+        uint8_t light, power;
+        sent_settings = chronvs_system_ui_settings(&light, &power);
+    }
+    if (put) {
+        free(deferred_put);
+        deferred_put = put;
+        deferred_slot = put_slot;
+    }
+    /* The open Notas editor would overwrite a note saved under it. */
+    const char *active = chronvs_app_active_id();
+    if (deferred_put && !(active && !strcmp(active, "Notas"))) {
+        save_note(deferred_slot, deferred_put);
+        deferred_put = NULL;
+    }
+
+    const bool hello = atomic_exchange(&announce, false);
+    if (hello) fork_known = true;
+    if (!fork_known) return;
+    prepare_note();
+
+    if (hello || chronvs_Notas_latest_revision() != sent_revision) {
+        uint32_t revisions[Notas_NOTE_LIMIT];
+        char line[sizeof(outbox.notes)];
+        if (chronvs_Notas_revisions(revisions) &&
+            chronvs_phone_sync_notes_text(line, sizeof(line), revisions)) {
+            portENTER_CRITICAL(&lock);
+            strcpy(outbox.notes, line);
+            portEXIT_CRITICAL(&lock);
+        }
+        sent_revision = chronvs_Notas_latest_revision();
+    }
+    uint8_t light, power;
+    const uint32_t settings = chronvs_system_ui_settings(&light, &power);
+    if (hello || settings != sent_settings) {
+        char line[sizeof(outbox.config)];
+        snprintf(line, sizeof(line), "{\"t\":\"chronvs-cfg\",\"light\":%u,\"power\":%u}\r\n", light, power);
+        portENTER_CRITICAL(&lock);
+        strcpy(outbox.config, line);
+        portEXIT_CRITICAL(&lock);
+        sent_settings = settings;
+    }
+}

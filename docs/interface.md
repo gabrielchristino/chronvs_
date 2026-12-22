@@ -110,16 +110,21 @@ tela apagada, não há renderização.
 
 ```text
    perfil    ECO
- desligar  APPS  clima
+ desligar celular clima
    brilho  ajustes
 ```
 
 - **Perfil** (superior esquerdo) alterna `15s`, `30s` e `ON`.
 - **ECO** (superior direito) liga e desliga a economia: entrar fixa 35%;
   sair mantém 35%, sem restaurar o brilho anterior.
-- **Desligar** (à esquerda de APPS) abre a confirmação de desligamento.
-- **APPS** abre o launcher.
-- **Clima** (à direita de APPS) mostra ícone e temperatura do cache salvo,
+- **Desligar** (à esquerda do celular) abre a confirmação de desligamento.
+- **Celular** (centro) mostra o modo de toque do celular (sino, `VIB` ou
+  mudo) sobre a bateria dele (`82%`, `+` carregando; `--` antes da primeira
+  leitura). Tocar alterna normal → vibrar → silencioso. Os dados vêm do
+  Gadgetbridge Chronvs a cada conexão (`chronvs-phone`); o launcher continua
+  no arraste para cima do mostrador. Silenciar exige que o app tenha acesso
+  ao "Não perturbe" no Android.
+- **Clima** (à direita do celular) mostra ícone e temperatura do cache salvo,
   ou `CLIMA` sem leitura; tocar abre o app.
 - **Brilho** (inferior esquerdo) alterna `35% → 50% → 75% → 100%` e
   desativa ECO. Mostra um sol vetorial e o nível sem `%`.
@@ -294,3 +299,27 @@ tela e a mantém acesa até o fim, como numa chamada. A tela cobre tudo:
 A tela consome os toques e não responde ao gesto de voltar: o relógio
 reinicia logo depois. Ela só redesenha quando a porcentagem muda.
 
+
+## Câmera
+
+Disparador remoto da câmera do celular. Ao abrir, pede ao Gadgetbridge que
+abra a câmera e mantém o Bluetooth ligado enquanto o app está na tela. O
+anel central de 150 px (borda amarela) tira a foto; abaixo, o estado:
+`Conectando...`, `Abrindo a câmera...`, `Câmera aberta`, `N fotos tiradas`,
+`A câmera não abriu`. Sair (arraste para a direita) fecha a câmera.
+
+## Navegação
+
+Rota do Google Maps, OsmAnd ou outro app que o Gadgetbridge leia (ative o
+app de navegação nas configurações do Gadgetbridge). Mostra uma seta
+amarela desenhada pela manobra (seguir, curvas leves, normais e fechadas,
+manter à esquerda/direita, retorno, rotatória), a distância até a manobra
+em fonte de 48 px, a instrução em até duas linhas e `Chegada HH:MM`. Sem
+passo nos últimos 10 minutos, pede para iniciar a navegação no celular. O
+Bluetooth fica ligado com o app na tela.
+
+## Relógio: próximo alarme do celular
+
+Na lista de Alarmes, abaixo do título, `Celular 07:30` (com o dia da semana
+se não for hoje) mostra o próximo alarme do app de relógio do Android, até 6
+dias à frente. É só informativo: quem toca é o celular.

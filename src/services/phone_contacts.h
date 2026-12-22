@@ -20,3 +20,5 @@ bool chronvs_phone_contacts_get(unsigned index, chronvs_phone_contact_t *contact
 bool chronvs_phone_contacts_add(const char *name, const char *phone);
 /* Removes contact index and saves; false when out of range or not saved. */
 bool chronvs_phone_contacts_delete(unsigned index);
+/* The phone's list (Gadgetbridge contacts screen) replaces the watch's. */
+bool chronvs_phone_contacts_replace(const chronvs_phone_contact_t *contacts, unsigned count);

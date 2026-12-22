@@ -50,6 +50,12 @@ const char *chronvs_phone_command_text(unsigned command) {
         [CHRONVS_PHONE_CALL_ACCEPT] = "{\"t\":\"call\",\"n\":\"ACCEPT\"}\r\n",
         [CHRONVS_PHONE_CALL_REJECT] = "{\"t\":\"call\",\"n\":\"REJECT\"}\r\n",
         [CHRONVS_PHONE_CALL_END] = "{\"t\":\"call\",\"n\":\"END\"}\r\n",
+        [CHRONVS_PHONE_RINGER_NORMAL] = "{\"t\":\"chronvs-cmd\",\"n\":\"ring-normal\"}\r\n",
+        [CHRONVS_PHONE_RINGER_VIBRATE] = "{\"t\":\"chronvs-cmd\",\"n\":\"ring-vibrate\"}\r\n",
+        [CHRONVS_PHONE_RINGER_SILENT] = "{\"t\":\"chronvs-cmd\",\"n\":\"ring-silent\"}\r\n",
+        [CHRONVS_PHONE_CAMERA_OPEN] = "{\"t\":\"chronvs-cmd\",\"n\":\"camera-open\"}\r\n",
+        [CHRONVS_PHONE_CAMERA_SHOOT] = "{\"t\":\"chronvs-cmd\",\"n\":\"camera-shoot\"}\r\n",
+        [CHRONVS_PHONE_CAMERA_CLOSE] = "{\"t\":\"chronvs-cmd\",\"n\":\"camera-close\"}\r\n",
     };
     return command < CHRONVS_PHONE_COMMAND_COUNT ? messages[command] : NULL;
 }
@@ -70,14 +76,16 @@ static unsigned next_code(const unsigned char **text) {
     return code;
 }
 
-/* Appends message as a JSON string body plus "}CRLF after out[0..length). */
-static size_t finish_message(char *out, size_t capacity, int length, const char *message) {
+/* Appends message as a JSON string body plus "}CRLF after out[0..length).
+ * lines keeps line breaks as \n (notes); otherwise they become spaces. */
+static size_t finish_text(char *out, size_t capacity, int length, const char *message, bool lines) {
     if (length < 0 || (size_t)length >= capacity) return 0;
     size_t used = (size_t)length;
     for (const unsigned char *p = (const unsigned char *)message; *p;) {
         unsigned code = next_code(&p);
         char piece[16];
         if (code == '"' || code == '\\') snprintf(piece, sizeof(piece), "\\%c", (char)code);
+        else if (lines && code == '\n') snprintf(piece, sizeof(piece), "\\n");
         else if (code >= ' ' && code < 0x7f) snprintf(piece, sizeof(piece), "%c", (char)code);
         else if (code < ' ') snprintf(piece, sizeof(piece), " ");
         else if (code < 0x10000) snprintf(piece, sizeof(piece), "\\u%04x", code);
@@ -92,6 +100,16 @@ static size_t finish_message(char *out, size_t capacity, int length, const char 
     }
     memcpy(out + used, "\"}\r\n", 5); /* Four bytes plus the terminator. */
     return used + 4;
+}
+
+static size_t finish_message(char *out, size_t capacity, int length, const char *message) {
+    return finish_text(out, capacity, length, message, false);
+}
+
+size_t chronvs_phone_note_text(char *out, size_t capacity, unsigned slot, uint32_t revision, const char *text) {
+    const int length = snprintf(out, capacity, "{\"t\":\"chronvs-note\",\"slot\":%u,\"rev\":%lu,\"text\":\"",
+                                slot, (unsigned long)revision);
+    return finish_text(out, capacity, length, text, true);
 }
 
 size_t chronvs_phone_reply_text(char *out, size_t capacity, int32_t id, const char *message) {

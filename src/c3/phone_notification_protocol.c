@@ -63,7 +63,12 @@ static int escaped_code(const char **input, const char *end, unsigned digits) {
     return code;
 }
 
-static bool append_text(char **output, const char *limit, unsigned value) {
+static bool append_text(char **output, const char *limit, unsigned value, bool lines) {
+    if (lines && value == '\n') {
+        if (limit - *output < 1) return false;
+        *(*output)++ = '\n';
+        return true;
+    }
     if (value < ' ' || (value >= 0x7f && value < 0xa0)) value = ' ';
     if (value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) value = '?';
     const unsigned width = value < 0x80 ? 1 : value < 0x800 ? 2 : value < 0x10000 ? 3 : 4;
@@ -87,7 +92,7 @@ static int base64_digit(unsigned char c) {
     return c == '/' ? 63 : -1;
 }
 
-void chronvs_phone_read_text(span_t value, char *text, size_t capacity) {
+static void read_text(span_t value, char *text, size_t capacity, bool lines) {
     const char *p = value.start;
     const char *end = value.end;
     char *out = text;
@@ -104,7 +109,7 @@ void chronvs_phone_read_text(span_t value, char *text, size_t capacity) {
             available += 6;
             if (available >= 8) {
                 available -= 8;
-                if (!append_text(&out, limit, (bits >> available) & 0xff)) break;
+                if (!append_text(&out, limit, (bits >> available) & 0xff, lines)) break;
             }
         }
     } else if (end - p >= 2 && *p == '"' && end[-1] == '"') {
@@ -126,6 +131,7 @@ void chronvs_phone_read_text(span_t value, char *text, size_t capacity) {
                     case '"': code = '"'; break;
                     case '\\': code = '\\'; break;
                     case '/': code = '/'; break;
+                    case 'n': code = lines ? '\n' : ' '; break;
                     case '2':
                         if (p < end && *p == '0') ++p;
                         code = ' ';
@@ -133,11 +139,15 @@ void chronvs_phone_read_text(span_t value, char *text, size_t capacity) {
                     default: code = ' '; break;
                 }
             }
-            if (code < 0 || !append_text(&out, limit, (unsigned)code)) break;
+            if (code < 0 || !append_text(&out, limit, (unsigned)code, lines)) break;
         }
     }
     *out = '\0';
 }
+
+void chronvs_phone_read_text(span_t value, char *text, size_t capacity) { read_text(value, text, capacity, false); }
+
+void chronvs_phone_read_lines(span_t value, char *text, size_t capacity) { read_text(value, text, capacity, true); }
 
 bool chronvs_phone_read_int(span_t value, int32_t *out) {
     if (!value.start) return false;

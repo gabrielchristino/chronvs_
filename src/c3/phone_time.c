@@ -17,6 +17,7 @@
 #include "c3/phone_notification_protocol.h"
 #include "c3/phone_ota.h"
 #include "c3/phone_outbox.h"
+#include "c3/phone_sync.h"
 #include "c3/phone_photo.h"
 #include "c3/phone_protocol.h"
 #include "c3/time.h"
@@ -103,6 +104,7 @@ static void handle_line(const char *line) {
         version_pending = true;
         fork_connected = true;
         chronvs_phone_ota_confirm();
+        chronvs_phone_sync_connected();
         ESP_LOGI(TAG, "Gadgetbridge Chronvs v%ld connected (log %s)", (long)hello.version,
                  hello.log ? "on" : "off");
         return;
@@ -135,6 +137,7 @@ static void handle_line(const char *line) {
         chronvs_phone_photo_receive(photo_kind, &photo);
         return;
     }
+    if (chronvs_phone_sync_receive(line)) return;
     chronvs_phone_feature_t feature;
     if (chronvs_phone_feature_parse(line, &feature)) {
         chronvs_phone_features_receive(&feature);
@@ -254,13 +257,25 @@ static void host_task(void *owner) {
     vTaskDelete(NULL);
 }
 
+/* Writes one line in MTU-sized notifications. False only when nothing was
+ * sent, so the caller can retry the whole line. Once part of it is out, a
+ * full buffer (a burst such as a screenshot) is waited for: resending from
+ * the start would hand the phone the beginning twice (malformed JSON). */
 static bool send_line(uint16_t connection, const char *line) {
     const size_t mtu = ble_att_mtu(connection);
     if (mtu < 23) return false;
+    bool started = false;
+    unsigned waits = 0;
     for (size_t remaining = strlen(line); remaining;) {
         const size_t chunk = remaining < mtu - 3 ? remaining : mtu - 3;
         struct os_mbuf *packet = ble_hs_mbuf_from_flat(line, chunk);
-        if (!packet || ble_gatts_notify_custom(connection, notify_handle, packet) != 0) return false;
+        if (!packet || ble_gatts_notify_custom(connection, notify_handle, packet) != 0) {
+            /* Up to 3 s: then the link is gone and the line is lost anyway. */
+            if (!started || ++waits > 150 || connection_handle != connection) return started;
+            vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
+        started = true;
         line += chunk;
         remaining -= chunk;
     }
@@ -280,6 +295,7 @@ static void send_pending(uint16_t connection, bool *request_weather) {
         chronvs_phone_ota_send_check(connection, send_line);
     /* Commands, replies and SMS first; a refused line waits for the next turn. */
     if (!chronvs_phone_outbox_send(connection, send_line)) return;
+    if (atomic_load(&fork_connected) && !chronvs_phone_sync_send(connection, send_line)) return;
     if (atomic_exchange(&find_ack, false)) {
         int8_t rssi;
         char message[100];
@@ -443,7 +459,8 @@ void chronvs_c3_phone_time_cancel(void) {
 /* Apps whose content comes from, or goes to, the phone. */
 static bool phone_app_visible(void) {
     static const char *const ids[] = {"music", "find_phone", "notifications",
-                                      "Calendario", "Relogio", "weather", "sms"};
+                                      "Calendario", "Relogio", "weather", "sms",
+                                      "navigation"};
     const char *active = chronvs_app_active_id();
     if (!active) return false;
     for (unsigned i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i)
@@ -461,6 +478,7 @@ void chronvs_c3_phone_time_poll(void) {
     }
     const int64_t now = esp_timer_get_time();
     chronvs_phone_features_poll();
+    chronvs_phone_sync_poll();
     /* A call keeps the link so the watch can answer, reject or end it. Apps
      * that show or send phone data keep it while on screen with the display on. */
     const bool foreground = ((controls_visible || phone_app_visible()) &&

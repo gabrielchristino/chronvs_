@@ -39,7 +39,12 @@ acompanhando o upstream sem conflitos.
 | `chronvs/res/` (ícone), `chronvs-artwork/` | Ícone do app com o logo do Chronvs: ícone adaptativo vetorial sobre fundo branco, versão monocromática, tela de abertura e PNGs; o SVG mestre fica em `chronvs-artwork/`. |
 | `main/.../service/devices/banglejs/BangleJSDeviceSupport.java` | `uartTxJSON(TransactionBuilder, JSONObject)` e `handleUartRxJSON(JSONObject)` passaram de `private` para `protected`. São as únicas mudanças no código do Bangle.js. |
 | `test/.../service/devices/chronvs/ChronvsLogWriterTest.java`, `ChronvsOtaSenderTest.java`, `ChronvsUpdatePolicyTest.java` | Novos. Testes do gravador de logs, do OTA e da política de atualização. |
-| `main/res/values/strings.xml` | `devicetype_chronvs` = "Chronvs". |
+| `main/res/values/strings.xml` | `devicetype_chronvs` = "Tempus" e os textos da tela Tempus (`chronvs_*`). |
+| `main/.../service/devices/chronvs/ChronvsPhoneStatus.java` | Novo. Bateria, carga, modo de toque e próximo alarme do celular (`chronvs-phone`). |
+| `main/.../service/devices/chronvs/ChronvsScreenshot.java` | Novo. Monta a captura de tela do relógio em PNG. |
+| `main/.../devices/chronvs/ChronvsDeviceSettings.kt` | Novo. Tela **Tempus** nas configurações do dispositivo: brilho, tela acesa, contatos do SMS e notas, antes das opções do Bangle.js. |
+| `main/.../devices/chronvs/ChronvsNotes.java`, `ChronvsNotesActivity.java` | Novos. Cópia das notas do relógio no celular e a tela para lê-las e editá-las. |
+| `test/.../chronvs/ChronvsPhoneStatusTest.java`, `ChronvsScreenshotTest.java`, `devices/chronvs/ChronvsNotesTest.kt` | Novos. |
 | `chronvs/res/values/strings.xml` | Novo sabor: nome do app e authority própria do provider. |
 | `../build.gradle.kts` (módulo `app`) | Sabor `chronvs`: `applicationIdSuffix ".chronvs"`, `versionNameSuffix "-chronvs"`. |
 
@@ -53,8 +58,10 @@ acompanhando o upstream sem conflitos.
   com esse nome.
 - Desliga recursos do firmware Espruino que o Chronvs não tem: gerenciador
   de apps, atividade e treinos, frequência cardíaca, HRV, Sleep as Android,
-  capturas de tela, dados em tempo real, busca de dados, GPS, navegação e
-  alarmes. Assim o app não mostra telas que não funcionariam.
+  dados em tempo real, GPS e alarmes. Assim o app não mostra telas que não
+  funcionariam.
+- Liga navegação (`chronvs-nav`), capturas de tela (`chronvs-shot`) e 10
+  contatos (`chronvs-contacts`), e troca as configurações pela tela Tempus.
 - Desde 22/12/2026 o relógio anuncia `Tempus` (`src/c3/phone_time.c`), o
   nome do relógio; o projeto e o firmware continuam como Chronvs. O fork
   reconhece `Tempus*`, o antigo `Bangle.js Chronvs` e `Chronvs*`. O
@@ -84,9 +91,40 @@ acompanhando o upstream sem conflitos.
 - Ao receber `chronvs-ver`, mostra a versão no cartão do relógio e pede ao
   `ChronvsFirmwareUpdater` a última release; se houver uma mais nova, envia
   sozinho. O gesto de sincronizar (`onFetchRecordedData`) força a consulta, assim como `{"t":"chronvs-ota","check":1}` do relógio, que recebe a resposta em `state`.
+- Na mesma resposta a `chronvs-ver`, envia o estado do celular e, se houver
+  um passo de navegação de menos de 10 minutos, repete-o.
+- Veja [Mensagens dos recursos do fork](#mensagens-dos-recursos-do-fork).
 - Sobrescreve `onInstallApp()`: envia o firmware por OTA. O
   `ChronvsCoordinator` declara `supportsFlashing` e devolve o
   `ChronvsInstallHandler`. Veja [ota.md](ota.md).
+
+## Mensagens dos recursos do fork
+
+Celular → relógio (`GB({...})`):
+
+| Tipo | Campos | Uso |
+|---|---|---|
+| `chronvs-phone` | `bat` (-1..100), `chg`, `ring` (0 normal, 1 vibrar, 2 silencioso), `alarm` (minutos locais desde 2000-01-01; 0 nenhum) | Círculo do celular e próximo alarme. A cada conexão e depois de mudar o toque. |
+| `chronvs-cam` | `s`: `open`, `shot`, `closed`, `error` | Estado da câmera para o app Câmera. |
+| `chronvs-nav` | `instr`, `dist`, `act` (0..18, `NavigationInfoSpec.ACTION_*`), `eta` | Passo da navegação. |
+| `chronvs-contacts` | `c`: `[{"n":NOME,"p":NÚMERO}]` | Substitui os contatos do SMS (até 10). Enviado ao salvar a tela de contatos. |
+| `chronvs-cfg` | `light` (0 ECO, 35, 50, 75, 100), `power` (0 15 s, 1 30 s, 2 sempre) | Ajustes da tela Tempus. |
+| `chronvs-note-get` | `slot` | Pede uma nota. |
+| `chronvs-note` | `slot`, `text` (`""` apaga) | Grava uma nota. Uma de cada vez: a próxima vai depois das revisões que confirmam esta, ou em 10 s. |
+| `chronvs-shot` | — | Pede uma captura de tela. |
+
+Relógio → celular (JSON + CRLF):
+
+| Tipo | Campos | Uso |
+|---|---|---|
+| `chronvs-cmd` | `n`: `ring-normal`, `ring-vibrate`, `ring-silent`, `camera-open`, `camera-shoot`, `camera-close` | Comandos do relógio. |
+| `chronvs-cfg` | `light`, `power` | Valores do relógio, depois do hello e de cada mudança nele. O celular grava; se o usuário mudou um valor no app desde o último relato, o do app vence e é reenviado. |
+| `chronvs-notes` | `rev`: 12 revisões (0 vazia) | Depois do hello e de cada mudança. O celular busca as notas com revisão diferente e envia as editadas nele (a do celular vence). |
+| `chronvs-note` | `slot`, `rev`, `text` | Resposta a `chronvs-note-get`. |
+| `chronvs-shot` | `i`, `d` (Base64) … `end` (bytes) ou `err` | Captura: registros por linha `y, x, runs` + `runs ×` (quantidade, RGB565 big-endian). O relógio redesenha a tela uma vez, guarda tudo comprimido em blocos de 2 KB (até 32 KB) e envia seis linhas por volta da sessão. Com a tela apagada, `err`. |
+
+Contatos criados no relógio continuam valendo até o próximo envio da tela
+de contatos do app, que substitui a lista inteira.
 
 ## Logs do relógio
 
@@ -265,6 +303,8 @@ teste uma notificação com foto.
 
 ## Pendências
 
+- Testar no relógio: câmera, navegação, contatos, ajustes, notas e captura.
+- Formato de hora no app: o relógio só usa 24 h.
 - Comprimir o JPEG fora da thread principal (aviso do StrictMode).
 - Aplicar a orientação EXIF de fotos da câmera.
 - Avaliar um ícone próprio para o tipo Chronvs (hoje usa o do Bangle.js).

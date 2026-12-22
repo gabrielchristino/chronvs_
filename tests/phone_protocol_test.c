@@ -10,6 +10,7 @@
 #include "c3/phone_ota_protocol.h"
 #include "c3/phone_photo_protocol.h"
 #include "c3/phone_protocol.h"
+#include "c3/phone_sync_protocol.h"
 #include "c3/phone_time.h"
 
 static int failures;
@@ -213,7 +214,7 @@ static void test_outgoing(void) {
         CHECK(!strchr(text, '\n') || strchr(text, '\n') == text + length - 1);
         ++count;
     }
-    CHECK(count == 10);
+    CHECK(count == 16);
     CHECK(!strcmp(chronvs_phone_command_text(CHRONVS_PHONE_CALL_REJECT), "{\"t\":\"call\",\"n\":\"REJECT\"}\r\n"));
     CHECK(!strcmp(chronvs_phone_command_text(CHRONVS_PHONE_CALL_ACCEPT), "{\"t\":\"call\",\"n\":\"ACCEPT\"}\r\n"));
     CHECK(chronvs_phone_command_text(CHRONVS_PHONE_COMMAND_COUNT) == NULL);
@@ -296,6 +297,90 @@ static void test_log(void) {
     CHECK(used == 12 && length == strlen(out));
 }
 
+static void test_phone_status(void) {
+    chronvs_phone_feature_t packet;
+    CHECK(chronvs_phone_feature_parse(
+        "GB({\"t\":\"chronvs-phone\",\"bat\":82,\"chg\":1,\"ring\":2,\"alarm\":14189190})", &packet));
+    CHECK(packet.kind == CHRONVS_PHONE_FEATURE_STATUS);
+    CHECK(packet.data.status.battery == 82 && packet.data.status.charging);
+    CHECK(packet.data.status.ringer == CHRONVS_RINGER_SILENT && packet.data.status.alarm_minute == 14189190);
+    CHECK(chronvs_phone_feature_parse("GB({\"t\":\"chronvs-phone\",\"bat\":-1,\"chg\":0,\"ring\":0,\"alarm\":0})",
+                                      &packet));
+    CHECK(packet.data.status.battery == -1 && !packet.data.status.charging && !packet.data.status.alarm_minute);
+    CHECK(!chronvs_phone_feature_parse("GB({\"t\":\"chronvs-phone\",\"bat\":101})", &packet));
+    CHECK(!chronvs_phone_feature_parse("GB({\"t\":\"chronvs-phone\",\"ring\":3})", &packet));
+    CHECK(!strcmp(chronvs_phone_command_text(CHRONVS_PHONE_RINGER_SILENT),
+                  "{\"t\":\"chronvs-cmd\",\"n\":\"ring-silent\"}\r\n"));
+}
+
+static void test_camera_and_nav(void) {
+    chronvs_phone_feature_t packet;
+    CHECK(chronvs_phone_feature_parse("GB({\"t\":\"chronvs-cam\",\"s\":\"shot\"})", &packet));
+    CHECK(packet.kind == CHRONVS_PHONE_FEATURE_CAMERA && packet.data.id == CHRONVS_CAMERA_SHOT);
+    CHECK(!chronvs_phone_feature_parse("GB({\"t\":\"chronvs-cam\",\"s\":\"zoom\"})", &packet));
+    CHECK(chronvs_phone_feature_parse(
+        "GB({\"t\":\"chronvs-nav\",\"instr\":\"Vire \\u00e0 direita\",\"dist\":\"300 m\",\"act\":5,"
+        "\"eta\":\"14:32\"})", &packet));
+    CHECK(packet.kind == CHRONVS_PHONE_FEATURE_NAV && packet.data.nav.action == 5);
+    CHECK(!strcmp(packet.data.nav.distance, "300 m") && !strcmp(packet.data.nav.eta, "14:32"));
+    CHECK(!strncmp(packet.data.nav.instruction, "Vire ", 5));
+    CHECK(!chronvs_phone_feature_parse("GB({\"t\":\"chronvs-nav\",\"act\":19})", &packet));
+}
+
+static void test_sync(void) {
+    chronvs_phone_contact_t contacts[CHRONVS_PHONE_CONTACT_LIMIT];
+    unsigned count = 0;
+    const char *list = "GB({\"t\":\"chronvs-contacts\",\"c\":[{\"n\":\"Casa\",\"p\":\"+55 (11) 9000-0001\"},"
+                       "{\"n\":\"Caf\\u00e9\",\"p\":\"0800\"}]})";
+    CHECK(chronvs_phone_sync_kind(list) == CHRONVS_SYNC_LINE_CONTACTS);
+    CHECK(chronvs_phone_sync_parse_contacts(list, contacts, &count) && count == 2);
+    CHECK(!strcmp(contacts[0].phone, "+551190000001") && !strcmp(contacts[1].name, "Caf\xc3\xa9"));
+    CHECK(chronvs_phone_sync_parse_contacts("GB({\"t\":\"chronvs-contacts\",\"c\":[]})", contacts, &count) &&
+          count == 0);
+    CHECK(!chronvs_phone_sync_parse_contacts("GB({\"t\":\"chronvs-contacts\",\"c\":[{\"n\":\"X\"}]})", contacts,
+                                             &count));
+
+    chronvs_sync_config_t config;
+    CHECK(chronvs_phone_sync_kind("GB({\"t\":\"chronvs-cfg\",\"light\":0})") == CHRONVS_SYNC_LINE_CONFIG);
+    CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":0})", &config) &&
+          config.light == 0 && config.power == -1);
+    CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":75,\"power\":2})", &config) &&
+          config.light == 75 && config.power == 2);
+    CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":60})", &config));
+    CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"power\":3})", &config));
+
+    unsigned slot;
+    char text[Notas_TEXT_BYTES];
+    const char *put = "GB({\"t\":\"chronvs-note\",\"slot\":3,\"text\":\"Lista\\nleite \\u00e0s 8\"})";
+    CHECK(chronvs_phone_sync_kind(put) == CHRONVS_SYNC_LINE_NOTE_PUT);
+    CHECK(chronvs_phone_sync_parse_note(put, &slot, text, sizeof(text)) && slot == 3);
+    CHECK(!strcmp(text, "Lista\nleite \xc3\xa0s 8"));
+    CHECK(chronvs_phone_sync_kind("GB({\"t\":\"chronvs-note-get\",\"slot\":11})") == CHRONVS_SYNC_LINE_NOTE_GET);
+    CHECK(chronvs_phone_sync_parse_note("GB({\"t\":\"chronvs-note-get\",\"slot\":11})", &slot, NULL, 0) &&
+          slot == 11);
+    CHECK(!chronvs_phone_sync_parse_note("GB({\"t\":\"chronvs-note-get\",\"slot\":12})", &slot, NULL, 0));
+    CHECK(chronvs_phone_sync_kind("GB({\"t\":\"notify\",\"id\":1})") == CHRONVS_SYNC_LINE_NONE);
+
+    char line[CHRONVS_PHONE_NOTE_LINE_BYTES];
+    CHECK(chronvs_phone_note_text(line, sizeof(line), 3, 42, "Lista\nleite \xc3\xa0s 8") > 0);
+    CHECK(!strcmp(line, "{\"t\":\"chronvs-note\",\"slot\":3,\"rev\":42,\"text\":\"Lista\\nleite \\u00e0s 8\"}\r\n"));
+    const uint32_t revisions[Notas_NOTE_LIMIT] = {5, 0, 0, 42};
+    CHECK(chronvs_phone_sync_notes_text(line, sizeof(line), revisions) > 0);
+    CHECK(!strcmp(line, "{\"t\":\"chronvs-notes\",\"rev\":[5,0,0,42,0,0,0,0,0,0,0,0]}\r\n"));
+
+    CHECK(chronvs_phone_sync_kind("GB({\"t\":\"chronvs-shot\"})") == CHRONVS_SYNC_LINE_SHOT);
+    const uint8_t pixels[] = {0x12, 0x34, 0x12, 0x34, 0x12, 0x34, 0xff, 0x00};
+    uint8_t row[16];
+    CHECK(chronvs_phone_shot_row(row, sizeof(row), 5, 7, pixels, 4) == 9);
+    const uint8_t expected[] = {7, 5, 2, 3, 0x12, 0x34, 1, 0xff, 0x00};
+    CHECK(!memcmp(row, expected, sizeof(expected)));
+    CHECK(chronvs_phone_shot_row(row, 5, 5, 7, pixels, 4) == 0);
+    CHECK(chronvs_phone_shot_line(line, sizeof(line), 2, (const uint8_t *)"Man", 3) > 0);
+    CHECK(!strcmp(line, "{\"t\":\"chronvs-shot\",\"i\":2,\"d\":\"TWFu\"}\r\n"));
+    CHECK(chronvs_phone_shot_line(line, sizeof(line), 3, (const uint8_t *)"Ma", 2) > 0);
+    CHECK(!strcmp(line, "{\"t\":\"chronvs-shot\",\"i\":3,\"d\":\"TWE=\"}\r\n"));
+}
+
 static void test_ota(void) {
     chronvs_ota_line_t line;
     CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"n\":1270536})", &line) == CHRONVS_OTA_LINE_START);
@@ -328,6 +413,9 @@ static void test_ota(void) {
 
 int main(void) {
     test_ota();
+    test_phone_status();
+    test_camera_and_nav();
+    test_sync();
     test_log();
     test_photos();
     test_calendar_sync();

@@ -1,6 +1,7 @@
 #include "apps/Relogio_pages.h"
 #include <stdio.h>
 #include <string.h>
+#include "c3/phone_features.h"
 #include "services/Relogio_service.h"
 #include "ui/Relogio_widgets.h"
 #include "ui/system_ui.h"
@@ -76,6 +77,33 @@ static void title(const char *text) {
     lv_obj_t *label = chronvs_Relogio_label(surface, text, 34, CHRONVS_FONT_24);
     lv_obj_set_style_text_color(label, lv_color_hex(0xF2B84B), 0);
 }
+/* Days since 2000-01-01 (a Saturday) for a full year, month 1-12, day. */
+static int32_t days_since_2000(int year, int month, int day) {
+    year -= month <= 2;
+    const int era = year / 400, of_era = year - era * 400;
+    const int of_year = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+    return era * 146097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719468 - 10957;
+}
+
+static int32_t shown_phone_next = -1;
+
+/* The phone's next clock alarm (AlarmManager), under the title: "Celular
+ * 07:30" today, with the weekday otherwise. Only shown, not rung here. */
+static void phone_next_alarm(void) {
+    chronvs_phone_status_t status;
+    shown_phone_next = chronvs_phone_status_get(&status) ? status.alarm_minute : 0;
+    chronvs_time_t now;
+    if (shown_phone_next <= 0 || !chronvs_Relogio_time(&now)) return;
+    const int32_t day = shown_phone_next / 1440, minute = shown_phone_next % 1440;
+    const int32_t today = days_since_2000(2000 + now.year, now.month, now.day);
+    if (day < today || day > today + 6) return;
+    char text[32];
+    snprintf(text, sizeof(text), "Celular %02ld:%02ld%s%s", (long)(minute / 60), (long)(minute % 60),
+             day == today ? "" : " ", day == today ? "" : day_names[(day + 6) % 7]);
+    lv_obj_t *label = chronvs_Relogio_label(surface, text, 66, CHRONVS_FONT_12);
+    lv_obj_set_style_text_color(label, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
+}
+
 static void make_days(bool editable) {
     for (unsigned i = 0; i < 7; ++i) {
         lv_obj_t *button = chronvs_Relogio_circle(surface, day_names[i], i, 94,
@@ -107,6 +135,7 @@ static void rebuild(void) {
     }
     if (view == LIST) {
         title("Alarmes");
+        phone_next_alarm();
         unsigned local_count = 0;
         bool any = false;
         for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) {
@@ -243,6 +272,9 @@ void chronvs_Relogio_pages_refresh(void) {
         dirty = true;
     }
     if (page == 1 && previous_running != chronvs_timer_running()) dirty = true;
+    chronvs_phone_status_t status;
+    if (page == 2 && view == LIST &&
+        (chronvs_phone_status_get(&status) ? status.alarm_minute : 0) != shown_phone_next) dirty = true;
     if (dirty) rebuild();
     if (timer_text) {
         unsigned remaining = chronvs_timer_remaining();

@@ -77,11 +77,13 @@ bool chronvs_phone_feature_parse(const char *line, chronvs_phone_feature_t *resu
     if (strncmp(line, "GB({", 4) != 0) return false;
     enum {
         TYPE, DATA, VERSION, TEMP, HIGH, LOW, HUMIDITY, CODE, LOCATION, TRACK, ARTIST, STATE, FLAG,
-        ID, TIMESTAMP, DURATION, TITLE, PLACE, ALL_DAY, COMMAND, NAME, NUMBER,
+        ID, TIMESTAMP, DURATION, TITLE, PLACE, ALL_DAY, COMMAND, NAME, NUMBER, BATTERY, CHARGING,
+        RINGER, ALARM, SHOT, INSTRUCTION, DISTANCE, ACTION, ETA,
     };
     static const char *const names[] = {
         "t", "d", "v", "temp", "hi", "lo", "hum", "code", "loc", "track", "artist", "state", "n",
-        "id", "timestamp", "durationInSeconds", "title", "location", "allDay", "cmd", "name", "number",
+        "id", "timestamp", "durationInSeconds", "title", "location", "allDay", "cmd", "name", "number", "bat", "chg",
+        "ring", "alarm", "s", "instr", "dist", "act", "eta",
     };
     span_t values[sizeof(names)/sizeof(names[0])] = {0};
     span_t key, value;
@@ -171,6 +173,46 @@ bool chronvs_phone_feature_parse(const char *line, chronvs_phone_feature_t *resu
         if (values[NUMBER].start) chronvs_phone_read_text(values[NUMBER], call->number, sizeof(call->number));
         result->kind = CHRONVS_PHONE_FEATURE_CALL;
         return true;
+    }
+    if (chronvs_phone_span_equal(type, "\"chronvs-phone\"")) {
+        chronvs_phone_status_t *status = &result->data.status;
+        int32_t battery = -1, ringer = 0, alarm = 0;
+        bool charging = false;
+        if (values[BATTERY].start && !chronvs_phone_read_int(values[BATTERY], &battery)) return false;
+        if (values[RINGER].start && !chronvs_phone_read_int(values[RINGER], &ringer)) return false;
+        if (values[ALARM].start && !chronvs_phone_read_int(values[ALARM], &alarm)) return false;
+        if (values[CHARGING].start && !flag(values[CHARGING], &charging)) return false;
+        if (battery < -1 || battery > 100 || ringer < 0 || ringer > CHRONVS_RINGER_SILENT || alarm < 0) return false;
+        *status = (chronvs_phone_status_t){(int8_t)battery, charging, (uint8_t)ringer, alarm};
+        result->kind = CHRONVS_PHONE_FEATURE_STATUS;
+        return true;
+    }
+    if (chronvs_phone_span_equal(type, "\"chronvs-nav\"")) {
+        chronvs_phone_nav_t *nav = &result->data.nav;
+        int32_t action = 0;
+        if (values[ACTION].start && (!chronvs_phone_read_int(values[ACTION], &action) || action < 0 ||
+                                     action > CHRONVS_NAV_LAST)) return false;
+        nav->action = (uint8_t)action;
+        if (values[INSTRUCTION].start)
+            chronvs_phone_read_text(values[INSTRUCTION], nav->instruction, sizeof(nav->instruction));
+        if (values[DISTANCE].start) chronvs_phone_read_text(values[DISTANCE], nav->distance, sizeof(nav->distance));
+        if (values[ETA].start) chronvs_phone_read_text(values[ETA], nav->eta, sizeof(nav->eta));
+        result->kind = CHRONVS_PHONE_FEATURE_NAV;
+        return true;
+    }
+    if (chronvs_phone_span_equal(type, "\"chronvs-cam\"")) {
+        static const char *const states[] = {
+            [CHRONVS_CAMERA_OPEN] = "\"open\"", [CHRONVS_CAMERA_SHOT] = "\"shot\"",
+            [CHRONVS_CAMERA_CLOSED] = "\"closed\"", [CHRONVS_CAMERA_ERROR] = "\"error\"",
+        };
+        for (unsigned i = CHRONVS_CAMERA_OPEN; i <= CHRONVS_CAMERA_ERROR; ++i) {
+            if (values[SHOT].start && chronvs_phone_span_equal(values[SHOT], states[i])) {
+                result->kind = CHRONVS_PHONE_FEATURE_CAMERA;
+                result->data.id = (int32_t)i;
+                return true;
+            }
+        }
+        return false;
     }
     if (chronvs_phone_span_equal(type, "\"find\"")) {
         result->kind = CHRONVS_PHONE_FEATURE_FIND;

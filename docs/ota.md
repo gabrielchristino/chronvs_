@@ -160,7 +160,17 @@ nunca a deixe no relógio.
   reconhecimento da imagem. `ChronvsUpdatePolicyTest` cobre a comparação
   de versões, o rollback e as novas tentativas.
 
-## Pendências
+## Primeira release (v0.1.0, 22/12/2026)
 
-- Publicar a primeira release real e conferir a esteira no GitHub; até
-  agora ela foi simulada no PC.
+| Etapa | Hora | Duração |
+| --- | --- | --- |
+| Tag enviada | 10:37:53 | |
+| Release publicada (compilação de 2 min 23 s, sem cache) | 10:40:48 | 2 min 55 s |
+| App acha a release na janela seguinte (o DNS do celular falhou uma vez; nova tentativa na janela seguinte) | 10:46:08 | 5 min 20 s |
+| Download e conferência | 10:46:09 | 1,2 s |
+| Envio e verificação no relógio | 10:47:01 | 51 s |
+| Reinício e confirmação na janela seguinte | 10:50:07 | 3 min 6 s |
+
+Da tag à versão confirmada: 12 min 14 s. Nesse teste, a marca da última
+consulta do app foi zerada à mão; no uso normal, o app consulta o GitHub no
+máximo a cada 6 h, e essa espera domina o tempo.

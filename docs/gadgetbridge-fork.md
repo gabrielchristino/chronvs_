@@ -107,7 +107,7 @@ Celular → relógio (`GB({...})`):
 | `chronvs-phone` | `bat` (-1..100), `chg`, `ring` (0 normal, 1 vibrar, 2 silencioso), `alarm` (minutos locais desde 2000-01-01; 0 nenhum) | Círculo do celular e próximo alarme. A cada conexão e depois de mudar o toque. |
 | `chronvs-cam` | `s`: `open`, `shot`, `closed`, `error` | Estado da câmera para o app Câmera. |
 | `chronvs-nav` | `instr`, `dist`, `act` (0..18, `NavigationInfoSpec.ACTION_*`), `eta` | Passo da navegação. |
-| `chronvs-contacts` | `c`: `[{"n":NOME,"p":NÚMERO}]` | Substitui os contatos do SMS (até 10). Enviado ao salvar a tela de contatos. |
+| `chronvs-contacts` | `c`: `[{"n":NOME,"p":NÚMERO}]` | Substitui os contatos do SMS (até 10). Enviado ao salvar a tela de contatos com o relógio conectado e, a cada conexão, se a lista mudou desde o último envio (uma lista vazia nunca enviada não vai: apagaria os contatos do relógio). |
 | `chronvs-cfg` | `light` (0 ECO, 35, 50, 75, 100), `power` (0 15 s, 1 30 s, 2 sempre) | Ajustes da tela Tempus. |
 | `chronvs-note-get` | `slot` | Pede uma nota. |
 | `chronvs-note` | `slot`, `text` (`""` apaga) | Grava uma nota. Uma de cada vez: a próxima vai depois das revisões que confirmam esta, ou em 10 s. |

@@ -80,6 +80,11 @@ static uint8_t addr_type;
 #endif
 enum { MANUAL_WINDOW_MS = 60000, PERIODIC_WINDOW_MS = CHRONVS_PHONE_WINDOW_MS };
 static const bool KEEP_LINK_MODE = CHRONVS_PHONE_LINK_MODE == 2;
+/* Keep mode yields to ECO and the sleep schedule, which close the link to
+ * deep-sleep: the window then ends like a normal one. */
+static atomic_bool hold_allowed = true;
+
+void chronvs_c3_phone_link_allow_hold(bool allow) { hold_allowed = allow; }
 /* Window statistics for the serial log (session task writes, BLE task stamps). */
 static int64_t window_started_us;
 static _Atomic int64_t connected_us, subscribed_at_us;
@@ -387,7 +392,7 @@ static bool run_session(unsigned kind) {
             const uint16_t connection = connection_handle;
             const int64_t now = esp_timer_get_time();
             const bool ready = subscribed && connection != BLE_HS_CONN_HANDLE_NONE;
-            const bool keep = KEEP_LINK_MODE && kind != SESSION_MANUAL;
+            const bool keep = KEEP_LINK_MODE && kind != SESSION_MANUAL && hold_allowed;
             const bool foreground = keep_link;
             /* Keep mode re-advertises for one window after losing the link. */
             if (keep && ready) expiry = now + (int64_t)PERIODIC_WINDOW_MS * 1000;

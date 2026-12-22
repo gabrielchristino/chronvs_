@@ -128,6 +128,7 @@ void chronvs_sleep_poll(void) {
     uint8_t light, power;
     chronvs_system_ui_settings(&light, &power);
     const bool eco = light == 0;
+    chronvs_c3_phone_link_allow_hold(!night && !eco);
     /* Sleep only when nothing would be lost or cut short. */
     if ((!night && !eco) || !chronvs_system_ui_display_is_off() || chronvs_Relogio_busy() ||
         chronvs_c3_phone_time_active() || chronvs_c3_phone_call_active() || chronvs_phone_ota_active())

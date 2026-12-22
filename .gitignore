@@ -8,6 +8,7 @@ managed_components/
 # Generated per environment; the defaults stay versioned.
 sdkconfig.*
 !sdkconfig.c3.defaults
+!sdkconfig.lowpower.defaults
 src/chronvs_tailtiny_secrets.h
 /.venv-voice/
 /data/voice-local/

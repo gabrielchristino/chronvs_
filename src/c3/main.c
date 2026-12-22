@@ -62,6 +62,35 @@ static void lvgl_memory_log(void) {
              (unsigned)monitor.frag_pct);
 }
 
+#if CHRONVS_LOW_POWER
+#include "esp_pm.h"
+/* While the display is on, nothing changes: full speed, no light sleep (the
+ * measured SPI and frame timing depend on it). Off, the CPU may drop to 40 MHz
+ * and light-sleep between tasks. */
+static esp_pm_lock_handle_t cpu_lock, sleep_lock;
+
+static void low_power_init(void) {
+    const esp_pm_config_t config = {.max_freq_mhz = 160, .min_freq_mhz = 40, .light_sleep_enable = true};
+    esp_err_t result = esp_pm_configure(&config);
+    if (result == ESP_OK) result = esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "display", &cpu_lock);
+    if (result == ESP_OK) result = esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "display", &sleep_lock);
+    ESP_LOGI("chronvs_power", "Light sleep with the display off: %s", esp_err_to_name(result));
+}
+
+static void low_power_hold(bool hold) {
+    static bool held;
+    if (!cpu_lock || !sleep_lock || hold == held) return;
+    held = hold;
+    if (hold) {
+        esp_pm_lock_acquire(cpu_lock);
+        esp_pm_lock_acquire(sleep_lock);
+    } else {
+        esp_pm_lock_release(sleep_lock);
+        esp_pm_lock_release(cpu_lock);
+    }
+}
+#endif
+
 void app_main(void) {
     chronvs_phone_log_init();
     chronvs_phone_ota_boot_check();
@@ -80,6 +109,10 @@ void app_main(void) {
         return;
     }
     chronvs_top_clock_init();
+#if CHRONVS_LOW_POWER
+    low_power_init();
+    low_power_hold(true);
+#endif
     chronvs_panel_autotest_init();
     int64_t tick_us = esp_timer_get_time();
     bool boot_was_pressed = false;
@@ -106,6 +139,14 @@ void app_main(void) {
         lvgl_memory_log();
         chronvs_phone_ota_poll();
         chronvs_panel_autotest_poll();
+#if CHRONVS_LOW_POWER
+        /* Display off: wait long enough for tickless idle to light-sleep; touch
+         * is still polled every 100 ms and the first tap only wakes the display. */
+        const bool idle = chronvs_system_ui_display_is_off();
+        low_power_hold(!idle);
+        vTaskDelay(idle ? pdMS_TO_TICKS(100) : 1);
+#else
         vTaskDelay(1);
+#endif
     }
 }

@@ -64,5 +64,8 @@ void chronvs_c3_phone_time_poll(void);
 bool chronvs_c3_phone_time_active(void);
 /* Seconds until the next periodic Bluetooth window (ECO sleeps until it). */
 int32_t chronvs_c3_phone_time_seconds_to_window(void);
+/* Keep link mode (CHRONVS_PHONE_LINK_MODE 2): false makes a held link end
+ * like a normal window (ECO, the sleep schedule). Main task. */
+void chronvs_c3_phone_link_allow_hold(bool allow);
 /* Manual sync state; IDLE outside a manual window. */
 chronvs_phone_time_status_t chronvs_c3_phone_time_status(void);

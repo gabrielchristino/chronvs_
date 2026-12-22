@@ -78,7 +78,7 @@ static void render(void) {
         set_text(apparent,""); set_text(humidity,""); set_text(range,"");
     }
     /* Weather comes only from Gadgetbridge since the firmware lost Wi-Fi. */
-    set_text(location, snapshot.valid ? (snapshot.location[0] ? snapshot.location : "Celular") : "");
+    set_text(location, snapshot.valid ? snapshot.location : ""); /* Empty if the phone sends no city. */
     set_text(source, snapshot.valid ? "Gadgetbridge" : "");
     shown_state = chronvs_weather_state();
     set_text(status, snapshot.valid ? "" : "Aguardando o celular");

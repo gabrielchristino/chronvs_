@@ -2,7 +2,9 @@
 #include "ui/layout.h"
 
 #define CHRONVS_UI_PANEL 0x26302B
-#define CHRONVS_UI_SURFACE 0x748173
+/* Controls, list discs and launcher icons; accent on it about 3.6:1, text 5.9:1. */
+#define CHRONVS_UI_SURFACE 0x55634F
+#define CHRONVS_UI_SURFACE_PRESSED 0x6B7A66
 #define CHRONVS_UI_TEXT 0xF2F2E9
 #define CHRONVS_UI_TEXT_DIM 0xB7C0B5
 #define CHRONVS_UI_ACCENT 0xF2B84B

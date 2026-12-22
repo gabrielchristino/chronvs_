@@ -6,10 +6,12 @@
 #include "ui/Relogio_widgets.h"
 #include "ui/system_ui.h"
 #include "ui/Notas_font.h"
+#include "ui/arc_list.h"
 
 typedef enum { LIST, HOUR, MINUTE, DAYS, DETAIL } alarm_view_t;
 static lv_obj_t *surface, *timer_text, *value_text, *arc, *error_text, *create_button;
 static lv_obj_t *alarm_list;
+static chronvs_arc_list_t alarm_rows;
 static uint32_t shown_phone_alarm_revision;
 static unsigned page, selected;
 static alarm_view_t view;
@@ -138,35 +140,39 @@ static void rebuild(void) {
         title("Alarmes");
         phone_next_alarm();
         unsigned local_count = 0;
-        bool any = false;
         for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) {
             if (!chronvs_alarm_get(i)) continue;
-            any = true;
             if (i < CHRONVS_LOCAL_ALARM_LIMIT) ++local_count;
         }
-        if (!any) chronvs_Relogio_label(surface, "Nenhum alarme", 170, CHRONVS_FONT_18);
-        lv_obj_t *list = lv_obj_create(surface);
-        alarm_list = list;
-        lv_obj_remove_style_all(list);
-        lv_obj_set_size(list, CHRONVS_PX(260), CHRONVS_PX(205));
-        lv_obj_align(list, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(88));
-        lv_obj_set_scroll_dir(list, LV_DIR_VER);
-        lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
-        lv_obj_add_flag(list, LV_OBJ_FLAG_EVENT_BUBBLE);
-        unsigned row = 0;
+        /* Launcher-style list under the title; "Novo alarme" is the last row. */
+        alarm_list = chronvs_arc_list_create(&alarm_rows, surface);
+        lv_obj_add_flag(alarm_list, LV_OBJ_FLAG_EVENT_BUBBLE);
+        chronvs_arc_list_set_top(&alarm_rows, 90);
         for (unsigned i = 0; i < CHRONVS_ALARM_LIMIT; ++i) {
             const chronvs_alarm_t *alarm = chronvs_alarm_get(i);
             if (!alarm) continue;
-            char text[24];
-            snprintf(text, sizeof(text), "%02u:%02u%s", alarm->hour, alarm->minute,
-                     i >= CHRONVS_LOCAL_ALARM_LIMIT ? "  Celular" : "");
-            chronvs_Relogio_button(list, text, 0, row++ * 64, 248, 56, open_alarm, i);
+            char time[8], detail[48] = "";
+            snprintf(time, sizeof(time), "%02u:%02u", alarm->hour, alarm->minute);
+            const bool phone = i >= CHRONVS_LOCAL_ALARM_LIMIT;
+            if (phone && chronvs_alarm_phone_once(i)) strcpy(detail, "Uma vez");
+            else if (alarm->days == 0x7F) strcpy(detail, "Todo dia");
+            else if (alarm->days == 0x3E) strcpy(detail, "Dias úteis");
+            else for (unsigned d = 0; d < 7; ++d) {
+                if (!(alarm->days & (1u << d))) continue;
+                if (detail[0]) strcat(detail, " ");
+                strcat(detail, day_names[d]);
+            }
+            if (phone) strcat(detail, detail[0] ? " · Celular" : "Celular");
+            chronvs_arc_list_add(&alarm_rows, LV_SYMBOL_BELL, time, detail, false, open_alarm, i);
         }
-        lv_obj_t *new_button = chronvs_Relogio_action(surface, "Novo alarme", 0, 314, 180, false, open_alarm, -1);
-        if (local_count == CHRONVS_LOCAL_ALARM_LIMIT) {
-            lv_obj_add_state(new_button, LV_STATE_DISABLED);
-            chronvs_Relogio_label(surface, "Limite de 12 alarmes", 370, CHRONVS_FONT_12);
-        }
+        char detail[32];
+        const bool full = local_count == CHRONVS_LOCAL_ALARM_LIMIT;
+        if (full) snprintf(detail, sizeof(detail), "Limite de %u", CHRONVS_LOCAL_ALARM_LIMIT);
+        else snprintf(detail, sizeof(detail), "%u de %u", local_count, CHRONVS_LOCAL_ALARM_LIMIT);
+        lv_obj_t *new_row = chronvs_arc_list_add(&alarm_rows, LV_SYMBOL_PLUS, "Novo alarme", detail, !full,
+                                                 open_alarm, -1);
+        if (full) lv_obj_add_state(new_row, LV_STATE_DISABLED);
+        chronvs_arc_list_finish(&alarm_rows);
     } else if (view == HOUR || view == MINUTE) {
         title(view == HOUR ? "Escolha a hora" : "Escolha o minuto");
         arc = lv_arc_create(surface);

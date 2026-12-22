@@ -151,7 +151,7 @@ static void draw_keys(lv_event_t *event) {
         lv_draw_rect_dsc_init(&rect);
         rect.radius = LV_RADIUS_CIRCLE;
         rect.bg_color = lv_color_hex(accent ? (pressed ? 0xD9A442 : CHRONVS_UI_ACCENT)
-                                            : (pressed ? 0x5E6C5D : CHRONVS_UI_SURFACE));
+                                            : (pressed ? CHRONVS_UI_SURFACE_PRESSED : CHRONVS_UI_SURFACE));
         lv_draw_rect(context, &rect, &area);
         lv_draw_label_dsc_t text;
         lv_draw_label_dsc_init(&text);

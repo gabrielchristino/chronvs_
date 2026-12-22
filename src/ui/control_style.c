@@ -34,7 +34,7 @@ static void init_controls(void) {
         lv_style_set_pad_all(style, 0);
     }
     lv_style_init(&control_pressed);
-    lv_style_set_bg_color(&control_pressed, lv_color_hex(0x5E6C5D));
+    lv_style_set_bg_color(&control_pressed, lv_color_hex(CHRONVS_UI_SURFACE_PRESSED));
     lv_style_init(&control_checked);
     lv_style_set_bg_color(&control_checked, lv_color_hex(CHRONVS_UI_ACCENT));
     lv_style_set_border_color(&control_checked, lv_color_hex(CHRONVS_UI_ACCENT));

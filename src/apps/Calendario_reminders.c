@@ -6,11 +6,13 @@
 #include "ui/app_input.h"
 #include "ui/Notas_font.h"
 #include "ui/system_ui.h"
+#include "ui/arc_list.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 
 typedef enum { LIST, TITLE, HOUR, MINUTE, REVIEW, ITEM, DELETE, CANCEL } view_t;
+static chronvs_arc_list_t rows;
 static view_t view, cancel_from;
 static lv_obj_t *root, *page, *text, *status, *keyboard, *arc, *value, *list;
 static chronvs_reminder_t draft;
@@ -231,9 +233,9 @@ static void rebuild(void) {
         date_label();
         status = label("", 370, 220, CHRONVS_FONT_12);
         if (view == LIST) {
-            list = lv_obj_create(page); lv_obj_remove_style_all(list);
-            lv_obj_set_size(list, CHRONVS_PX(280), CHRONVS_PX(206)); lv_obj_align(list, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(98));
-            lv_obj_set_scroll_dir(list, LV_DIR_VER);
+            /* Launcher-style list under the date; "Criar lembrete" is the last row. */
+            list = chronvs_arc_list_create(&rows, page);
+            chronvs_arc_list_set_top(&rows, 90);
             unsigned count=0, total=0, order[CHRONVS_REMINDER_LIMIT];
             for (unsigned i=0; i<CHRONVS_REMINDER_LIMIT; ++i) {
                 const chronvs_reminder_t *r = chronvs_reminder_get(i); if (!r) continue;
@@ -249,18 +251,18 @@ static void rebuild(void) {
             }
             for (unsigned j=0; j<count; ++j) {
                 const chronvs_reminder_t *r=chronvs_reminder_get(order[j]);
-                char caption[112]; snprintf(caption, sizeof(caption), "%02u:%02u %s%s", r->hour, r->minute,
-                    r->done ? LV_SYMBOL_OK " " : "", r->title);
-                lv_obj_t *row=chronvs_Relogio_button(list, caption, 0, j*64, 276, 54, action, order[j]);
-                lv_obj_t *name=lv_obj_get_child(row,0); lv_obj_set_width(name, CHRONVS_PX(244));
-                lv_obj_set_style_text_font(name,&chronvs_Notas_font,0);
-                lv_label_set_long_mode(name,LV_LABEL_LONG_DOT); lv_obj_center(name);
+                char detail[24]; snprintf(detail, sizeof(detail), "%02u:%02u%s", r->hour, r->minute,
+                    r->done ? " · Feito" : "");
+                chronvs_arc_list_add(&rows, r->done ? LV_SYMBOL_OK : LV_SYMBOL_EDIT, r->title, detail, false,
+                                     action, order[j]);
             }
-            if (!count) label("Nenhum lembrete", 180, 260, &chronvs_Notas_font);
-            lv_obj_t *add=chronvs_Relogio_action(page,"Criar",0,314,CHRONVS_UI_ACTION_WIDTH,false,action,-1);
-            if (total==CHRONVS_REMINDER_LIMIT) {
-                lv_obj_add_state(add, LV_STATE_DISABLED); error("Limite de 12 lembretes");
-            }
+            const bool full = total==CHRONVS_REMINDER_LIMIT;
+            char detail[32];
+            if (full) snprintf(detail, sizeof(detail), "Limite de %u", CHRONVS_REMINDER_LIMIT);
+            else snprintf(detail, sizeof(detail), "%u de %u", total, CHRONVS_REMINDER_LIMIT);
+            lv_obj_t *add=chronvs_arc_list_add(&rows, LV_SYMBOL_PLUS, "Criar lembrete", detail, !full, action, -1);
+            if (full) lv_obj_add_state(add, LV_STATE_DISABLED);
+            chronvs_arc_list_finish(&rows);
         } else if (view==HOUR || view==MINUTE) {
             label(view==HOUR ? "Escolha a hora" : "Escolha o minuto", 92, 240, &chronvs_Notas_font);
             arc=lv_arc_create(page); lv_obj_set_size(arc, CHRONVS_PX(240), CHRONVS_PX(240)); lv_obj_align(arc, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(122));

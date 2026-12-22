@@ -30,7 +30,6 @@
 
 
 #define COLOR_PANEL       0x26302B
-#define COLOR_PANEL_EDGE  0x748173
 #define COLOR_TEXT        0xF2F2E9
 #define COLOR_TEXT_DIM    0xB7C0B5
 #define COLOR_ACCENT      0xF2B84B

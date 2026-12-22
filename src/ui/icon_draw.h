@@ -7,11 +7,12 @@
  * no thinner than the stroke (docs/interface.md). */
 
 #include "lvgl.h"
+#include "ui/control_style.h"
 
 /* Circle behind each icon in the launcher; icons that overlap shapes (the
  * cloud over the sun) fill with it to hide what lies behind. */
 #ifndef CHRONVS_ICON_BADGE
-#define CHRONVS_ICON_BADGE 0x55634F /* accent on it: about 3.6:1 */
+#define CHRONVS_ICON_BADGE CHRONVS_UI_SURFACE
 #endif
 
 typedef struct {

@@ -88,12 +88,14 @@ Estilos em `ui/control_style.c` e construtores em `ui/Relogio_widgets.c`.
 | Atalhos, tempos e dias | Círculos de 70 px; sete opções em 2–3–2 (`chronvs_ui_hex_offsets`). |
 | Ação isolada (Criar, Excluir, Parar) | Pílula de 140 × 54 px. |
 | Duas ações (Iniciar/Zerar, +5 min/Parar) | Duas pílulas de 120 × 54 px, 12 px entre elas. |
-| Rótulo longo (Novo alarme) | Pílula de 180 × 54 px. |
-| Linhas de lista | Lista em arco do launcher (`ui/arc_list.c`). |
+| Rótulo longo | Pílula de 180 × 54 px. |
+| Toda lista | Lista em arco do launcher (`ui/arc_list.c`): disco de 60 px com símbolo em Montserrat 20, título e detalhe na fonte das Notas, esmaecimento nas bordas. A ação de criar (Nova nota, Novo alarme, Criar lembrete, Novo contato) é a última linha, com disco amarelo, `+` e o uso no detalhe (`2 de 12`); cinza quando cheia. Sob um título, as linhas somem antes dele (`chronvs_arc_list_set_top`). |
 
 Conjuntos de sete opções circulares usam sempre a disposição hexagonal
 2–3–2; ações complementares ficam abaixo. Paleta: fundo verde escuro
-`#26302B`, superfícies `#748173`, texto claro e acento amarelo `#F2B84B`.
+`#26302B`, superfícies `#55634F` (pressionado `#6B7A66`), texto claro e
+acento amarelo `#F2B84B`. Sobre a superfície, o amarelo fica em cerca de
+3,6:1 e o texto em 5,9:1; com o antigo `#748173` eram 2,3:1 e 3,9:1.
 Seleção usa amarelo com texto escuro; desabilitado usa fundo da tela,
 contorno e texto atenuado. Os estados são explícitos, sem depender do tema
 do LVGL.
@@ -176,8 +178,8 @@ legíveis em 44 × 44 px, todos com os traçadores de `ui/icon_draw.h`:
 - amarelo de acento, com no máximo um detalhe em texto claro, nunca mais
   fino que o traço; nada de 1 px nem de texto (dígitos com menos de 10 px
   borram);
-- disco do launcher `#55634F` (`CHRONVS_ICON_BADGE`), onde o amarelo fica em
-  cerca de 3,6:1; com `#748173` ficava em 2,3:1.
+- disco do launcher na cor das superfícies (`CHRONVS_ICON_BADGE`,
+  `CHRONVS_UI_SURFACE`).
 
 Desenhos: Ajustes engrenagem, Clima sol atrás de nuvem clara, SMS balão com
 reticências, Relógio cronômetro, Notificações sino em contorno, Música duas
@@ -201,13 +203,15 @@ o aviso mostra sete opções de extensão (`+1` a `+120`) e **Parar**.
 
 Até 12 alarmes locais na NVS. A criação usa arco de horas, arco de minutos
 (subir avança, descer retorna; o arco recebe o arraste) e sete dias em
-2–3–2 com **Criar**. O alarme toca com **+5 min** e **Parar**. Alarmes do
+2–3–2 com **Criar**. A lista mostra hora e dias (`Dias úteis`, `Todo dia`,
+`Uma vez` ou as abreviações) e termina em **Novo alarme**. O alarme toca com **+5 min** e **Parar**. Alarmes do
 celular aparecem como **Celular** e são editados no Gadgetbridge. Avisos
 simultâneos ficam em fila, com prioridade para o timer.
 
 ## Notas
 
-Lista das notas recentes e **Nova nota** (até 12). O editor tem teclado
+Lista das notas, mais recentes primeiro, com a primeira linha como título e
+a segunda como detalhe; termina em **Nova nota** (até 12). O editor tem teclado
 multi-tap de 20 círculos em 6–6–5–3, com acentos nos grupos, Shift, `#+=`
 para símbolos e 😀 para a grade de emojis. Tocar no texto posiciona o
 cursor, arraste vertical rola e arrastar para a direita salva e volta. A

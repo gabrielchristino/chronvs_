@@ -217,7 +217,7 @@ void chronvs_c3_board_init(void) {
     lv_disp_t *lcd = lv_disp_drv_register(&display);
     ESP_ERROR_CHECK(lcd ? ESP_OK : ESP_ERR_NO_MEM);
     lv_disp_set_theme(lcd, lv_theme_default_init(lcd, lv_color_hex(0xf2b84b),
-                                               lv_color_hex(0x748173), true, LV_FONT_DEFAULT));
+                                               lv_color_hex(0x55634F), true, LV_FONT_DEFAULT));
     lv_indev_drv_init(&touch);
     touch.type = LV_INDEV_TYPE_POINTER;
     touch.scroll_limit = CHRONVS_PX(LV_INDEV_DEF_SCROLL_LIMIT);

@@ -8,8 +8,10 @@
 #include "ui/Relogio_widgets.h"
 #include "ui/app_input.h"
 #include "ui/system_ui.h"
+#include "ui/arc_list.h"
 
 typedef enum { LIST, ITEM } view_t;
+static chronvs_arc_list_t event_rows;
 static view_t view;
 static lv_obj_t *root, *page;
 static int year, month, day;
@@ -105,11 +107,9 @@ static void rebuild(void) {
     lv_obj_t *source = label("Celular", 84, 180, CHRONVS_FONT_14);
     lv_obj_set_style_text_color(source, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
     if (view == LIST) {
-        list = lv_obj_create(page);
-        lv_obj_remove_style_all(list);
-        lv_obj_set_size(list, CHRONVS_PX(280), CHRONVS_PX(236));
-        lv_obj_align(list, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(110));
-        lv_obj_set_scroll_dir(list, LV_DIR_VER);
+        /* Launcher-style list under the date; read-only, no action row. */
+        list = chronvs_arc_list_create(&event_rows, page);
+        chronvs_arc_list_set_top(&event_rows, 104);
         const int target = chronvs_calendar_ordinal(year, month, day);
         unsigned rows = 0;
         chronvs_phone_event_t e;
@@ -118,14 +118,9 @@ static void rebuild(void) {
             if (!event_days(&e, &first, &last) || first > target || target > last) continue;
             char time[24];
             when(&e, time, sizeof(time), false);
-            snprintf(text, sizeof(text), "%s  %s", time, e.title);
-            lv_obj_t *row = chronvs_Relogio_button(list, text, 0, rows++ * 64, 276, 54, open_item, i);
-            lv_obj_t *name = lv_obj_get_child(row, 0);
-            lv_obj_set_width(name, CHRONVS_PX(244));
-            lv_obj_set_style_text_font(name, &chronvs_Notas_font, 0);
-            lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-            lv_obj_center(name);
+            if (chronvs_arc_list_add(&event_rows, LV_SYMBOL_LIST, e.title, time, false, open_item, i)) ++rows;
         }
+        chronvs_arc_list_finish(&event_rows);
         if (!rows) label("Nenhum evento do celular", 190, 260, &chronvs_Notas_font);
     } else {
         lv_obj_t *title = label(selected.title, 116, 280, &chronvs_Notas_font);

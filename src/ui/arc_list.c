@@ -22,11 +22,14 @@ static void update(lv_timer_t *timer) {
     const int scroll = lv_obj_get_scroll_y(arc->list);
     for (unsigned i = 0; i < arc->count; ++i) {
         int dy = lv_obj_get_y(arc->rows[i]) + ROW_SIZE / 2 - scroll - CENTER;
+        const bool above = dy < 0;
         if (dy < 0) dy = -dy;
+        const int fade_start = above ? arc->fade_start : FADE_START;
+        const int fade_end = above ? arc->fade_end : FADE_END;
         const int clamped = dy > ARC_RADIUS ? ARC_RADIUS : dy;
         const int x = CENTER - ROW_SIZE / 2 - (int)sqrtf((float)(ARC_RADIUS * ARC_RADIUS - clamped * clamped));
-        const lv_opa_t opacity = dy >= FADE_END ? LV_OPA_TRANSP : dy <= FADE_START ? LV_OPA_COVER :
-            (FADE_END - dy) * LV_OPA_COVER / (FADE_END - FADE_START);
+        const lv_opa_t opacity = dy >= fade_end ? LV_OPA_TRANSP : dy <= fade_start ? LV_OPA_COVER :
+            (fade_end - dy) * LV_OPA_COVER / (fade_end - fade_start);
         if (lv_obj_get_style_translate_x(arc->rows[i], 0) != x)
             lv_obj_set_style_translate_x(arc->rows[i], x, 0);
         if (lv_obj_get_style_opa(arc->rows[i], 0) != opacity)
@@ -48,7 +51,7 @@ static void deleted(lv_event_t *event) {
 }
 
 lv_obj_t *chronvs_arc_list_create(chronvs_arc_list_t *arc, lv_obj_t *parent) {
-    *arc = (chronvs_arc_list_t){0};
+    *arc = (chronvs_arc_list_t){.fade_start = FADE_START, .fade_end = FADE_END};
     arc->list = lv_obj_create(parent);
     lv_obj_remove_style_all(arc->list);
     lv_obj_set_size(arc->list, lv_pct(100), lv_pct(100));
@@ -88,7 +91,10 @@ lv_obj_t *chronvs_arc_list_add(chronvs_arc_list_t *arc, const char *badge, const
     lv_obj_clear_flag(circle, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *glyph = lv_label_create(circle);
     lv_label_set_text(glyph, badge);
-    lv_obj_set_style_text_font(glyph, &chronvs_Notas_font, 0);
+    /* LV_SYMBOL glyphs (U+F000.., UTF-8 0xEF ..) at the size of the launcher
+     * icons; initials and emoji keep the text font. */
+    const bool symbol = badge && (uint8_t)badge[0] == 0xEF;
+    lv_obj_set_style_text_font(glyph, symbol ? &lv_font_montserrat_20 : &chronvs_Notas_font, 0);
     lv_obj_set_style_text_color(glyph, lv_color_hex(highlight ? CHRONVS_UI_PANEL : CHRONVS_UI_ACCENT), 0);
     lv_obj_center(glyph);
 
@@ -105,6 +111,12 @@ lv_obj_t *chronvs_arc_list_add(chronvs_arc_list_t *arc, const char *badge, const
     }
     arc->rows[arc->count++] = row;
     return row;
+}
+
+void chronvs_arc_list_set_top(chronvs_arc_list_t *arc, int top) {
+    arc->fade_end = CENTER - CHRONVS_PX(top);
+    arc->fade_start = arc->fade_end - (FADE_END - FADE_START);
+    arc->dirty = true;
 }
 
 void chronvs_arc_list_set_detail(lv_obj_t *row, const char *detail) {

@@ -185,7 +185,7 @@ static void phone_page(void) {
     lv_obj_set_style_radius(pad, LV_RADIUS_CIRCLE, LV_PART_ITEMS);
     lv_obj_set_style_bg_color(pad, lv_color_hex(CHRONVS_UI_PANEL), LV_PART_ITEMS);
     lv_obj_set_style_bg_opa(pad, LV_OPA_COVER, LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(pad, lv_color_hex(CHRONVS_UI_SURFACE), LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(pad, lv_color_hex(CHRONVS_UI_SURFACE_PRESSED), LV_PART_ITEMS | LV_STATE_PRESSED);
     lv_obj_set_style_border_width(pad, CHRONVS_PX(2), LV_PART_ITEMS);
     lv_obj_set_style_border_color(pad, lv_color_hex(CHRONVS_UI_OUTLINE), LV_PART_ITEMS);
     lv_obj_set_style_shadow_width(pad, 0, LV_PART_ITEMS);

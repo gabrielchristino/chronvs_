@@ -160,6 +160,11 @@ int main(int argc, char **argv) {
     const chronvs_time_t clock = {.second = 30, .minute = 9, .hour = 10, .day = 22, .weekday = 2,
                                   .month = 12, .year = 26, .valid = true};
     chronvs_Relogio_observe_time(&clock);
+    /* Sample content, made up, so lists show rows. */
+    chronvs_Notas_save(0, "Lista de compras\nPao, cafe e frutas");
+    chronvs_Notas_save(1, "Ideias para o relogio");
+    chronvs_alarm_create(7, 30, 0x3E);
+    chronvs_alarm_create(9, 0, 0x41);
     chronvs_app_manager_init(lv_scr_act());
     if (!chronvs_apps_register_all() || !chronvs_app_open("watch")) {
         fprintf(stderr, "apps not registered\n");
@@ -190,6 +195,12 @@ int main(int argc, char **argv) {
         run(600);
         save(app->id);
     }
+    /* Relógio: stopwatch -> timer -> alarms, swiping up. */
+    chronvs_app_open("Relogio");
+    run(300);
+    drag(120, 180, 120, 60, 8);
+    drag(120, 180, 120, 60, 8);
+    save("Relogio_alarms");
     icon_sheet();
     return 0;
 }

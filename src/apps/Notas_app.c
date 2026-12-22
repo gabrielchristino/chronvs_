@@ -11,7 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ui/icon_draw.h"
+#include "ui/arc_list.h"
 
+static chronvs_arc_list_t notes_list;
 static lv_obj_t *root, *page, *textarea, *status, *keyboard, *shift_key, *dialog;
 static lv_timer_t *refresh;
 static Notas_editor_t *const editor = &Notas_shared_editor;
@@ -124,18 +126,25 @@ static void back(void) {
     slot = -1; show_list();
 }
 static void row_event(lv_event_t *event) {
-    if (lv_event_get_code(event) != LV_EVENT_SHORT_CLICKED) return;
     int index = (int)(intptr_t)lv_event_get_user_data(event);
     if (index < 0) index = chronvs_Notas_free_slot();
     if (index >= 0) open_editor(index);
 }
+/* Copies line number line (0 or 1) of text, up to 36 characters. */
+static void note_line(const char *text, unsigned line, char *out, size_t size) {
+    for (; line && text; --line) { text = strchr(text, '\n'); if (text) ++text; }
+    out[0] = 0;
+    if (!text) return;
+    size_t n = Notas_text_offset(text, 36);
+    if (n >= size) n = size - 1;
+    memcpy(out, text, n); out[n] = 0;
+    char *newline = strchr(out, '\n'); if (newline) *newline = 0;
+}
+/* Launcher-style list, newest first; "Nova nota" is the last row. */
 static void show_list(void) {
     new_page();
     bool ready = chronvs_Notas_init();
-    lv_obj_t *list = lv_obj_create(page); lv_obj_remove_style_all(list);
-    lv_obj_set_pos(list, CHRONVS_PX(66), CHRONVS_PX(90)); lv_obj_set_size(list, CHRONVS_PX(280), CHRONVS_PX(210));
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
+    chronvs_arc_list_create(&notes_list, page);
     unsigned order[Notas_NOTE_LIMIT], count = 0;
     for (unsigned i = 0; i < Notas_NOTE_LIMIT; ++i) {
         const Notas_note_t *note = chronvs_Notas_get(i); if (!note) continue;
@@ -147,26 +156,19 @@ static void show_list(void) {
     }
     for (unsigned i = 0; i < count; ++i) {
         const char *text = chronvs_Notas_get(order[i])->text;
-        char title[90]; size_t n = Notas_text_offset(text, 36);
-        memcpy(title, text, n); title[n] = 0;
-        char *newline = strchr(title, '\n'); if (newline) *newline = 0;
-        lv_obj_t *row = button(list, *title ? title : "Nota", 0, (int)i*64, 280, 56,
-                               row_event, order[i], false);
-        lv_obj_t *caption = lv_obj_get_child(row, 0);
-        lv_obj_set_style_text_font(caption, &chronvs_Notas_font, 0);
-        lv_obj_set_width(caption, CHRONVS_PX(244)); lv_label_set_long_mode(caption, LV_LABEL_LONG_DOT);
-        lv_obj_center(caption);
+        char title[90], detail[90];
+        note_line(text, 0, title, sizeof(title));
+        note_line(text, 1, detail, sizeof(detail));
+        chronvs_arc_list_add(&notes_list, LV_SYMBOL_FILE, *title ? title : "Nota", detail, false,
+                             row_event, order[i]);
     }
-    if (!count) {
-        lv_obj_t *empty = label(list, ready ? "Suas ideias, aqui." : "Falha ao abrir notas", 0, 75, 280);
-        lv_obj_set_style_text_align(empty, LV_TEXT_ALIGN_CENTER, 0);
-    }
-    lv_obj_t *create = button(page, "Nova nota", 116, 314, 180, 54, row_event, -1, false);
+    char detail[32];
+    if (!ready) snprintf(detail, sizeof(detail), "Falha ao abrir notas");
+    else if (count == Notas_NOTE_LIMIT) snprintf(detail, sizeof(detail), "Limite de %u notas", Notas_NOTE_LIMIT);
+    else snprintf(detail, sizeof(detail), "%u de %u", count, Notas_NOTE_LIMIT);
+    lv_obj_t *create = chronvs_arc_list_add(&notes_list, LV_SYMBOL_PLUS, "Nova nota", detail, true, row_event, -1);
     if (!ready || count == Notas_NOTE_LIMIT) lv_obj_add_state(create, LV_STATE_DISABLED);
-    char count_text[32]; snprintf(count_text, sizeof(count_text), "%u / %u notas", count, Notas_NOTE_LIMIT);
-    lv_obj_t *counter = label(page, count_text, 136, 376, 140);
-    lv_obj_set_style_text_font(counter, CHRONVS_FONT_12, 0);
-    lv_obj_set_style_text_align(counter, LV_TEXT_ALIGN_CENTER, 0);
+    chronvs_arc_list_finish(&notes_list);
     chronvs_ui_app_input_bind(page, &input_state);
 }
 static void update_editor(bool text_changed) {

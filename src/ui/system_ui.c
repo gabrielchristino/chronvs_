@@ -69,9 +69,10 @@ static const power_profile_t power_profiles[] = {
     {15000, 45000, "AUTO 15s / 45s"},
     {30000, 120000, "AUTO 30s / 2min"},
     {UINT32_MAX, UINT32_MAX, "SEMPRE LIGADA"},
+    {5000, 10000, "AUTO 5s / 10s"}, /* Last, so stored values keep their meaning. */
 };
 
-static const char *power_profile_short_labels[] = {"15s", "30s", "ON"};
+static const char *power_profile_short_labels[] = {"15s", "30s", "ON", "5s"};
 
 static const char *TAG = "controls";
 static lv_obj_t *clock_surface;

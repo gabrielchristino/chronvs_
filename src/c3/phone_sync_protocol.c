@@ -84,7 +84,7 @@ bool chronvs_phone_sync_parse_config(const char *line, chronvs_sync_config_t *ou
         if (values[i].start && !chronvs_phone_read_int(values[i], &numbers[i])) return false;
     const int32_t light = numbers[0], power = numbers[1], sleep = numbers[2];
     if (light != -1 && light != 0 && light != 35 && light != 50 && light != 75 && light != 100) return false;
-    if (power < -1 || power > 2 || sleep < -1 || sleep > 1) return false;
+    if (power < -1 || power > 3 || sleep < -1 || sleep > 1) return false;
     if (numbers[3] < -1 || numbers[3] > 1439 || numbers[4] < -1 || numbers[4] > 1439) return false;
     *out = (chronvs_sync_config_t){(int8_t)light, (int8_t)power, (int8_t)sleep,
                                    (int16_t)numbers[3], (int16_t)numbers[4]};

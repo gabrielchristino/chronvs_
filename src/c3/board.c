@@ -27,7 +27,7 @@
 enum {
     LCD_SCLK = 6, LCD_MOSI = 7, LCD_DC = 2, LCD_CS = 10, LCD_BL = 3,
     TOUCH_SDA = 4, TOUCH_SCL = 5, TOUCH_IRQ = 0, TOUCH_RST = 1,
-    BOOT = 9, CST816_ADDRESS = 0x15, CST816_FINGERS = 0x02, CST816_ID = 0xA7,
+    BOOT = 9, CST816_ADDRESS = 0x15, CST816_GESTURE = 0x01, CST816_ID = 0xA7,
     CST816_IRQ_CONTROL = 0xFA, CST816_IRQ_TOUCH = 1 << 6, CST816_IRQ_CHANGE = 1 << 5,
 };
 
@@ -169,6 +169,43 @@ static void init_touch(void) {
     }
 }
 
+#if CHRONVS_TOUCH_DIAG
+/* One line per contact, to learn what the CST816D reports for a palm over the
+ * display (no coordinates kept beyond the spread). */
+static void touch_diag(const uint8_t *raw, unsigned x, unsigned y, bool pressed) {
+    static bool active;
+    static unsigned samples, max_fingers, min_x, max_x, min_y, max_y, events, gestures, invalid;
+    static TickType_t started;
+    const bool contact = raw[1] != 0;
+    if (contact && !active) {
+        active = true; samples = max_fingers = events = gestures = invalid = 0;
+        min_x = min_y = UINT32_MAX; max_x = max_y = 0; started = xTaskGetTickCount();
+    }
+    if (!active) return;
+    if (contact) {
+        ++samples;
+        if (raw[1] > max_fingers) max_fingers = raw[1];
+        events |= 1u << (raw[2] >> 6);
+        if (raw[0]) gestures |= 1u << (raw[0] & 0x0f);
+        if (!pressed) ++invalid;
+        else {
+            if (x < min_x) min_x = x;
+            if (x > max_x) max_x = x;
+            if (y < min_y) min_y = y;
+            if (y > max_y) max_y = y;
+        }
+        return;
+    }
+    active = false;
+    ESP_LOGI(TAG, "Touch contact: %u ms, %u samples, fingers<=%u, events 0x%x, gestures 0x%x, "
+             "invalid %u, spread %d x %d", (unsigned)pdTICKS_TO_MS(xTaskGetTickCount() - started),
+             samples, max_fingers, events, gestures, invalid,
+             max_x >= min_x ? (int)(max_x - min_x) : -1, max_y >= min_y ? (int)(max_y - min_y) : -1);
+}
+#else
+#define touch_diag(raw, x, y, pressed) ((void)0)
+#endif
+
 static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
     (void)driver;
     static lv_point_t point;
@@ -176,12 +213,15 @@ static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
     static TickType_t last_valid;
     if (touch_pending || pressed || !gpio_get_level(TOUCH_IRQ)) {
         touch_pending = false;
-        uint8_t packet[5];
-        if (touch_read(CST816_FINGERS, packet, sizeof(packet)) == ESP_OK) {
+        /* gesture, fingers, x high (event in bits 6-7), x low, y high, y low */
+        uint8_t raw[6];
+        if (touch_read(CST816_GESTURE, raw, sizeof(raw)) == ESP_OK) {
+            const uint8_t *packet = raw + 1;
             const unsigned x = ((packet[1] & 0x0f) << 8) | packet[2];
             const unsigned y = ((packet[3] & 0x0f) << 8) | packet[4];
             pressed = packet[0] != 0 && (packet[1] >> 6) != 1 &&
                       x < CHRONVS_SCREEN_SIZE && y < CHRONVS_SCREEN_SIZE;
+            touch_diag(raw, x, y, pressed);
             /* CST816 axes match the old orientation; undo the clockwise turn. */
             if (pressed) point = (lv_point_t){y, CHRONVS_SCREEN_SIZE - 1 - x};
             last_valid = xTaskGetTickCount();

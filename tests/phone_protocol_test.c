@@ -347,7 +347,8 @@ static void test_sync(void) {
     CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":75,\"power\":2})", &config) &&
           config.light == 75 && config.power == 2);
     CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":60})", &config));
-    CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"power\":3})", &config));
+    CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"power\":3})", &config) && config.power == 3);
+    CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"power\":4})", &config));
     CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":0})", &config) &&
           config.sleep == -1 && config.sleep_from == -1 && config.sleep_to == -1);
     CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"sleep\":1,\"sleep_from\":1380,\"sleep_to\":420})", &config) &&

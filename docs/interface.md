@@ -127,7 +127,7 @@ tela apagada, não há renderização.
    brilho  ajustes
 ```
 
-- **Perfil** (superior esquerdo) alterna `15s`, `30s` e `ON`.
+- **Perfil** (superior esquerdo) alterna `15s`, `30s`, `ON` e `5s`.
 - **ECO** (superior direito) liga e desliga a economia: entrar fixa 35%;
   sair mantém 35%, sem restaurar o brilho anterior.
 - **Desligar** (à esquerda do celular) abre a confirmação de desligamento.
@@ -156,6 +156,7 @@ perfil ficam na NVS (`light_mode`: 0 = ECO 35%, 1 = 50%, 2 = 100%, 3 = 75%,
 | `15s` | 15 s | 45 s |
 | `30s` | 30 s | 2 min |
 | `ON` | nunca | nunca |
+| `5s` | 5 s | 10 s |
 | `ECO` | 5 s | 15 s |
 
 Com a tela apagada, o PWM da iluminação vai a 0%, o refresh do LVGL pausa e

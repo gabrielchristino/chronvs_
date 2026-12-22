@@ -17,3 +17,5 @@ src/chronvs_tailtiny_secrets.h
 .vscode/launch.json
 .vscode/ipch
 src/chronvs_secrets.h
+# Written by the release workflow; local builds use git describe.
+/version.txt

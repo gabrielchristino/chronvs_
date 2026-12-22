@@ -35,7 +35,8 @@ GB({"t":"chronvs-img","id":ID,"o":OFFSET,"d":"BASE64"})      blocos em ordem
 
 ## Relógio
 
-- Partição `photos` (`partitions.c3.csv`, 0x310000, 960 KiB): seis slots de
+- Partição `photos` (`partitions.c3.csv`, 0x320000, 896 KiB desde a tabela
+  com OTA de 22/12/2026; antes 0x310000, 960 KiB): seis slots de
   140 KiB. Cada slot guarda o JPEG (24 KiB) e os pixels RGB565 já
   decodificados (até 240 × 240 × 2), na ordem de bytes do LVGL. Com mais de
   seis fotos, a mais antiga é substituída; a notificação continua com o texto.
@@ -50,8 +51,9 @@ GB({"t":"chronvs-img","id":ID,"o":OFFSET,"d":"BASE64"})      blocos em ordem
   em 1:1. O slot mapeado não é
   reutilizado. A tabela de slots fica em RAM e é descartada ao reiniciar,
   como as notificações. Excluir a notificação no relógio libera o slot.
-- Gravar esta versão exige gravar também a tabela de partições
-  (`pio run -t upload` grava tabela, bootloader e firmware).
+- A tabela de partições mudou com o OTA ([ota.md](ota.md#partições)); só
+  uma gravação pelo USB troca a tabela (`pio run -t upload` grava tabela,
+  bootloader e firmware).
 
 ## Validação e limites
 

@@ -16,7 +16,7 @@ src/
 │               notificações, chamadas, compositor de texto e emojis
 ├── core/       catálogo, ciclo de vida, calendário, calculadora, editor
 ├── platform/   teste automático das bandejas (esp32_2424s012c_panel_test)
-├── services/   alarmes e lembretes, notas, clima, Wi-Fi, dados do celular
+├── services/   alarmes e lembretes, notas, clima, dados do celular
 └── ui/         painel rápido, energia, estilos, widgets, fontes, listas em arco
 ```
 
@@ -242,7 +242,7 @@ a **Localizar celular**.
 | `tests/run_calculator_tests.ps1` | Avaliação de expressões. |
 | `tests/run_Notas_tests.ps1` | Grupos do teclado, Shift, limites, UTF-8, multi-tap e persistência. |
 | `tests/run_Relogio_tests.ps1` | Timer, alarmes, recorrência, soneca, lembretes, agenda e NVS. |
-| `tests/run_weather_tests.ps1` | Leitura do celular, validação, cache e sessões Wi-Fi do NTP. |
+| `tests/run_weather_tests.ps1` | Leitura do celular, validação e cache do clima. |
 | `tests/run_phone_protocol_tests.ps1` | Leitores e comandos do protocolo Bangle.js. |
 
 Os testes usam `gcc` e stubs em `tests/`. A interface é validada no relógio.

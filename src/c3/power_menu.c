@@ -4,7 +4,6 @@
 #include "c3/phone_time.h"
 #include "core/app_manager.h"
 #include "services/Relogio_service.h"
-#include "services/wifi_session_service.h"
 #include "ui/Notas_font.h"
 #include "ui/Relogio_widgets.h"
 #include "ui/app_input.h"
@@ -45,7 +44,7 @@ static void show_confirmation(void) {
 
 bool chronvs_c3_power_menu_poll(void) {
     if (shutting_down) {
-        if (!chronvs_wifi_session_active() && !chronvs_c3_phone_time_active())
+        if (!chronvs_c3_phone_time_active())
             chronvs_c3_board_power_off();
         return true;
     }
@@ -62,7 +61,7 @@ bool chronvs_c3_power_menu_poll(void) {
         /* Let the current app finish persisting edits through on_hide. */
         chronvs_app_open("watch");
         chronvs_c3_phone_sync_stop();
-        if (!chronvs_wifi_session_active() && !chronvs_c3_phone_time_active())
+        if (!chronvs_c3_phone_time_active())
             chronvs_c3_board_power_off();
         overlay = lv_obj_create(lv_layer_top());
         chronvs_Relogio_surface(overlay);

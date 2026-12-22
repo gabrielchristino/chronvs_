@@ -31,7 +31,14 @@ acompanhando o upstream sem conflitos.
 | `main/.../devices/chronvs/ChronvsCoordinator.java` | Novo. Tipo de dispositivo **Chronvs**. |
 | `main/.../service/devices/chronvs/ChronvsDeviceSupport.java` | Novo. Protocolo Bangle.js mais as mensagens do Chronvs. |
 | `main/.../model/DeviceType.java` | Entrada `CHRONVS(ChronvsCoordinator::new)`. O nome do enum vai para o banco: não renomear. |
-| `main/.../service/devices/banglejs/BangleJSDeviceSupport.java` | `uartTxJSON(TransactionBuilder, JSONObject)` passou de `private` para `protected`. É a única mudança no código do Bangle.js. |
+| `main/.../service/devices/chronvs/ChronvsLogWriter.java` | Novo. Grava os logs do relógio em arquivos por dia. |
+| `main/.../service/devices/chronvs/ChronvsOtaSender.java`, `ChronvsFirmware.java` | Novos. Envio do firmware por OTA e reconhecimento da imagem. |
+| `main/.../devices/chronvs/ChronvsInstallHandler.java` | Novo. Liga o `firmware.bin` do Chronvs ao instalador de firmware do app. |
+| `main/.../service/devices/chronvs/ChronvsFirmwareUpdater.java`, `ChronvsUpdatePolicy.java` | Novos. Busca a última release do firmware no GitHub, baixa, confere e decide se envia (sem repetir uma release que voltou por rollback). |
+| `chronvs/AndroidManifest.xml` | Novo. Permissão de internet, só no flavor Chronvs, para baixar as releases. |
+| `chronvs/res/` (ícone), `chronvs-artwork/` | Ícone do app com o logo do Chronvs: ícone adaptativo vetorial sobre fundo branco, versão monocromática, tela de abertura e PNGs; o SVG mestre fica em `chronvs-artwork/`. |
+| `main/.../service/devices/banglejs/BangleJSDeviceSupport.java` | `uartTxJSON(TransactionBuilder, JSONObject)` e `handleUartRxJSON(JSONObject)` passaram de `private` para `protected`. São as únicas mudanças no código do Bangle.js. |
+| `test/.../service/devices/chronvs/ChronvsLogWriterTest.java`, `ChronvsOtaSenderTest.java`, `ChronvsUpdatePolicyTest.java` | Novos. Testes do gravador de logs, do OTA e da política de atualização. |
 | `main/res/values/strings.xml` | `devicetype_chronvs` = "Chronvs". |
 | `chronvs/res/values/strings.xml` | Novo sabor: nome do app e authority própria do provider. |
 | `../build.gradle.kts` (módulo `app`) | Sabor `chronvs`: `applicationIdSuffix ".chronvs"`, `versionNameSuffix "-chronvs"`. |
@@ -63,6 +70,77 @@ acompanhando o upstream sem conflitos.
 - O envio é uma única `TransactionBuilder` com a linha inicial e os blocos
   de 1.536 bytes em Base64, via `uartTxJSON`. O `uartTx` do Bangle.js parte
   tudo no MTU negociado.
+- Sobrescreve `initializeDevice()`: depois da inicialização do Bangle.js,
+  apresenta-se com `GB({"t":"chronvs","v":1,"log":1})`. É a negociação de
+  recursos do fork: o relógio só usa os extras com quem se apresentou, e o
+  Gadgetbridge oficial continua funcionando sem eles.
+- Sobrescreve `handleUartRxJSON()`: trata `chronvs-log` (veja
+  [Logs do relógio](#logs-do-relógio)), `chronvs-ota` e `chronvs-ver` (a
+  versão do firmware aparece no cartão do relógio) e passa o resto ao
+  Bangle.js.
+- Ao receber `chronvs-ver`, mostra a versão no cartão do relógio e pede ao
+  `ChronvsFirmwareUpdater` a última release; se houver uma mais nova, envia
+  sozinho.
+- Sobrescreve `onInstallApp()`: envia o firmware por OTA. O
+  `ChronvsCoordinator` declara `supportsFlashing` e devolve o
+  `ChronvsInstallHandler`. Veja [ota.md](ota.md).
+
+## Logs do relógio
+
+A caixa do relógio pode impedir o encaixe do USB-C. Por isso o relógio manda
+ao fork uma cópia da serial. O firmware (`src/c3/phone_log.c`) intercepta a
+saída do `ESP_LOG` com `esp_log_set_vprintf`: tudo continua indo para a
+serial, e as linhas de informação, aviso e erro também ficam num anel de
+3 KB na RAM, onde as mais antigas são sobrescritas. Ficam de fora as linhas
+de depuração, as de informação do NimBLE (cada envio geraria outra linha) e
+as de informação do Wi-Fi (`wifi`, `wifi_init`, `phy_init`, `pp`,
+`net80211`), que trazem o nome da rede e endereços. Os avisos e erros desses
+módulos ficam. A serial do Chronvs nunca registra texto de notificações nem
+contatos, então a cópia também não.
+
+Enquanto o celular que se apresentou estiver conectado, o relógio envia as
+linhas pendentes, no máximo uma mensagem por volta de 100 ms, depois dos
+comandos:
+
+```text
+{"t":"chronvs-log","p":POSIÇÃO,"lost":BYTES,"msg":"I (123) tag: ...\n..."}
+```
+
+`p` conta os bytes do log desde o boot e `lost` aparece quando linhas foram
+sobrescritas antes da entrega. O fork (`ChronvsLogWriter`) acrescenta a hora
+do celular a cada linha e grava em
+`Android/data/nodomain.freeyourgadget.gadgetbridge.chronvs/files/chronvs-logs/chronvs-AAAA-MM-DD.log`.
+Os arquivos ficam 7 dias. Marcas `-- N bytes perdidos --` e
+`-- relógio reiniciado --` aparecem quando a posição salta ou volta.
+
+```powershell
+& 'C:\Android\sdk\platform-tools\adb.exe' shell ls /sdcard/Android/data/nodomain.freeyourgadget.gadgetbridge.chronvs/files/chronvs-logs/
+& 'C:\Android\sdk\platform-tools\adb.exe' pull /sdcard/Android/data/nodomain.freeyourgadget.gadgetbridge.chronvs/files/chronvs-logs/ .
+```
+
+O anel cabe em cerca de 40 linhas, ou seja, algumas janelas Bluetooth do uso
+normal. O boot sozinho passa disso, então a primeira entrega depois de ligar
+começa com bytes perdidos. Em 21/12/2026 o primeiro teste com o celular
+gravou as linhas no arquivo, entre elas `Gadgetbridge Chronvs v1 connected
+(log on)` e o resumo da janela.
+
+## Testar sem o celular
+
+`scripts/gadgetbridge_bench.py` faz o papel do fork pelo Bluetooth do PC
+(precisa de `pip install bleak`): procura o relógio enquanto ele anuncia,
+conecta, envia a hora e a apresentação e mostra as linhas recebidas. As
+linhas `chronvs-log` vão para um arquivo, como no celular.
+
+```powershell
+python scripts/gadgetbridge_bench.py --seconds 30 --log chronvs-bench.log
+python scripts/gadgetbridge_bench.py --send 'GB({"t":"notify","id":1,"src":"Teste","title":"Bancada","body":"Ola"})'
+```
+
+O relógio aceita uma conexão por vez: com o Gadgetbridge do celular por perto
+e conectando, o PC falha (`Could not get GATT services: Unreachable`). Em
+21/12 a primeira conexão pelo PC recebeu os logs; as seguintes falharam com
+esse erro enquanto o celular estava ao lado. O emulador do Android não serve
+para isso, porque não usa o Bluetooth do PC.
 
 ## Como funciona, do celular ao relógio
 
@@ -119,6 +197,10 @@ Set-Location F:\Projetos\chronvs-gadgetbridge
 - Depois de instalar pela primeira vez: dar acesso às notificações,
   adicionar o relógio (aparece como **Chronvs**, sem vínculo) e refazer as
   opções (hora, clima, notificações com a tela ligada).
+- Ligue **Reconectar por varredura BLE** (*Configurações → Descoberta e
+  pareamento*). Sem ela, o app raramente acerta as janelas de 15 s do
+  relógio; veja
+  [reconexão por varredura](esp32-2424s012c.md#reconexão-por-varredura-21122026).
 
 ## Depurar
 
@@ -155,11 +237,12 @@ Set-Location F:\Projetos\chronvs-gadgetbridge
 
 ### Nova mensagem do relógio para o celular
 
-O `BangleJSDeviceSupport.handleUartRxLine()` trata as linhas `{"t":...}`
-num `switch` e é `private`. Para um tipo `chronvs-…`, torne-o `protected`
-(ou extraia um gancho para tipos desconhecidos) e trate o tipo novo em
-`ChronvsDeviceSupport`, chamando o original para o resto. Do lado do relógio,
-a fila de envio fica em `src/c3/phone_outbox.c`.
+O `BangleJSDeviceSupport.handleUartRxJSON()` (já `protected` no fork) trata
+as linhas `{"t":...}`. Trate o tipo novo `chronvs-…` no
+`handleUartRxJSON()` de `ChronvsDeviceSupport`, que chama o original para o
+resto, como o `chronvs-log`. Do lado do relógio, a fila de envio fica em
+`src/c3/phone_outbox.c`, e o que só deve ir ao fork depende da apresentação
+(`log_wanted` em `src/c3/phone_time.c`).
 
 ### Atualizar com o Gadgetbridge oficial
 

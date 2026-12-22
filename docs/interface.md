@@ -34,7 +34,8 @@ lv_layer_top()
 ├── power_menu           confirmação de desligamento (c3/power_menu.c)
 ├── Relogio_alert        aviso de timer, alarme, lembrete ou evento
 ├── phone_call           chamada recebida
-└── phone_notification   cartão e telas de notificação
+├── phone_notification   cartão e telas de notificação
+└── ota_ui               progresso da atualização do firmware (c3/ota_ui.c)
 ```
 
 Cada app é criado na primeira abertura. Ao sair, apps sem estado visual a
@@ -261,3 +262,22 @@ Uma chamada acende a tela com nome, número, **Recusar** e **Atender**; em
 chamada, **Encerrar**. Depois do toque, aparece **Enviando...**. A tela
 some quando a chamada termina ou após 5 s sem conexão e não responde ao
 gesto de voltar, como os avisos.
+
+## Atualização do firmware
+
+Quando o celular envia uma atualização ([ota.md](ota.md)), o relógio acende a
+tela e a mantém acesa até o fim, como numa chamada. A tela cobre tudo:
+
+- anel de 380 px em volta, com trilho `CHRONVS_UI_SURFACE` e progresso
+  amarelo (`chronvs_ui_style_arc`, sem o botão de arraste), começando no
+  topo;
+- **Atualizando** em amarelo (fonte do Notas, por causa dos acentos), a
+  porcentagem em Montserrat 28 e **Mantenha o celular por perto** em texto
+  apagado;
+- depois da verificação, **Atualizado** e **Reiniciando...** com 100%;
+- numa falha, **Falha na atualização** e **O firmware atual continua**, com
+  o anel parado em cinza por 4 s.
+
+A tela consome os toques e não responde ao gesto de voltar: o relógio
+reinicia logo depois. Ela só redesenha quando a porcentagem muda.
+

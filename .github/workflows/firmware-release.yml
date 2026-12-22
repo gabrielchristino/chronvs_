@@ -1,0 +1,66 @@
+# Builds the watch firmware. A tag vX.Y.Z publishes a release with the image
+# and its manifest, which the Gadgetbridge Chronvs fork downloads and sends to
+# the watch over Bluetooth (docs/ota.md). A manual run only keeps the files as
+# a workflow artifact.
+name: Firmware
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # git describe gives the firmware version.
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            managed_components
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'dependencies.c3.lock') }}
+
+      - name: Install PlatformIO
+        run: pip install "platformio>=6.1,<7"
+
+      - name: Version
+        # ESP-IDF takes version.txt over git describe: the image carries the tag
+        # even if the build touches a tracked file.
+        if: github.ref_type == 'tag'
+        run: echo "${GITHUB_REF_NAME}" > version.txt
+
+      - name: Build
+        run: pio run -e esp32_2424s012c
+
+      - name: Manifest
+        run: |
+          mkdir dist
+          cp .pio/build/esp32_2424s012c/firmware.bin dist/chronvs-firmware.bin
+          expect=""
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then expect="--expect-version ${GITHUB_REF_NAME}"; fi
+          python scripts/release_manifest.py dist/chronvs-firmware.bin dist/chronvs-firmware.json $expect
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chronvs-firmware
+          path: dist/
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/chronvs-firmware.bin
+            dist/chronvs-firmware.json
+          generate_release_notes: true

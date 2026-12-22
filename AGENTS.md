@@ -31,7 +31,7 @@ src/
 ├── c3/         placa, Bluetooth/Gadgetbridge, Ajustes, energia e main.c
 ├── core/       catálogo e ciclo de vida de apps, editor de texto
 ├── platform/   teste automático das bandejas (ambiente de diagnóstico)
-├── services/   dados compartilhados: alarmes, notas, clima, celular, Wi-Fi
+├── services/   dados compartilhados: alarmes, notas, clima, celular
 └── ui/         painel rápido, energia, estilos, widgets e fontes
 ```
 
@@ -136,7 +136,8 @@ Não os altere sem um teste isolado no relógio:
   dezenas de objetos LVGL (como no teclado da Calculadora e na grade de
   emojis).
 - HTTPS não cabe ao lado da interface e do Bluetooth: o Clima vem só do
-  Gadgetbridge. O Wi-Fi fica para o NTP, em sessão exclusiva.
+  Gadgetbridge. Desde 22/12/2026 o firmware não tem Wi-Fi: a hora vem do
+  Gadgetbridge a cada conexão.
 - Acesse o LVGL somente pela tarefa da interface.
 - Em uma regressão, preserve o firmware, capture a serial com etapas e memória,
   e altere uma variável por teste. Build e testes no PC não substituem o
@@ -159,7 +160,9 @@ Antes de entregar mudança de código C, scripts de build ou configuração:
 - Execute o build a partir da raiz do repositório. O ambiente padrão é
   `esp32_2424s012c`; os demais (`_panel_test`, `_ble_*`) são de diagnóstico.
 - Grave com `pio run -t upload --upload-port COM4` (use a porta que o
-  Windows atribuir). A caixa do relógio pode impedir o encaixe do USB-C.
+  Windows atribuir). A caixa do relógio pode impedir o encaixe do USB-C;
+  nesse caso, use o OTA pelo Gadgetbridge Chronvs (`docs/ota.md`), que
+  volta sozinho à versão anterior se a nova não reconectar.
 - Rode os testes no PC que cobrem o código alterado (`tests/run_*_tests.ps1`).
 - Se `firmware.elf` estiver bloqueado, aguarde ou encerre a tarefa de upload/
   monitor que o mantém aberto; não limpe a pasta `.pio` sem necessidade.

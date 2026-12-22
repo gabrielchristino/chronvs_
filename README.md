@@ -17,7 +17,11 @@ Bangle.js.
 - Notificações do celular com cartão, histórico e resposta, emojis Twemoji,
   chamadas, alarmes e calendário do celular, controle de música e localizar
   o celular.
-- Hora por NTP (Wi-Fi) ou pelo Gadgetbridge.
+- Hora pelo Gadgetbridge, a cada conexão Bluetooth, ou ajustada à mão.
+- Atualização do firmware pelo celular (OTA): cada tag `vX.Y.Z` gera uma
+  release no GitHub, que o app baixa e envia sozinho, com progresso na tela
+  do relógio e retorno automático à versão anterior se a nova não
+  reconectar.
 
 ## Documentação
 
@@ -27,8 +31,9 @@ Bangle.js.
 | [`docs/interface.md`](docs/interface.md) | Gestos, controles, painel rápido, energia e comportamento de cada tela. |
 | [`docs/apps.md`](docs/apps.md) | Runtime de apps, como criar e registrar um app, Notas e agenda. |
 | [`docs/weather.md`](docs/weather.md) | Clima pelo Gadgetbridge. |
-| [`docs/gadgetbridge-fork.md`](docs/gadgetbridge-fork.md) | Fork Gadgetbridge Chronvs: mudanças, compilação e como evoluir. |
+| [`docs/gadgetbridge-fork.md`](docs/gadgetbridge-fork.md) | Fork Gadgetbridge Chronvs: mudanças, logs do relógio no celular, compilação e como evoluir. |
 | [`docs/notification-pictures.md`](docs/notification-pictures.md) | Fotos nas notificações: protocolo, flash e exibição. |
+| [`docs/ota.md`](docs/ota.md) | Atualização do firmware pelo Bluetooth: como usar, partições, protocolo e rollback. |
 | [`docs/c3-revisao.md`](docs/c3-revisao.md) | Revisão e limpeza do código, com registro de cada etapa. |
 | [`body/`](body/README.md) | Modelos da carcaça e do berço. |
 | [`AGENTS.md`](AGENTS.md) | Regras para quem altera o código. |
@@ -43,9 +48,7 @@ pio run -t upload --upload-port COM4
 pio device monitor -p COM4 -b 115200
 ```
 
-Use a porta que o Windows atribuir à placa. Para sincronizar a hora por NTP,
-copie `src/chronvs_secrets.example.h` para `src/chronvs_secrets.h` e informe a
-rede; esse arquivo é ignorado pelo Git. Os testes no PC ficam em
+Use a porta que o Windows atribuir à placa. Os testes no PC ficam em
 `tests/run_*_tests.ps1` e usam o `gcc`.
 
 ## Histórico

@@ -3,8 +3,8 @@
 O Clima mostra a última leitura que o Gadgetbridge repassou do celular. O
 relógio não busca clima pela internet: o HTTPS não cabia na RAM interna do
 C3 ao lado da interface e do Bluetooth (em 19/12/2026 ele falhou por falta
-de memória e, na sequência, o NimBLE reiniciou o relógio). O Wi-Fi fica só
-para o NTP.
+de memória e, na sequência, o NimBLE reiniciou o relógio). Desde 22/12/2026
+o firmware não tem Wi-Fi.
 
 ## Fluxo
 
@@ -49,7 +49,7 @@ mesma leitura (`--` sem ela).
 
 `tests/run_weather_tests.ps1` compila o serviço no PC e confere a leitura do
 celular, a validação, o cache após reinício, falhas de gravação e registros
-corrompidos, além das sessões Wi-Fi do NTP.
+corrompidos.
 
 O fluxo antigo, com download HTTPS da Open-Meteo por Wi-Fi e as investigações
 de listras e memória no painel da Waveshare, está na branch

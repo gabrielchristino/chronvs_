@@ -1,3 +1,9 @@
+/* Bluetooth LE session with Gadgetbridge: NimBLE advertising, the Nordic
+ * UART service, the line reader and the window scheduler (15 s every 3 min,
+ * longer while a phone screen, a call or a queued message needs the link).
+ * Each received GB({...}) line is dispatched to notifications, pictures or
+ * features; the main task applies them in chronvs_c3_phone_time_poll().
+ * Measurements and Android setup: docs/esp32-2424s012c.md. */
 #include "c3/phone_time.h"
 
 #include <stdatomic.h>
@@ -6,7 +12,10 @@
 
 #include "c3/phone_call.h"
 #include "c3/phone_features.h"
+#include "c3/phone_log.h"
+#include "c3/phone_log_protocol.h"
 #include "c3/phone_notification_protocol.h"
+#include "c3/phone_ota.h"
 #include "c3/phone_outbox.h"
 #include "c3/phone_photo.h"
 #include "c3/phone_protocol.h"
@@ -23,7 +32,6 @@
 #include "nimble/nimble_port.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
-#include "services/wifi_session_service.h"
 #include "ui/system_ui.h"
 
 static const char *TAG = "chronvs_phone";
@@ -41,6 +49,10 @@ static _Atomic chronvs_phone_time_status_t status;
 static atomic_bool running, stop_requested, keep_link;
 static atomic_int connection_handle = BLE_HS_CONN_HANDLE_NONE;
 static atomic_bool subscribed, find_ack;
+/* The Gadgetbridge Chronvs fork asked for the log on this connection. */
+static atomic_bool log_wanted;
+/* The fork said hello: send the build once (chronvs-ver). */
+static atomic_bool version_pending;
 static uint16_t notify_handle;
 static bool requested, received_time, window_manual, controls_visible;
 static int64_t next_window_us, next_live_attempt_us, next_command_attempt_us;
@@ -81,6 +93,15 @@ static void handle_line(const char *line) {
         received_time = true;
         return;
     }
+    chronvs_phone_hello_t hello;
+    if (chronvs_phone_hello_parse(line, &hello)) {
+        log_wanted = hello.log;
+        version_pending = true;
+        chronvs_phone_ota_confirm();
+        ESP_LOGI(TAG, "Gadgetbridge Chronvs v%ld connected (log %s)", (long)hello.version,
+                 hello.log ? "on" : "off");
+        return;
+    }
     chronvs_phone_notification_t message;
     switch (chronvs_phone_parse_notification(line, &message)) {
         case CHRONVS_NOTIFICATION_PUT:
@@ -96,6 +117,12 @@ static void handle_line(const char *line) {
             return;
         case CHRONVS_NOTIFICATION_IGNORED:
             break;
+    }
+    chronvs_ota_line_t update;
+    const chronvs_ota_line_kind_t update_kind = chronvs_phone_ota_parse(line, &update);
+    if (update_kind != CHRONVS_OTA_LINE_NONE) {
+        chronvs_phone_ota_receive(update_kind, &update);
+        return;
     }
     chronvs_phone_photo_line_t photo;
     const chronvs_photo_line_kind_t photo_kind = chronvs_phone_photo_parse(line, &photo);
@@ -165,6 +192,8 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
     if (stop_requested) return 0;
     if (event->type == BLE_GAP_EVENT_CONNECT && event->connect.status == 0) {
         connection_handle = event->connect.conn_handle;
+        log_wanted = false;
+        version_pending = false;
         receiver.length = 0;
         receiver.overflow = false;
         if (status != CHRONVS_PHONE_SYNCED) status = CHRONVS_PHONE_CONNECTED;
@@ -189,6 +218,7 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
         else ESP_LOGI(TAG, "Bluetooth connection failed: status=%d", event->connect.status);
         subscribed = false;
         connection_handle = BLE_HS_CONN_HANDLE_NONE;
+        chronvs_phone_ota_link_lost();
         advertise();
     }
     return 0;
@@ -231,6 +261,13 @@ static bool send_line(uint16_t connection, const char *line) {
 }
 
 static void send_pending(uint16_t connection, bool *request_weather) {
+    /* Update replies pace the phone's transfer: they go first. */
+    chronvs_phone_ota_send(connection, send_line);
+    if (atomic_load(&version_pending)) {
+        char version[176];
+        if (chronvs_phone_ota_version_text(version, sizeof(version)) && send_line(connection, version))
+            version_pending = false;
+    }
     /* Commands, replies and SMS first; a refused line waits for the next turn. */
     if (!chronvs_phone_outbox_send(connection, send_line)) return;
     if (atomic_exchange(&find_ack, false)) {
@@ -262,6 +299,8 @@ static void send_pending(uint16_t connection, bool *request_weather) {
             ESP_LOGI(TAG, "Calendar sync requested with %u event(s) on the watch", count);
         }
     }
+    /* Log last, one line per turn, so it never delays commands. */
+    if (log_wanted) chronvs_phone_log_send(connection, send_line);
 }
 
 static bool run_session(unsigned kind) {
@@ -292,11 +331,6 @@ static bool run_session(unsigned kind) {
             const bool ready = subscribed && connection != BLE_HS_CONN_HANDLE_NONE;
             const bool keep = KEEP_LINK_MODE && kind != SESSION_MANUAL;
             const bool foreground = keep_link;
-            /* Keep mode yields the radio to a Wi-Fi session (NTP/Clima). */
-            if (keep && chronvs_wifi_session_active()) {
-                ESP_LOGI(TAG, "Bluetooth link yields to Wi-Fi");
-                break;
-            }
             /* Keep mode re-advertises for one window after losing the link. */
             if (keep && ready) expiry = now + (int64_t)PERIODIC_WINDOW_MS * 1000;
             if (now >= expiry && !(foreground && ready)) break;
@@ -325,7 +359,8 @@ static bool run_session(unsigned kind) {
                 request_weather = true;
                 slow_link_requested = false;
             }
-            vTaskDelay(pdMS_TO_TICKS(100));
+            /* Acknowledge update chunks promptly; otherwise poll slowly. */
+            vTaskDelay(pdMS_TO_TICKS(chronvs_phone_ota_active() ? 10 : 100));
         }
         if (!stop_requested && status != CHRONVS_PHONE_SYNCED && status != CHRONVS_PHONE_ERROR)
             status = CHRONVS_PHONE_EXPIRED;
@@ -420,17 +455,23 @@ void chronvs_c3_phone_time_poll(void) {
      * that show or send phone data keep it while on screen with the display on. */
     const bool foreground = ((controls_visible || phone_app_visible()) &&
                              !chronvs_system_ui_display_is_off()) ||
-        chronvs_c3_phone_call_active();
+        chronvs_c3_phone_call_active() || chronvs_phone_ota_active();
     if (foreground && !keep_link) next_live_attempt_us = now;
     keep_link = foreground;
-    if (!next_window_us) next_window_us = now + PERIOD_US;
+    /* Without a valid time (after a power loss) the first window opens
+     * right after boot: the phone is the only clock source. */
+    if (!next_window_us) {
+        const bool clock_valid = chronvs_c3_time_valid();
+        next_window_us = now + (clock_valid ? PERIOD_US : 5000000LL);
+        if (!clock_valid) ESP_LOGI(TAG, "Clock not set: first Bluetooth window in 5 s");
+    }
     if (running) return;
     const bool queued = chronvs_phone_outbox_discard_expired(now) && now >= next_command_attempt_us;
     const bool periodic = now >= next_window_us;
     if ((!requested && !queued && !periodic && !(foreground && now >= next_live_attempt_us)) ||
-        chronvs_wifi_session_active() || now < memory_retry_us) return;
+        now < memory_retry_us) return;
     /* NimBLE asserts (and resets the watch) when it cannot allocate its
-     * mutexes, e.g. right after a Wi-Fi/TLS session. A healthy start had
+     * mutexes (seen on 19/12/2026 after a Wi-Fi/TLS session). A healthy start had
      * 51 KB free with a 25 KB block; wait until the heap recovers. */
     const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
     const size_t free_bytes = heap_caps_get_free_size(caps);

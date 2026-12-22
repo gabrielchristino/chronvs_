@@ -1,7 +1,14 @@
+/* Firmware entry for the ESP32-2424S012C: initializes NVS, the board and
+ * the services, registers the apps, opens the watch face and runs the main
+ * loop, which polls every service and then lv_timer_handler(). LVGL is only
+ * used from this task. */
 #include "apps/app_catalog.h"
 #include "apps/phone_controls_app.h"
 #include "c3/board.h"
+#include "c3/ota_ui.h"
 #include "c3/phone_call.h"
+#include "c3/phone_log.h"
+#include "c3/phone_ota.h"
 #include "c3/phone_notification_ui.h"
 #include "c3/phone_time.h"
 #include "c3/power_menu.h"
@@ -53,6 +60,8 @@ static void lvgl_memory_log(void) {
 }
 
 void app_main(void) {
+    chronvs_phone_log_init();
+    chronvs_phone_ota_boot_check();
     esp_err_t storage = nvs_flash_init();
     if (storage != ESP_OK) ESP_LOGE("chronvs", "NVS: %s", esp_err_to_name(storage));
     chronvs_c3_board_init();
@@ -76,7 +85,6 @@ void app_main(void) {
         if (!chronvs_c3_power_menu_poll()) {
             chronvs_c3_phone_time_poll();
             chronvs_phone_locator_poll();
-            if (!chronvs_c3_phone_time_active()) chronvs_c3_time_poll();
             chronvs_Relogio_poll();
             chronvs_phone_calendar_poll();
             const bool boot_pressed = chronvs_c3_boot_pressed();
@@ -86,8 +94,10 @@ void app_main(void) {
             chronvs_c3_phone_call_poll();
             chronvs_c3_notification_ui_poll();
         }
+        chronvs_c3_ota_ui_poll();
         lv_timer_handler();
         lvgl_memory_log();
+        chronvs_phone_ota_poll();
         chronvs_panel_autotest_poll();
         vTaskDelay(1);
     }

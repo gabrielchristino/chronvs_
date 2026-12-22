@@ -5,7 +5,9 @@
 
 #include "c3/phone_emoji_text.h"
 #include "c3/phone_features.h"
+#include "c3/phone_log_protocol.h"
 #include "c3/phone_notification_protocol.h"
+#include "c3/phone_ota_protocol.h"
 #include "c3/phone_photo_protocol.h"
 #include "c3/phone_protocol.h"
 #include "c3/phone_time.h"
@@ -259,7 +261,66 @@ static void test_photos(void) {
     CHECK(chronvs_base64_decode(&state, &cursor, bad + 4, out, sizeof(out)) == -1);
 }
 
+static void test_log(void) {
+    chronvs_phone_hello_t hello;
+    CHECK(chronvs_phone_hello_parse("GB({\"t\":\"chronvs\",\"v\":1,\"log\":1})", &hello));
+    CHECK(hello.version == 1 && hello.log);
+    CHECK(chronvs_phone_hello_parse("GB({\"t\":\"chronvs\",\"log\":false})", &hello));
+    CHECK(hello.version == 0 && !hello.log);
+    CHECK(!chronvs_phone_hello_parse("GB({\"t\":\"chronvs-img\",\"id\":1})", &hello));
+    CHECK(!chronvs_phone_hello_parse("GB({\"t\":\"chronvs\"", &hello));
+
+    char out[200];
+    size_t used;
+    const char *text = "I (10) a: \"x\"\\y\nW (20) b: two\n";
+    size_t length = chronvs_phone_log_format(out, sizeof(out), 7, 0, text, strlen(text), &used);
+    CHECK(used == strlen(text) && length == strlen(out));
+    CHECK(!strcmp(out, "{\"t\":\"chronvs-log\",\"p\":7,\"msg\":"
+                       "\"I (10) a: \\\"x\\\"\\\\y\\nW (20) b: two\\n\"}\r\n"));
+    length = chronvs_phone_log_format(out, sizeof(out), 9, 30, "E (1) c: z\n", 11, &used);
+    CHECK(used == 11 && strstr(out, "\"lost\":30,") && !strcmp(out + length - 2, "\r\n"));
+    /* Only whole lines when the second one does not fit. */
+    char small[60];
+    length = chronvs_phone_log_format(small, sizeof(small), 0, 0, "I (1) a: ok\nI (2) b: long line\n", 33, &used);
+    CHECK(used == 12 && strstr(small, "ok\\n\"}") && length == strlen(small));
+    /* A single line longer than the space is cut. */
+    char tiny[48];
+    length = chronvs_phone_log_format(tiny, sizeof(tiny), 0, 0, "I (1) aaaaaaaaaaaaaaaa\n", 23, &used);
+    CHECK(used > 0 && used < 23 && length == strlen(tiny) && !strcmp(tiny + length - 4, "\"}\r\n"));
+    CHECK(strstr(tiny, "\"msg\":\"I (1) a"));
+    CHECK(!chronvs_phone_log_format(tiny, 10, 0, 0, "I\n", 2, &used) && used == 0);
+    /* A trailing piece without a line break waits for the next call. */
+    length = chronvs_phone_log_format(out, sizeof(out), 0, 0, "I (1) a: ok\nI (2) b: par", 24, &used);
+    CHECK(used == 12 && strstr(out, "ok\\n\"}"));
+    length = chronvs_phone_log_format(out, sizeof(out), 0, 0, "I (2) b: par", 12, &used);
+    CHECK(used == 12 && length == strlen(out));
+}
+
+static void test_ota(void) {
+    chronvs_ota_line_t line;
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"n\":1270536})", &line) == CHRONVS_OTA_LINE_START);
+    CHECK(line.size == 1270536);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"o\":1536,\"d\":\"QUJD\"})", &line) ==
+          CHRONVS_OTA_LINE_CHUNK);
+    CHECK(line.offset == 1536 && line.data_end - line.data == 4 && !strncmp(line.data, "QUJD", 4));
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"end\":1})", &line) == CHRONVS_OTA_LINE_END);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"abort\":1})", &line) == CHRONVS_OTA_LINE_ABORT);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"n\":0})", &line) == CHRONVS_OTA_LINE_NONE);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"o\":-1,\"d\":\"QQ==\"})", &line) ==
+          CHRONVS_OTA_LINE_NONE);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-img\",\"n\":5})", &line) == CHRONVS_OTA_LINE_NONE);
+    CHECK(chronvs_phone_ota_parse("GB({\"t\":\"chronvs-ota\",\"n\":5", &line) == CHRONVS_OTA_LINE_NONE);
+    char out[64];
+    CHECK(chronvs_phone_ota_ack_text(out, sizeof(out), 3072) &&
+          !strcmp(out, "{\"t\":\"chronvs-ota\",\"ack\":3072}\r\n"));
+    CHECK(chronvs_phone_ota_error_text(out, sizeof(out), "image too large") &&
+          !strcmp(out, "{\"t\":\"chronvs-ota\",\"err\":\"image too large\"}\r\n"));
+    CHECK(!chronvs_phone_ota_ack_text(out, 10, 3072));
+}
+
 int main(void) {
+    test_ota();
+    test_log();
     test_photos();
     test_calendar_sync();
     test_sms();

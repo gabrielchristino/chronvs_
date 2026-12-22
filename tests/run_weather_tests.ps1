@@ -7,8 +7,4 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Weather host compilation failed' }
     & ./.pio/host-tests/weather_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Weather service tests failed' }
-    & gcc -std=c11 -Wall -Wextra -Werror -I tests/weather_stubs -I tests/Relogio_stubs -I src tests/wifi_session_test.c -o .pio/host-tests/wifi_session_test.exe
-    if ($LASTEXITCODE -ne 0) { throw 'Wi-Fi session compilation failed' }
-    & ./.pio/host-tests/wifi_session_test.exe
-    if ($LASTEXITCODE -ne 0) { throw 'Wi-Fi session tests failed' }
 } finally { Pop-Location }

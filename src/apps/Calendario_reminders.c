@@ -232,7 +232,8 @@ static void rebuild(void) {
     text = keyboard = arc = value = status = list = NULL;
     if (view == TITLE) title_page();
     else {
-        date_label();
+        /* The time picker puts its own title where the date goes. */
+        if (view != HOUR && view != MINUTE) date_label();
         status = label("", 370, 220, CHRONVS_FONT_12);
         if (view == LIST) {
             /* Launcher-style list under the date; "Criar lembrete" is the last row. */

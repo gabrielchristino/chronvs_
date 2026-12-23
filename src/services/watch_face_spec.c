@@ -6,7 +6,7 @@
 static const char *const kinds[CHRONVS_FACE_KINDS] = {
     "time", "hour", "min", "sec", "date", "wday", "day", "month", "year", "temp",
     "range", "wicon", "alarm", "unread", "text", "ring", "disk", "ticks", "hands",
-    "hhand", "mhand", "shand",
+    "hhand", "mhand", "shand", "photo",
 };
 
 bool chronvs_face_kind_is_text(uint8_t kind) {
@@ -94,6 +94,10 @@ static bool parse_element(char *item, chronvs_face_element_t *element) {
             element->extra = kind == CHRONVS_FACE_HOUR_HAND ? 10 : kind == CHRONVS_FACE_MINUTE_HAND ? 6 : 2;
             if (extra && !parse_number(extra, 1, 24, &number)) return false;
             if (extra) element->extra = (int32_t)number;
+            break;
+        case CHRONVS_FACE_PHOTO:
+            if (!extra || !parse_number(extra, 1, 2147483647L, &number)) return false;
+            element->extra = (int32_t)number;
             break;
         case CHRONVS_FACE_HANDS:
             if (extra) {

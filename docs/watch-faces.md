@@ -53,6 +53,7 @@ analógico original ([interface](interface.md#mostrador)).
 | `ticks` | 12 marcações de hora, mais grossas em 12, 3, 6 e 9 | comprimento (padrão 12) |
 | `hands` | ponteiros de hora e minuto juntos, `tamanho` = minuto | cor do ponteiro de segundos (opcional) |
 | `hhand`, `mhand`, `shand` | um ponteiro só (hora, minutos ou segundos), com cor, comprimento e centro próprios | espessura (padrão 10, 6 e 2) |
+| `photo` | a foto de fundo na tela inteira; `x`, `y` e `tamanho` são ignorados (o app manda `206,206,206`) e a cor a substitui enquanto a foto não chega | id da foto, obrigatório |
 
 - Números usam algarismos tabulares: cada dígito ocupa a largura do mais
   largo, então "10" tem a largura de "11" e não invade o vizinho. `:`, `-`
@@ -116,7 +117,32 @@ cópia** e **Excluir** (os seus). No editor (`ChronvsFaceEditorActivity`):
 - **Salvar** guarda nas preferências do dispositivo
   (`chronvs_faces_custom`); **Salvar e enviar** também o envia.
 
+## Foto de fundo
+
+Desde 23/12/2026 o mostrador pode ter uma foto de fundo (pedido do usuário).
+
+- **App:** **Adicionar → Foto de fundo**, ou **Fundo → Foto**, abre a
+  galeria. O app recorta o centro da foto em quadrado, reduz a 240 × 240 e
+  grava um JPEG baseline de até 24 KiB em `chronvs_face_photos/ID.jpg`
+  (`ChronvsFacePhoto`). O id é o CRC32 do JPEG (1 a 2³¹−1). O elemento
+  `photo` entra em primeiro lugar, para ser desenhado por baixo. Ele não é
+  selecionável na prévia: **Fundo → Remover foto** o tira, e a cor
+  escolhida em **Fundo** vale também como substituta da foto.
+- **Envio:** ao enviar o mostrador, o app manda antes a foto, com as linhas
+  das fotos de notificação e `"t":"chronvs-bg"`
+  ([notification-pictures.md](notification-pictures.md)): 24 KiB levam
+  alguns segundos.
+- **Relógio:** o último slot de 140 KiB da partição `photos` guarda a foto,
+  com um cabeçalho depois dos pixels (`CHBG`, id, largura e altura) que a
+  mantém depois de reiniciar. Só aceita 240 × 240. Enquanto a nova chega, o
+  mostrador continua com a anterior; ao decodificar, a revisão das fotos
+  redesenha o mostrador. `chronvs_phone_photo_background(id)` mapeia os
+  pixels uma vez, com um mapeamento próprio, separado do das notificações,
+  e o `lv_draw_img` desenha direto da flash, sem heap. Sem foto com o id
+  do elemento, a tela fica na cor dele.
+- O renderizador do PC (`tests/ui_render`) usa um degradê no lugar da foto
+  (`face_photo_x.png`).
+
 ## Próximos passos
 
-- Fundo em imagem guardado na partição das fotos (896 KB), com os
-  elementos desenhados por cima.
+- Escolher o recorte da foto no app (hoje é sempre o centro).

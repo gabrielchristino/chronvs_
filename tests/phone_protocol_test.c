@@ -233,6 +233,13 @@ static void test_photos(void) {
     CHECK(chronvs_phone_photo_parse("GB({\"t\":\"chronvs-img\",\"id\":1,\"w\":10,\"h\":10})",
                                     &line) == CHRONVS_PHOTO_LINE_NONE);
     CHECK(chronvs_phone_photo_parse("GB({\"t\":\"notify\",\"id\":1})", &line) == CHRONVS_PHOTO_LINE_NONE);
+    CHECK(!line.background);
+    /* The watch-face photo: same lines, "chronvs-bg", a positive id. */
+    CHECK(chronvs_phone_photo_parse("GB({\"t\":\"chronvs-bg\",\"id\":77,\"w\":240,\"h\":240,\"n\":20000})",
+                                    &line) == CHRONVS_PHOTO_LINE_START);
+    CHECK(line.background && line.id == 77 && line.width == 240);
+    CHECK(chronvs_phone_photo_parse("GB({\"t\":\"chronvs-bg\",\"id\":0,\"w\":240,\"h\":240,\"n\":20000})",
+                                    &line) == CHRONVS_PHOTO_LINE_NONE);
 
     /* Chunk with an escaped '/' as some JSON writers send it. */
     const char *chunk = "GB({\"t\":\"chronvs-img\",\"id\":42,\"o\":1536,\"d\":\"/9j\\/4AA=\"})";

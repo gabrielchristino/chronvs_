@@ -7,7 +7,9 @@
 /* Notification pictures sent by the Gadgetbridge Chronvs fork, after the
  * notify line of the same id (see docs/notification-pictures.md):
  *   GB({"t":"chronvs-img","id":ID,"w":W,"h":H,"n":BYTES})       start
- *   GB({"t":"chronvs-img","id":ID,"o":OFFSET,"d":"BASE64"})     chunk */
+ *   GB({"t":"chronvs-img","id":ID,"o":OFFSET,"d":"BASE64"})     chunk
+ * The watch-face photo uses the same lines with "t":"chronvs-bg"; its id
+ * (1 to 2^31-1) is the one the face's "photo" element names. */
 
 /* Picture limits shared with the phone: a baseline JPEG as large as the
  * 240 x 240 screen, within the 24 KiB JPEG area of a flash slot. */
@@ -22,6 +24,7 @@ typedef enum {
 
 typedef struct {
     int32_t id;
+    bool background; /* "chronvs-bg": the watch-face photo. */
     int32_t width, height, size; /* START */
     int32_t offset;              /* CHUNK */
     const char *data, *data_end; /* CHUNK: Base64 text, quotes excluded. */

@@ -37,8 +37,11 @@ GB({"t":"chronvs-img","id":ID,"o":OFFSET,"d":"BASE64"})      blocos em ordem
 - Partição `photos` (`partitions.c3.csv`, 0x320000, 896 KiB desde a tabela
   com OTA de 22/12/2026; antes 0x310000, 960 KiB): seis slots de
   140 KiB. Cada slot guarda o JPEG (24 KiB) e os pixels RGB565 já
-  decodificados (até 240 × 240 × 2), na ordem de bytes do LVGL. Com mais de
-  seis fotos, a mais antiga é substituída; a notificação continua com o texto.
+  decodificados (até 240 × 240 × 2), na ordem de bytes do LVGL. Desde
+  23/12/2026 o último slot guarda a foto do mostrador
+  ([watch-faces.md](watch-faces.md#foto-de-fundo)), e as notificações usam
+  cinco: com mais de cinco fotos, a mais antiga é substituída; a
+  notificação continua com o texto.
 - Recepção (`c3/phone_photo.c`, tarefa NimBLE): grava cada bloco direto na
   flash e apaga um setor de 4 KiB por vez, sem buffer grande na RAM.
 - Decodificação: o TJpgDec da ROM do ESP32-C3, numa tarefa `photo_jpeg`

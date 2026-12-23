@@ -234,6 +234,7 @@ int main(int argc, char **argv) {
         {"face_analog", 0x0B1510, "ring,206,206,198,2B3A33,4;ticks,206,206,186,F2F2E9,18;"
                                   "wday,206,128,1,A8B5A2;date,206,290,2,F2B84B;hands,206,206,150,F2F2E9,E47470"},
         {"face_minimal", 0x000000, "hour,206,160,5,F2B84B;min,206,264,5,F2F2E9;date,206,352,1,8A968A"},
+        {"face_photo", 0x0B1510, "photo,206,206,206,0B1510,7;time,206,196,5,FFFFFF;date,206,280,2,FFFFFF"},
         {"face_weather", 0x0E1A24, "wicon,206,118,84,F2F2E9;temp,206,206,4,F2F2E9;range,206,262,1,A8C0D0;"
                                    "time,206,320,3,F2B84B"},
     };

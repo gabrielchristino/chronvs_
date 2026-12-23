@@ -63,6 +63,13 @@ int main(void) {
     CHECK(chronvs_face_kind_is_text(CHRONVS_FACE_TIME) && !chronvs_face_kind_is_text(CHRONVS_FACE_WICON));
     CHECK(!chronvs_face_kind_is_text(CHRONVS_FACE_RING) && !chronvs_face_kind_is_text(CHRONVS_FACE_SECOND_HAND));
     CHECK(chronvs_face_kind_is_numeric(CHRONVS_FACE_TEMP) && !chronvs_face_kind_is_numeric(CHRONVS_FACE_DATE));
+    /* The photo needs its id; the colour fills the screen while it is missing. */
+    CHECK(chronvs_face_parse("photo,206,206,206,0B1510,123456;time,206,206,4,FFFFFF", 0, &face) == 2);
+    CHECK(face.elements[0].kind == CHRONVS_FACE_PHOTO && face.elements[0].extra == 123456 &&
+          face.elements[0].color == 0x0B1510);
+    CHECK(chronvs_face_parse("photo,206,206,206,0B1510", 0, &face) == 0);
+    CHECK(chronvs_face_parse("photo,206,206,206,0B1510,0", 0, &face) == 0);
+    CHECK(!chronvs_face_kind_is_text(CHRONVS_FACE_PHOTO));
     if (failures) return 1;
     puts("Watch face spec tests passed");
     return 0;

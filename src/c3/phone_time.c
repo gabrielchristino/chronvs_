@@ -537,10 +537,12 @@ void chronvs_c3_phone_time_poll(void) {
     }
     const int64_t now = esp_timer_get_time();
     chronvs_phone_features_poll();
-    static uint32_t face_revision;
+    static uint32_t face_revision, photo_revision;
     chronvs_watch_face_poll();
-    if (face_revision != chronvs_watch_face_revision()) {
+    /* A new face, or a newly decoded photo it may show. */
+    if (face_revision != chronvs_watch_face_revision() || photo_revision != chronvs_phone_photo_revision()) {
         face_revision = chronvs_watch_face_revision();
+        photo_revision = chronvs_phone_photo_revision();
         chronvs_watch_app_refresh();
     }
     chronvs_phone_sync_poll();

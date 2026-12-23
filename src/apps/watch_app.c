@@ -28,6 +28,7 @@
 #error "Regenerate the watch ring cache before changing its RGB565 format"
 #endif
 #include "c3/watch_background.h"
+#include "c3/phone_photo.h"
 static lv_color_t *ring_cache_line;
 static void set_time(const chronvs_time_t *time);
 
@@ -607,6 +608,30 @@ static void draw_face_element(lv_draw_ctx_t *ctx, const lv_area_t *coords, const
         return;
     }
     switch (e->kind) {
+        case CHRONVS_FACE_PHOTO: {
+            /* The photo covers the screen; its colour stands in until it arrives. */
+            const void *pixels = chronvs_phone_photo_background((uint32_t)e->extra);
+            if (!pixels) {
+                lv_draw_rect_dsc_t fill;
+                lv_draw_rect_dsc_init(&fill);
+                fill.bg_color = lv_color_hex(e->color);
+                fill.bg_opa = LV_OPA_COVER;
+                lv_draw_rect(ctx, &fill, coords);
+                break;
+            }
+            static lv_img_dsc_t image = {
+                .header = {.cf = LV_IMG_CF_TRUE_COLOR, .w = CHRONVS_PHONE_PHOTO_MAX_SIDE,
+                           .h = CHRONVS_PHONE_PHOTO_MAX_SIDE},
+                .data_size = CHRONVS_PHONE_PHOTO_MAX_SIDE * CHRONVS_PHONE_PHOTO_MAX_SIDE * 2,
+            };
+            image.data = pixels;
+            lv_draw_img_dsc_t dsc;
+            lv_draw_img_dsc_init(&dsc);
+            const lv_area_t area = {coords->x1, coords->y1, coords->x1 + CHRONVS_PHONE_PHOTO_MAX_SIDE - 1,
+                                    coords->y1 + CHRONVS_PHONE_PHOTO_MAX_SIDE - 1};
+            lv_draw_img(ctx, &dsc, &area, &image);
+            break;
+        }
         case CHRONVS_FACE_WICON: {
             if (!face_weather.valid) return;
             const float half = e->size * WATCH_SCALE / 2;

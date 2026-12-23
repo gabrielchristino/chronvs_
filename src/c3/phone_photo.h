@@ -6,7 +6,7 @@
 #include "c3/phone_photo_protocol.h"
 
 /* Notification pictures kept in the "photos" flash partition: one 140 KiB
- * slot per picture (six fit), holding the received JPEG (24 KiB) and its
+ * slot per picture (five, the sixth keeps the watch-face photo), holding the received JPEG (24 KiB) and its
  * decoded RGB565 pixels (LVGL byte order, up to 240 x 240). The slot table lives in RAM, like the
  * notifications, so pictures are forgotten on reboot. The pixels are drawn
  * straight from memory-mapped flash: showing a picture costs no heap. */
@@ -24,3 +24,8 @@ const void *chronvs_phone_photo_map(int32_t id, uint16_t *width, uint16_t *heigh
 void chronvs_phone_photo_unmap(void);
 /* The notification was deleted on the watch: free its slot early. */
 void chronvs_phone_photo_forget(int32_t id);
+/* Main task. The watch-face photo (240 x 240 RGB565, LVGL byte order) when the
+ * one kept in the last slot has this id, else NULL. It stays mapped for the
+ * face and survives reboots; chronvs_phone_photo_revision() changes when a
+ * new one is decoded. */
+const void *chronvs_phone_photo_background(uint32_t id);

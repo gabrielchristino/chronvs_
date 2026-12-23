@@ -25,6 +25,10 @@ enum {
     PIXEL_AREA = CHRONVS_PHONE_PHOTO_MAX_SIDE * CHRONVS_PHONE_PHOTO_MAX_SIDE * 2,
     SLOT_BYTES = JPEG_AREA + (PIXEL_AREA + SECTOR - 1) / SECTOR * SECTOR, /* 140 KiB */
     SLOT_LIMIT = CHRONVS_PHONE_NOTIFICATION_LIMIT,
+    /* The watch-face photo keeps the last slot, with this header after its
+     * pixels so it survives a reboot (the notification slots do not). */
+    BG_MAGIC = 0x43484247, /* "CHBG" */
+    BG_HEADER = JPEG_AREA + PIXEL_AREA,
     /* TJpgDec work area: 3100 bytes is the documented minimum for the ROM
      * build (512-byte input buffer, Huffman and IDCT tables). */
     POOL_BYTES = 3200,
@@ -41,8 +45,14 @@ typedef struct {
     uint8_t state;
 } slot_t;
 
-static slot_t slots[SLOT_LIMIT];
-static unsigned slot_count;
+static slot_t slots[SLOT_LIMIT + 1];
+static unsigned slot_count; /* Notification slots; the background slot follows them. */
+static int bg_slot = -1;
+static uint32_t bg_ready_id; /* Id of the decoded background photo, 0 when none. */
+static esp_partition_mmap_handle_t bg_handle;
+static const void *bg_pixels;
+static uint32_t bg_mapped_id;
+typedef struct { uint32_t magic, id; uint16_t width, height; } bg_header_t;
 static const esp_partition_t *partition;
 static bool unavailable;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
@@ -73,7 +83,8 @@ static bool storage_ready(void) {
         return false;
     }
     unsigned count = found->size / SLOT_BYTES;
-    if (count > SLOT_LIMIT) count = SLOT_LIMIT;
+    if (count > SLOT_LIMIT + 1) count = SLOT_LIMIT + 1;
+    if (count >= 2) bg_slot = (int)--count;
     queue = count ? xQueueCreate(SLOT_LIMIT, sizeof(uint8_t)) : NULL;
     if (!queue) {
         ESP_LOGW(TAG, "Pictures disabled (%u slots, queue %s)", count, queue ? "ok" : "failed");
@@ -82,7 +93,18 @@ static bool storage_ready(void) {
     slot_count = count;
     unavailable = false;
     partition = found;
-    ESP_LOGI(TAG, "%u picture slots of %u KiB", slot_count, (unsigned)(SLOT_BYTES / 1024));
+    if (bg_slot >= 0) {
+        bg_header_t header;
+        if (esp_partition_read(partition, slot_base(bg_slot) + BG_HEADER, &header, sizeof(header)) == ESP_OK &&
+            header.magic == BG_MAGIC && header.width == CHRONVS_PHONE_PHOTO_MAX_SIDE &&
+            header.height == CHRONVS_PHONE_PHOTO_MAX_SIDE) {
+            slots[bg_slot] = (slot_t){.id = (int32_t)header.id, .width = header.width,
+                                      .height = header.height, .state = SLOT_READY};
+            bg_ready_id = header.id;
+        }
+    }
+    ESP_LOGI(TAG, "%u picture slots of %u KiB%s%s", slot_count, (unsigned)(SLOT_BYTES / 1024),
+             bg_slot >= 0 ? ", one for the watch-face photo" : "", bg_ready_id ? " (kept)" : "");
     return true;
 }
 
@@ -154,9 +176,15 @@ static void decode(int slot, void *pool) {
         result = jd_decomp(&decoder, jpeg_output, 0);
         ok = result == JDR_OK && !job.failed;
     }
+    if (ok && slot == bg_slot) {
+        const bg_header_t header = {.magic = BG_MAGIC, .id = (uint32_t)info.id, .width = info.width,
+                                    .height = info.height};
+        ok = esp_partition_write(partition, job.base + BG_HEADER, &header, sizeof(header)) == ESP_OK;
+    }
     taskENTER_CRITICAL(&lock);
     slots[slot].state = ok ? SLOT_READY : SLOT_FREE;
     if (ok) slots[slot].sequence = ++sequence;
+    if (slot == bg_slot) bg_ready_id = ok ? (uint32_t)info.id : 0;
     taskEXIT_CRITICAL(&lock);
     if (ok) {
         atomic_fetch_add(&revision, 1);
@@ -188,7 +216,13 @@ static void rx_abort(const char *reason) {
     if (rx_slot < 0) return;
     ESP_LOGW(TAG, "Picture %ld dropped at %lu/%lu bytes: %s", (long)rx_id, (unsigned long)rx_next,
              (unsigned long)rx_size, reason);
-    set_state(rx_slot, SLOT_FREE);
+    /* The background JPEG area changed, but its pixels and header did not. */
+    set_state(rx_slot, rx_slot == bg_slot && bg_ready_id ? SLOT_READY : SLOT_FREE);
+    if (rx_slot == bg_slot && bg_ready_id) {
+        taskENTER_CRITICAL(&lock);
+        slots[bg_slot].id = (int32_t)bg_ready_id;
+        taskEXIT_CRITICAL(&lock);
+    }
     rx_slot = -1;
 }
 
@@ -214,7 +248,23 @@ static int claim_slot(int32_t id, uint16_t width, uint16_t height) {
 static void rx_start(const chronvs_phone_photo_line_t *line) {
     rx_abort("replaced by a new picture");
     if (!storage_ready()) return;
-    const int slot = claim_slot(line->id, (uint16_t)line->width, (uint16_t)line->height);
+    int slot = -1;
+    if (line->background) {
+        if (bg_slot < 0 || line->width != CHRONVS_PHONE_PHOTO_MAX_SIDE ||
+            line->height != CHRONVS_PHONE_PHOTO_MAX_SIDE) {
+            ESP_LOGW(TAG, "Watch-face photo dropped: %ldx%ld, %s", (long)line->width, (long)line->height,
+                     bg_slot < 0 ? "no slot" : "240x240 expected");
+            return;
+        }
+        /* The face keeps showing the old photo until the new one is decoded. */
+        taskENTER_CRITICAL(&lock);
+        slots[bg_slot] = (slot_t){.id = line->id, .width = (uint16_t)line->width,
+                                  .height = (uint16_t)line->height, .state = SLOT_RECEIVING};
+        taskEXIT_CRITICAL(&lock);
+        slot = bg_slot;
+    } else {
+        slot = claim_slot(line->id, (uint16_t)line->width, (uint16_t)line->height);
+    }
     if (slot < 0) {
         ESP_LOGW(TAG, "Picture %ld dropped: every slot is in use", (long)line->id);
         return;
@@ -327,4 +377,35 @@ void chronvs_phone_photo_forget(int32_t id) {
     for (unsigned i = 0; i < slot_count; ++i)
         if (slots[i].state == SLOT_READY && slots[i].id == id && (int)i != mapped) slots[i].state = SLOT_FREE;
     taskEXIT_CRITICAL(&lock);
+}
+
+/* ---- Watch-face photo (main task) --------------------------------------- */
+
+const void *chronvs_phone_photo_background(uint32_t id) {
+    if (!id || !storage_ready() || bg_slot < 0) return NULL;
+    taskENTER_CRITICAL(&lock);
+    const bool ready = bg_ready_id == id && slots[bg_slot].state != SLOT_DECODING;
+    taskEXIT_CRITICAL(&lock);
+    if (!ready) {
+        /* Being decoded, or another photo: let the old mapping go. */
+        if (bg_pixels) {
+            esp_partition_munmap(bg_handle);
+            bg_pixels = NULL;
+            bg_mapped_id = 0;
+        }
+        return NULL;
+    }
+    if (bg_pixels && bg_mapped_id == id) return bg_pixels;
+    if (bg_pixels) esp_partition_munmap(bg_handle);
+    bg_pixels = NULL;
+    const void *pixels = NULL;
+    const esp_err_t error = esp_partition_mmap(partition, slot_base(bg_slot) + JPEG_AREA, PIXEL_AREA,
+                                               ESP_PARTITION_MMAP_DATA, &pixels, &bg_handle);
+    if (error != ESP_OK) {
+        ESP_LOGW(TAG, "Watch-face photo not mapped: %s", esp_err_to_name(error));
+        return NULL;
+    }
+    bg_pixels = pixels;
+    bg_mapped_id = id;
+    return bg_pixels;
 }

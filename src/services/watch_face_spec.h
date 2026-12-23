@@ -8,7 +8,8 @@
  *   color  RRGGBB;
  *   extra  text for "text", a stroke width for "ring", a tick length for
  *          "ticks", the seconds-hand colour (RRGGBB) for "hands", a width
- *          for "hhand", "mhand" and "shand" (all optional).
+ *          for "hhand", "mhand" and "shand" (all optional); for "photo",
+ *          required, the id of the photo sent as chronvs-bg.
  * Unknown kinds and malformed items are skipped, so a newer app can add
  * kinds without breaking an older watch. Pure, so the PC tests cover it. */
 
@@ -45,6 +46,7 @@ typedef enum {
     CHRONVS_FACE_HOUR_HAND,   /* One hand each, size = its length */
     CHRONVS_FACE_MINUTE_HAND,
     CHRONVS_FACE_SECOND_HAND,
+    CHRONVS_FACE_PHOTO,  /* The whole screen from the watch-face photo; color fills it while missing */
     CHRONVS_FACE_KINDS,
 } chronvs_face_kind_t;
 

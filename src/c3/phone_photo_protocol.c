@@ -9,13 +9,14 @@ typedef chronvs_phone_span_t span_t;
 chronvs_photo_line_kind_t chronvs_phone_photo_parse(const char *line, chronvs_phone_photo_line_t *out) {
     if (strncmp(line, "GB({", 4) != 0) return CHRONVS_PHOTO_LINE_NONE;
     span_t id = {0}, width = {0}, height = {0}, size = {0}, offset = {0}, data = {0};
-    bool picture = false;
+    bool picture = false, background = false;
     const char *p = line + 4;
     span_t key, value;
     chronvs_phone_field_result_t field;
     while ((field = chronvs_phone_next_field(&p, &key, &value)) == CHRONVS_FIELD_NEXT) {
         if (chronvs_phone_span_equal(key, "t")) {
-            if (!chronvs_phone_span_equal(value, "\"chronvs-img\"")) return CHRONVS_PHOTO_LINE_NONE;
+            background = chronvs_phone_span_equal(value, "\"chronvs-bg\"");
+            if (!background && !chronvs_phone_span_equal(value, "\"chronvs-img\"")) return CHRONVS_PHOTO_LINE_NONE;
             picture = true;
         } else if (chronvs_phone_span_equal(key, "id")) id = value;
         else if (chronvs_phone_span_equal(key, "w")) width = value;
@@ -27,6 +28,8 @@ chronvs_photo_line_kind_t chronvs_phone_photo_parse(const char *line, chronvs_ph
     if (!picture || field != CHRONVS_FIELD_END || strcmp(p, ")") != 0) return CHRONVS_PHOTO_LINE_NONE;
     *out = (chronvs_phone_photo_line_t){0};
     if (!chronvs_phone_read_int(id, &out->id)) return CHRONVS_PHOTO_LINE_NONE;
+    out->background = background;
+    if (background && out->id < 1) return CHRONVS_PHOTO_LINE_NONE;
 
     if (data.start) {
         const size_t length = (size_t)(data.end - data.start);

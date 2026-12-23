@@ -48,6 +48,8 @@ acompanhando o upstream sem conflitos.
 | `chronvs/res/values/strings.xml` | Novo sabor: nome do app e authority própria do provider. |
 | `main/.../devices/chronvs/ChronvsHomeActivity.java` | Novo. Tela inicial do app no sabor Chronvs: cards nas cores do relógio, alguns com valor ao vivo (mostrador com prévia, brilho, tela acesa, sono, as duas primeiras notas e firmware com **Atualizar**) e atalhos para contatos, notificações, diagnóstico e o Gadgetbridge completo. |
 | `main/.../activities/ControlCenterv2.java` | `openChronvsHome()`: no sabor `chronvs`, com um Tempus pareado e fora da primeira execução, abre a tela de cards. O extra `chronvs_full` (o card **Gadgetbridge**) e o atalho de conectar mantêm a tela original. |
+| `main/res/values/chronvs_theme.xml`, `main/.../activities/ActivityTheme.kt` | Tema do Tempus: `applyTempus()` aplica, só no sabor `chronvs`, o tema escuro com a paleta do relógio (fundo verde-escuro, cards, texto claro e amarelo de destaque) em todas as telas, inclusive as do Gadgetbridge, qualquer que seja o tema escolhido nos ajustes. |
+| `main/.../devices/chronvs/ChronvsHomeActivity.java` (Sono) | Um horário que já cobre a hora atual pede confirmação ("O relógio vai dormir agora"), porque o relógio dorme e desconecta assim que recebe. Teste em `test/.../devices/chronvs/ChronvsSleepWindowTest.kt`. |
 | `../build.gradle.kts` (módulo `app`) | Sabor `chronvs`: `applicationIdSuffix ".chronvs"`, `versionNameSuffix "-chronvs"`. |
 
 ### ChronvsCoordinator

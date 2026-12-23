@@ -161,6 +161,13 @@ bateria, o alarme ou a agenda mudam. `alarm` continua sendo o próximo alarme
 ou lembrete criado no próprio relógio. No editor do app ficam no fim de
 **Adicionar**; a prévia usa 82%, 06:30 e um evento às 14:30.
 
+## Backup
+
+O app exporta um mostrador, ou todos os criados, num arquivo `.json` com a
+foto embutida, e importa de volta no mesmo celular ou em outro (detalhes em
+`docs/gadgetbridge-fork.md`). O relógio não participa: ele só recebe o
+mostrador escolhido.
+
 ## Próximos passos
 
 - Nenhum pendente.

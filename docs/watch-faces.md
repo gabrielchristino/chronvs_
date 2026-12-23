@@ -77,9 +77,27 @@ A prévia do app é desenhada em Android (`ChronvsFaceView`) com dados de
 exemplo e a fonte do sistema, então difere um pouco da Montserrat do
 relógio.
 
+## Editor no app
+
+Na tela **Mostradores**, o cartão **Novo** cria um mostrador, e segurar um
+cartão abre **Editar uma cópia** (prontos) ou **Editar**, **Editar uma
+cópia** e **Excluir** (os seus). No editor (`ChronvsFaceEditorActivity`):
+
+- Tocar na prévia seleciona o menor elemento sob o dedo, para que um aro
+  não esconda o que está sobre ele. Arrastar move o selecionado, que
+  encaixa nas linhas do centro a até 6 px de referência.
+- **Adicionar** lista os tipos acima, até 16 elementos. **Menor** e
+  **Maior** mudam o tamanho (1–4 nos textos, 4 px nas formas).
+  **Centralizar**, **Cor**, **Fundo** e **Na frente** (desenhado por último)
+  completam a edição.
+- **Detalhe** muda o texto de `text`, a espessura do aro, o comprimento das
+  marcações ou liga o ponteiro de segundos.
+- O texto perde acentos, vírgulas e pontos e vírgulas, e fica em até
+  23 bytes, como o relógio guarda.
+- **Salvar** guarda nas preferências do dispositivo
+  (`chronvs_faces_custom`); **Salvar e enviar** também o envia.
+
 ## Próximos passos
 
-- Um editor no app para criar mostradores: posicionar elementos, escolher
-  tamanho e cor e salvar os próprios.
 - Fundo em imagem guardado na partição das fotos (896 KB), com os
   elementos desenhados por cima.

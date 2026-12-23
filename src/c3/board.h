@@ -10,8 +10,8 @@
 /* Starts the panel and touch, lv_init(), and registers the display (60-row
  * DMA strip, synchronous flush) and the pointer input. */
 void chronvs_c3_board_init(void);
-/* Backlight 0..100 %. 0 also pauses LVGL rendering; leaving 0 redraws the
- * whole screen at once. */
+/* Backlight 0..100 %. 0 also pauses LVGL rendering and puts the panel to
+ * sleep; leaving 0 wakes it and redraws the whole screen at once. */
 void chronvs_c3_backlight(unsigned percent);
 /* BOOT button (GPIO 9) held down; the main loop treats it as activity. */
 bool chronvs_c3_boot_pressed(void);

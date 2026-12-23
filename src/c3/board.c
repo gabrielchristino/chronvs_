@@ -23,6 +23,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_log.h"
 #include "esp_sleep.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -49,6 +50,8 @@ static lv_indev_drv_t touch;
 static lv_indev_t *touch_device;
 static volatile bool touch_pending;
 static bool touch_ready;
+static bool panel_asleep;
+static int64_t panel_changed_us; /* Last sleep in or sleep out command. */
 
 static bool transfer_complete(esp_lcd_panel_io_handle_t io,
                               esp_lcd_panel_io_event_data_t *event, void *arg) {
@@ -126,6 +129,7 @@ static void init_display(void) {
         xSemaphoreTake(transfer_done, portMAX_DELAY);
     }
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
+    panel_changed_us = esp_timer_get_time();
 }
 
 static esp_err_t touch_read(uint8_t reg, uint8_t *data, size_t size) {
@@ -254,6 +258,21 @@ void chronvs_c3_board_init(void) {
     ESP_ERROR_CHECK(touch_device ? ESP_OK : ESP_ERR_NO_MEM);
 }
 
+/* The GC9A01 keeps scanning with the backlight off; its sleep mode stops the
+ * scan and the booster and keeps the image memory. The controller needs
+ * 120 ms between opposite sleep commands and 5 ms after leaving sleep. */
+static void panel_sleep(bool asleep) {
+    if (asleep == panel_asleep) return;
+    const int64_t since_ms = (esp_timer_get_time() - panel_changed_us) / 1000;
+    if (since_ms < 120) vTaskDelay(pdMS_TO_TICKS(120 - since_ms) + 1);
+    if (asleep) ESP_ERROR_CHECK_WITHOUT_ABORT(esp_lcd_panel_disp_on_off(panel, false));
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_lcd_panel_io_tx_param(
+        panel_io, asleep ? LCD_CMD_SLPIN : LCD_CMD_SLPOUT, NULL, 0));
+    panel_asleep = asleep;
+    panel_changed_us = esp_timer_get_time();
+    if (!asleep) vTaskDelay(pdMS_TO_TICKS(10) + 1);
+}
+
 void chronvs_c3_backlight(unsigned percent) {
     static bool suspended;
     const bool off = percent == 0;
@@ -262,12 +281,15 @@ void chronvs_c3_backlight(unsigned percent) {
         lv_disp_enable_invalidation(NULL, !off);
         if (off) lv_timer_pause(_lv_disp_get_refr_timer(NULL));
         else {
+            panel_sleep(false);
             lv_obj_invalidate(lv_scr_act());
             lv_refr_now(NULL);
+            ESP_ERROR_CHECK_WITHOUT_ABORT(esp_lcd_panel_disp_on_off(panel, true));
         }
     }
     ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, percent * 1023 / 100);
     ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+    if (off) panel_sleep(true); /* After the light, so the change is not seen. */
 }
 
 bool chronvs_c3_boot_pressed(void) {
@@ -293,8 +315,7 @@ void chronvs_c3_board_power_off(void) {
     ledc_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
     gpio_hold_en(LCD_BL);
     gpio_deep_sleep_hold_en();
-    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_lcd_panel_disp_on_off(panel, false));
-    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_lcd_panel_io_tx_param(panel_io, LCD_CMD_SLPIN, NULL, 0));
+    panel_sleep(true); /* Usually already asleep with the backlight. */
     /* Let the panel settle and the last touch IRQ return high before sleeping. */
     vTaskDelay(pdMS_TO_TICKS(120));
     esp_deep_sleep_start();

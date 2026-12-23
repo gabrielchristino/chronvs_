@@ -210,8 +210,8 @@ ou parada como um dedo. Segurar cobre os dois casos.
 | `5s` | 5 s | 10 s |
 | `ECO` | 5 s | 15 s |
 
-Com a tela apagada, o PWM da iluminação vai a 0%, o refresh do LVGL pausa e
-o C3 continua consultando a entrada e os avisos. Timer, alarme, lembrete,
+Com a tela apagada, o PWM da iluminação vai a 0%, o painel GC9A01 entra em
+repouso (`SLPIN`), o refresh do LVGL pausa e o C3 continua consultando a entrada e os avisos. Timer, alarme, lembrete,
 evento, chamada ou notificação acendem a tela; o aviso pendente a mantém
 acesa, respeitando o limite do ECO.
 

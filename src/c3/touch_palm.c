@@ -40,6 +40,6 @@ bool chronvs_palm_update(chronvs_palm_t *palm, bool contact, bool valid, uint8_t
         return false;
     const unsigned still = palm->max_x - palm->min_x, wobble = palm->max_y - palm->min_y;
     palm->detected = still <= CHRONVS_PALM_MAX_STILL && wobble >= CHRONVS_PALM_MIN_WOBBLE &&
-                     wobble <= CHRONVS_PALM_MAX_WOBBLE && palm->turns >= CHRONVS_PALM_MIN_TURNS;
+                     wobble <= CHRONVS_PALM_MAX_WOBBLE;
     return palm->detected;
 }

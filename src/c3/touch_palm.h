@@ -3,8 +3,9 @@
  * wobbles 20-30 px in the other, with the chip's "slide" gesture. A finger
  * held still reads 0 x 0 with the chip's long-press gesture (measured on
  * 22/12/2026, docs/interface.md). A slow drag can stay inside those
- * spreads, but it moves one way; the palm's point goes back and forth, so a
- * palm also needs direction reversals in the wobbling axis. Pure, so the PC
+ * spreads, and direction reversals do not tell them apart (palms on
+ * 23/12/2026 had 0-1), so board.c acts on a palm only on the watch face,
+ * where nobody drags slowly. The reversals stay in the log. Pure, so the PC
  * tests cover it. */
 #pragma once
 
@@ -17,7 +18,6 @@ enum {
     CHRONVS_PALM_MIN_WOBBLE = 15, /* Raw y spread: 21-30 measured for a palm, */
     CHRONVS_PALM_MAX_WOBBLE = 45, /* 0 for a held finger; a slow scroll goes further. */
     CHRONVS_PALM_TURN_PX = 4,     /* Hysteresis of a direction reversal. */
-    CHRONVS_PALM_MIN_TURNS = 2,   /* Reversals in y: 0 for a drag, more for a palm. */
     CHRONVS_PALM_LONG_PRESS = 0x0C, /* CST816 gesture id. */
 };
 

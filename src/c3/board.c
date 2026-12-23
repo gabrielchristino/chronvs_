@@ -3,9 +3,12 @@
  * lv_disp_flush_ready(). The panel itself rotates the image 90 degrees
  * (swap_xy), and read_pointer() rotates the touch to match. Pins and
  * measurements: docs/esp32-2424s012c.md. */
+#include <string.h>
+
 #include "c3/phone_shot.h"
 #include "c3/board.h"
 #include "c3/touch_palm.h"
+#include "core/app_manager.h"
 #include "ui/layout.h"
 #include "ui/system_ui.h"
 
@@ -225,10 +228,13 @@ static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
             pressed = packet[0] != 0 && (packet[1] >> 6) != 1 &&
                       x < CHRONVS_SCREEN_SIZE && y < CHRONVS_SCREEN_SIZE;
             touch_diag(raw, x, y, pressed, palm.turns); /* The ended contact's turns. */
-            /* A palm over the glass turns the display off at once; the rest of
-             * that contact is ignored, so it neither clicks nor wakes it again. */
+            /* A palm over the watch face turns the display off at once; the
+             * rest of that contact is ignored, so it neither clicks nor wakes
+             * it again. Elsewhere a slow scroll looks the same (touch_palm.h). */
+            const char *active = chronvs_app_active_id();
             if (chronvs_palm_update(&palm, packet[0] != 0, pressed, raw[0], x, y,
-                                    pdTICKS_TO_MS(xTaskGetTickCount()))) {
+                                    pdTICKS_TO_MS(xTaskGetTickCount())) &&
+                active && !strcmp(active, "watch")) {
                 palm_contact = true;
                 lv_indev_reset(touch_device, NULL);
                 chronvs_system_ui_display_sleep();

@@ -122,8 +122,11 @@ cópia** e **Excluir** (os seus). No editor (`ChronvsFaceEditorActivity`):
 Desde 23/12/2026 o mostrador pode ter uma foto de fundo (pedido do usuário).
 
 - **App:** **Adicionar → Foto de fundo**, ou **Fundo → Foto**, abre a
-  galeria. O app recorta o centro da foto em quadrado, reduz a 240 × 240 e
-  grava um JPEG baseline de até 24 KiB em `chronvs_face_photos/ID.jpg`
+  galeria. Em **Recortar foto**, a imagem se move com um dedo e se
+  aproxima com dois, até 6 vezes, por baixo de um círculo do tamanho da tela;
+  o que fica fora dele aparece escurecido, e a foto sempre cobre o quadrado
+  do círculo (`ChronvsPhotoCropView`). **Usar** reduz esse quadrado a
+  240 × 240 e grava um JPEG baseline de até 24 KiB em `chronvs_face_photos/ID.jpg`
   (`ChronvsFacePhoto`). O id é o CRC32 do JPEG (1 a 2³¹−1). O elemento
   `photo` entra em primeiro lugar, para ser desenhado por baixo. Ele não é
   selecionável na prévia: **Fundo → Remover foto** o tira, e a cor
@@ -145,4 +148,4 @@ Desde 23/12/2026 o mostrador pode ter uma foto de fundo (pedido do usuário).
 
 ## Próximos passos
 
-- Escolher o recorte da foto no app (hoje é sempre o centro).
+- Nenhum pendente.

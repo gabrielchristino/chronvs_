@@ -38,6 +38,28 @@ int main(void) {
     /* A long drag moves too far, a sideways one in x. */
     CHECK(!contact(1500, 2, 120, 1));
     CHECK(!contact(1500, 60, 20, 3));
+    /* A slow drag stays inside the spreads but moves one way: 30 px in 1.5 s,
+     * also with 2 px of jitter on every other sample (below the hysteresis). */
+    for (int jitter = 0; jitter <= 2; jitter += 2) {
+        chronvs_palm_t drag = {0};
+        bool hit = false;
+        for (unsigned t = 0; t <= 1500; t += 20)
+            hit |= chronvs_palm_update(&drag, true, true, 1, 120, 100 + t / 50 - (t / 20 % 2) * jitter, t);
+        CHECK(!hit);
+        CHECK(drag.turns == 0);
+    }
+    /* Back and forth once is not enough; twice is a palm. */
+    {
+        static const unsigned once[] = {100, 120, 100, 100}, twice[] = {100, 120, 100, 120};
+        chronvs_palm_t a = {0}, b = {0};
+        bool hit_a = false, hit_b = false;
+        for (unsigned t = 0; t <= 1600; t += 20) {
+            hit_a |= chronvs_palm_update(&a, true, true, 1, 120, once[t / 400 < 4 ? t / 400 : 3], t);
+            hit_b |= chronvs_palm_update(&b, true, true, 1, 120, twice[t / 400 < 4 ? t / 400 : 3], t);
+        }
+        CHECK(a.turns == 1 && !hit_a);
+        CHECK(b.turns >= 2 && hit_b);
+    }
     /* Once per contact. */
     chronvs_palm_t palm = {0};
     int hits = 0;

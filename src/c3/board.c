@@ -174,7 +174,7 @@ static void init_touch(void) {
 #if CHRONVS_TOUCH_DIAG
 /* One line per contact, to learn what the CST816D reports for a palm over the
  * display (no coordinates kept beyond the spread). */
-static void touch_diag(const uint8_t *raw, unsigned x, unsigned y, bool pressed) {
+static void touch_diag(const uint8_t *raw, unsigned x, unsigned y, bool pressed, unsigned turns) {
     static bool active;
     static unsigned samples, max_fingers, min_x, max_x, min_y, max_y, events, gestures, invalid;
     static TickType_t started;
@@ -200,12 +200,12 @@ static void touch_diag(const uint8_t *raw, unsigned x, unsigned y, bool pressed)
     }
     active = false;
     ESP_LOGI(TAG, "Touch contact: %u ms, %u samples, fingers<=%u, events 0x%x, gestures 0x%x, "
-             "invalid %u, spread %d x %d", (unsigned)pdTICKS_TO_MS(xTaskGetTickCount() - started),
+             "invalid %u, spread %d x %d, turns %u", (unsigned)pdTICKS_TO_MS(xTaskGetTickCount() - started),
              samples, max_fingers, events, gestures, invalid,
-             max_x >= min_x ? (int)(max_x - min_x) : -1, max_y >= min_y ? (int)(max_y - min_y) : -1);
+             max_x >= min_x ? (int)(max_x - min_x) : -1, max_y >= min_y ? (int)(max_y - min_y) : -1, turns);
 }
 #else
-#define touch_diag(raw, x, y, pressed) ((void)0)
+#define touch_diag(raw, x, y, pressed, turns) ((void)0)
 #endif
 
 static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
@@ -224,7 +224,7 @@ static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
             const unsigned y = ((packet[3] & 0x0f) << 8) | packet[4];
             pressed = packet[0] != 0 && (packet[1] >> 6) != 1 &&
                       x < CHRONVS_SCREEN_SIZE && y < CHRONVS_SCREEN_SIZE;
-            touch_diag(raw, x, y, pressed);
+            touch_diag(raw, x, y, pressed, palm.turns); /* The ended contact's turns. */
             /* A palm over the glass turns the display off at once; the rest of
              * that contact is ignored, so it neither clicks nor wakes it again. */
             if (chronvs_palm_update(&palm, packet[0] != 0, pressed, raw[0], x, y,

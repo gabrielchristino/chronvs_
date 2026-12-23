@@ -156,7 +156,11 @@ com o painel rápido aberto). O CST816D não informa a palma: ela aparece
 como um contato de mais de 1 s, parado num eixo (até 8 px) e oscilando
 15–45 px no outro, sem o gesto de pressão longa do chip. Um dedo parado
 mede 0 × 0 com esse gesto e não apaga (medido em 22/12/2026,
-`c3/touch_palm.c`). O resto do contato é ignorado: não clica nem reacende.
+`c3/touch_palm.c`). Além disso, o ponto precisa trocar de direção pelo
+menos 2 vezes no eixo que oscila (com 4 px de folga): um arraste lento cabe
+nas medidas acima, mas anda num sentido só e não apaga a tela. O log
+`Touch contact` mostra essas trocas como `turns`. O resto do contato é
+ignorado: não clica nem reacende.
 
 | Perfil | Reduz brilho | Apaga |
 | --- | ---: | ---: |

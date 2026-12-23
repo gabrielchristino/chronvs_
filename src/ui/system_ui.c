@@ -1,5 +1,6 @@
 /* System layer above every app: the quick panel (top tray with the 2-3-2
- * circles: profile, ECO, power, phone, weather, brightness, Ajustes), the
+ * circles: profile, ECO, power, phone, weather, brightness, Ajustes, and the
+ * outer ring around them: flashlight above, Localizar celular below), the
  * watch-face gestures that open it or the launcher, and the display power
  * policy (active -> dimmed -> off after inactivity, brightness and ECO
  * saved in NVS, first touch on a dark screen only wakes it). Gesture and
@@ -138,11 +139,12 @@ static uint8_t selected_brightness = DEFAULT_BRIGHTNESS;
 static uint8_t selected_profile;
 static uint32_t settings_serial = 1; /* Grows on every change made on the watch. */
 static bool eco_enabled;
-/* Keep persisted IDs: 100% was already stored as 2. */
-enum { LIGHT_ECO, LIGHT_50, LIGHT_100, LIGHT_75, LIGHT_35, LIGHT_MODE_COUNT };
+/* Keep persisted IDs: 100% was already stored as 2; 10% (for a dark room)
+ * came last, on 23/12/2026. */
+enum { LIGHT_ECO, LIGHT_50, LIGHT_100, LIGHT_75, LIGHT_35, LIGHT_10, LIGHT_MODE_COUNT };
 static const uint8_t lighting_next_mode[LIGHT_MODE_COUNT] = {
-    [LIGHT_ECO] = LIGHT_50, [LIGHT_50] = LIGHT_75,
-    [LIGHT_75] = LIGHT_100, [LIGHT_100] = LIGHT_35, [LIGHT_35] = LIGHT_50,
+    [LIGHT_ECO] = LIGHT_50, [LIGHT_50] = LIGHT_75, [LIGHT_75] = LIGHT_100,
+    [LIGHT_100] = LIGHT_10, [LIGHT_10] = LIGHT_35, [LIGHT_35] = LIGHT_50,
 };
 static uint8_t lighting_mode = LIGHT_50;
 static bool lighting_mode_saved;
@@ -150,7 +152,7 @@ static bool lighting_mode_saved;
 static void select_lighting_mode(uint8_t mode) {
     lighting_mode = mode;
     eco_enabled = mode == LIGHT_ECO;
-    selected_brightness = (eco_enabled || mode == LIGHT_35) ? ECO_MAX_BRIGHTNESS :
+    selected_brightness = (eco_enabled || mode == LIGHT_35) ? ECO_MAX_BRIGHTNESS : mode == LIGHT_10 ? 10 :
                           mode == LIGHT_50 ? 50 : mode == LIGHT_75 ? 75 : 100;
 }
 static uint8_t output_brightness = UINT8_MAX;
@@ -179,6 +181,12 @@ static void mark_activity(void) {
     lv_disp_trig_activity(NULL);
 }
 
+/* Flashlight: a white screen at full backlight until a tap, or
+ * TORCH_MAX_MS, so a forgotten one does not drain the battery. */
+#define TORCH_MAX_MS (5 * 60 * 1000)
+static lv_obj_t *torch;
+static uint32_t torch_tick;
+
 static lv_obj_t *wake_guard;
 static void wake_guard_event(lv_event_t *event) {
     (void)event;
@@ -193,8 +201,42 @@ static void set_output_brightness(uint8_t brightness) {
 }
 
 static uint8_t active_output_brightness(void) {
+    if (torch) return 100;
     return eco_enabled && selected_brightness > ECO_MAX_BRIGHTNESS
                ? ECO_MAX_BRIGHTNESS : selected_brightness;
+}
+
+static void set_display_state(display_state_t state);
+
+static void torch_close(void) {
+    if (!torch) return;
+    lv_obj_del(torch);
+    torch = NULL;
+    mark_activity();
+    if (display_state == DISPLAY_ACTIVE) set_output_brightness(active_output_brightness());
+    ESP_LOGI(TAG, "Flashlight off");
+}
+
+static void torch_event(lv_event_t *event) {
+    if (lv_event_get_code(event) == LV_EVENT_CLICKED) torch_close();
+}
+
+static void torch_open(void) {
+    if (torch) return;
+    lv_indev_wait_release(lv_indev_get_act()); /* The opening tap does not close it. */
+    torch = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(torch);
+    lv_obj_set_size(torch, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(torch, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(torch, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(torch, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(torch, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(torch, torch_event, LV_EVENT_CLICKED, NULL);
+    torch_tick = lv_tick_get();
+    mark_activity();
+    set_display_state(DISPLAY_ACTIVE);
+    set_output_brightness(100);
+    ESP_LOGI(TAG, "Flashlight on");
 }
 
 static void set_display_state(display_state_t state) {
@@ -209,14 +251,16 @@ static void set_display_state(display_state_t state) {
         chronvs_watch_app_refresh();
     }
     else if (state == DISPLAY_DIMMED) {
-        const uint8_t dim_limit = eco_enabled ? ECO_DIM_BRIGHTNESS : DIM_BRIGHTNESS;
         const uint8_t active = active_output_brightness();
+        /* At 10% the usual dim level would be as bright: dim to the ECO one. */
+        const uint8_t dim_limit = eco_enabled || active <= DIM_BRIGHTNESS ? ECO_DIM_BRIGHTNESS : DIM_BRIGHTNESS;
         const uint8_t dimmed = active < dim_limit ? active : dim_limit;
         set_output_brightness(dimmed);
         lv_timer_set_period(clock_animation_timer, CLOCK_REDRAW_PERIOD_MS);
         lv_timer_pause(clock_animation_timer);
     }
     else { /* DISPLAY_OFF */
+        torch_close();
         if (!wake_guard) {
             wake_guard = lv_obj_create(lv_layer_top());
             lv_obj_remove_style_all(wake_guard);
@@ -379,7 +423,7 @@ static void profile_event(lv_event_t *event) {
 
 /* Light as the phone app shows it: 0 ECO, else the percentage. */
 static uint8_t light_percent(void) {
-    return lighting_mode == LIGHT_ECO ? 0 : lighting_mode == LIGHT_35 ? 35 :
+    return lighting_mode == LIGHT_ECO ? 0 : lighting_mode == LIGHT_10 ? 10 : lighting_mode == LIGHT_35 ? 35 :
            lighting_mode == LIGHT_50 ? 50 : lighting_mode == LIGHT_75 ? 75 : 100;
 }
 
@@ -392,7 +436,8 @@ uint32_t chronvs_system_ui_settings(uint8_t *light, uint8_t *power) {
 void chronvs_system_ui_apply_settings(int light, int power) {
     bool changed = false;
     if (light >= 0 && light != light_percent()) {
-        const uint8_t mode = light == 0 ? LIGHT_ECO : light == 35 ? LIGHT_35 : light == 50 ? LIGHT_50 :
+        const uint8_t mode = light == 0 ? LIGHT_ECO : light == 10 ? LIGHT_10 : light == 35 ? LIGHT_35 :
+                             light == 50 ? LIGHT_50 :
                              light == 75 ? LIGHT_75 : LIGHT_100;
         select_lighting_mode(mode);
         if (display_state == DISPLAY_ACTIVE) set_output_brightness(active_output_brightness());
@@ -457,6 +502,69 @@ static void power_event(lv_event_t *event) {
     if (lv_event_get_code(event) != LV_EVENT_CLICKED || menu_suppress_click ||
         wake_only_contact || display_state != DISPLAY_ACTIVE) return;
     chronvs_c3_power_menu_request();
+}
+
+static void torch_button_event(lv_event_t *event) {
+    if (lv_event_get_code(event) != LV_EVENT_CLICKED || menu_suppress_click ||
+        wake_only_contact || display_state != DISPLAY_ACTIVE) return;
+    animate_menu(false);
+    torch_open();
+}
+
+static void find_phone_event(lv_event_t *event) {
+    if (lv_event_get_code(event) != LV_EVENT_CLICKED || menu_suppress_click ||
+        wake_only_contact || display_state != DISPLAY_ACTIVE) return;
+    if (chronvs_app_open("find_phone")) animate_menu(false);
+}
+
+/* Outer-ring symbols, drawn: a flashlight with its beam, and a phone. */
+static void ring_symbol_draw(lv_event_t *event) {
+    lv_obj_t *symbol = lv_event_get_target(event);
+    lv_area_t b;
+    lv_obj_get_coords(symbol, &b);
+    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(event);
+    const lv_color_t color = lv_color_hex(COLOR_TEXT);
+    lv_draw_rect_dsc_t rect;
+    lv_draw_rect_dsc_init(&rect);
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.color = color;
+    line.width = CHRONVS_PX(3);
+    line.round_start = line.round_end = true;
+    if (lv_event_get_user_data(event)) { /* Phone: outline, speaker and button. */
+        rect.bg_opa = LV_OPA_TRANSP;
+        rect.border_color = color;
+        rect.border_width = CHRONVS_PX(3);
+        rect.radius = CHRONVS_PX(5);
+        lv_area_t body = {b.x1 + CHRONVS_PX(6), b.y1 + CHRONVS_PX(1), b.x2 - CHRONVS_PX(6), b.y2 - CHRONVS_PX(1)};
+        lv_draw_rect(ctx, &rect, &body);
+        const lv_coord_t cx = (b.x1 + b.x2) / 2;
+        line.width = CHRONVS_PX(2);
+        lv_point_t a = {cx - CHRONVS_PX(3), b.y1 + CHRONVS_PX(6)}, z = {cx + CHRONVS_PX(3), b.y1 + CHRONVS_PX(6)};
+        lv_draw_line(ctx, &line, &a, &z);
+        rect.bg_color = color;
+        rect.bg_opa = LV_OPA_COVER;
+        rect.border_width = 0;
+        rect.radius = LV_RADIUS_CIRCLE;
+        lv_area_t dot = {cx - CHRONVS_PX(2), b.y2 - CHRONVS_PX(8), cx + CHRONVS_PX(2), b.y2 - CHRONVS_PX(4)};
+        lv_draw_rect(ctx, &rect, &dot);
+        return;
+    }
+    /* Flashlight pointing up: handle, wider head, three rays. */
+    rect.bg_color = color;
+    rect.radius = CHRONVS_PX(2);
+    const lv_coord_t cx = (b.x1 + b.x2) / 2;
+    lv_area_t handle = {cx - CHRONVS_PX(4), b.y1 + CHRONVS_PX(17), cx + CHRONVS_PX(4), b.y2};
+    lv_draw_rect(ctx, &rect, &handle);
+    lv_area_t head = {cx - CHRONVS_PX(8), b.y1 + CHRONVS_PX(10), cx + CHRONVS_PX(8), b.y1 + CHRONVS_PX(16)};
+    lv_draw_rect(ctx, &rect, &head);
+    static const int8_t rays[3][4] = {{0, 6, 0, 1}, {-6, 7, -10, 3}, {6, 7, 10, 3}};
+    line.width = CHRONVS_PX(2);
+    for (unsigned i = 0; i < 3; ++i) {
+        lv_point_t p = {cx + CHRONVS_PX(rays[i][0]), b.y1 + CHRONVS_PX(rays[i][1])};
+        lv_point_t q = {cx + CHRONVS_PX(rays[i][2]), b.y1 + CHRONVS_PX(rays[i][3])};
+        lv_draw_line(ctx, &line, &p, &q);
+    }
 }
 
 static void settings_event(lv_event_t *event) {
@@ -733,6 +841,27 @@ static void create_quick_settings(void) {
     lv_obj_set_style_text_color(settings_glyph, lv_color_hex(COLOR_TEXT), 0);
     lv_obj_center(settings_glyph);
 
+    /* Outer ring of the honeycomb (control_style.h): flashlight above,
+     * Localizar celular below; the four side slots wait, outlined, for
+     * future shortcuts. */
+    static const uint8_t empty[] = {CHRONVS_UI_RING_UPPER_RIGHT, CHRONVS_UI_RING_LOWER_RIGHT,
+                                    CHRONVS_UI_RING_LOWER_LEFT, CHRONVS_UI_RING_UPPER_LEFT};
+    for (unsigned i = 0; i < sizeof(empty); ++i)
+        create_round_slot(settings_panel, chronvs_ui_hex_ring_offsets[empty[i]].x,
+                          chronvs_ui_hex_ring_offsets[empty[i]].y, false);
+    for (unsigned i = 0; i < 2; ++i) {
+        const lv_point_t at = chronvs_ui_hex_ring_offsets[i == 0 ? CHRONVS_UI_RING_TOP : CHRONVS_UI_RING_BOTTOM];
+        lv_obj_t *button = create_round_slot(settings_panel, at.x, at.y, true);
+        lv_obj_add_flag(button, LV_OBJ_FLAG_EVENT_BUBBLE);
+        lv_obj_add_event_cb(button, i == 0 ? torch_button_event : find_phone_event, LV_EVENT_CLICKED, NULL);
+        lv_obj_t *symbol = lv_obj_create(button);
+        lv_obj_remove_style_all(symbol);
+        lv_obj_set_size(symbol, CHRONVS_PX(30), CHRONVS_PX(30));
+        lv_obj_center(symbol);
+        lv_obj_clear_flag(symbol, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_event_cb(symbol, ring_symbol_draw, LV_EVENT_DRAW_MAIN, (void *)(uintptr_t)i);
+    }
+
     lv_obj_add_flag(settings_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -870,6 +999,11 @@ static void power_timer_event(lv_timer_t *timer) {
     if (display_state != DISPLAY_OFF && !lv_obj_has_flag(settings_panel,LV_OBJ_FLAG_HIDDEN)) {
         update_weather_cache();
         update_phone_circle();
+    }
+    if (torch) {
+        if (lv_tick_elaps(torch_tick) >= TORCH_MAX_MS) torch_close();
+        else mark_activity();
+        return;
     }
     if (menu_open || menu_dragging) return;
 

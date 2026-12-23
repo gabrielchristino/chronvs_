@@ -69,7 +69,7 @@ Preserve estes contratos, salvo pedido explícito do usuário:
   arrastar para cima abre a lista de apps.
 - Painel rápido: arrastar para cima fecha, inclusive a partir dos controles,
   consumindo o clique ao reconhecer o gesto. O círculo inferior esquerdo alterna
-  `35% → 50% → 75% → 100%`, desativando ECO. O círculo ECO: entrar fixa 35%;
+  `10% → 35% → 50% → 75% → 100%`, desativando ECO. O círculo ECO: entrar fixa 35%;
   sair mantém 35%, sem restaurar o brilho anterior.
 - Lista de apps: tocar abre um item; arrastar para baixo a partir dos 60 px
   superiores volta ao relógio após 120 px de movimento.

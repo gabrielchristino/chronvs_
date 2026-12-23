@@ -127,10 +127,17 @@ repouso e atualização valem para eles; veja
 ## Acessos rápidos
 
 ```text
-   perfil    ECO
- desligar celular clima
-   brilho  ajustes
+          lanterna
+ (   )  perfil    ECO   (   )
+   desligar celular clima
+ (   )  brilho  ajustes (   )
+          localizar
 ```
+
+A colmeia 2–3–2 ganhou em 23/12/2026 um anel de seis círculos em volta
+(`chronvs_ui_hex_ring_offsets`): lanterna em cima, Localizar celular
+embaixo e quatro laterais vazios, só com o contorno, reservados para
+atalhos futuros.
 
 - **Perfil** (superior esquerdo) alterna `15s`, `30s`, `ON` e `5s`.
 - **ECO** (superior direito) liga e desliga a economia: entrar fixa 35%;
@@ -145,14 +152,20 @@ repouso e atualização valem para eles; veja
 - **Clima** (à direita do celular), cheio como os demais, mostra o ícone e a
   temperatura do cache salvo; sem leitura, sol com nuvem e `--°`. Tocar abre
   o app.
-- **Brilho** (inferior esquerdo) alterna `35% → 50% → 75% → 100%` e
-  desativa ECO. Mostra um sol vetorial e o nível sem `%`.
+- **Brilho** (inferior esquerdo) alterna `10% → 35% → 50% → 75% → 100%` e
+  desativa ECO. Mostra um sol vetorial e o nível sem `%`. O 10% é para
+  quarto escuro; ao esmaecer, ele desce ao nível do ECO (5%).
 - **Ajustes** (inferior direito, engrenagem) abre o app Ajustes.
+- **Lanterna** (topo do anel) fecha o painel e acende a tela inteira em
+  branco com a luz de fundo em 100%, sem esmaecer nem apagar. Um toque
+  apaga a lanterna e volta ao brilho escolhido; sozinha, ela apaga após
+  5 min para não gastar a bateria.
+- **Localizar celular** (base do anel) abre o app.
 
 Os controles respondem ao soltar. Arrastar para cima a partir de qualquer um
 fecha o painel sem acioná-lo; segurar não repete. Modo de iluminação e
 perfil ficam na NVS (`light_mode`: 0 = ECO 35%, 1 = 50%, 2 = 100%, 3 = 75%,
-4 = 35% sem ECO).
+4 = 35% sem ECO, 5 = 10%).
 
 ## Energia
 

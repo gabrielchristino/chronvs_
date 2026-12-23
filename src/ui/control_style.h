@@ -16,6 +16,13 @@
 #define CHRONVS_UI_PAIR_WIDTH 120
 
 extern const lv_point_t chronvs_ui_hex_offsets[7];
+/* The ring around a centred 2-3-2 (offsets from its centre, 412 px
+ * reference): the six slots one step out that fit inside the round glass. */
+enum {
+    CHRONVS_UI_RING_TOP, CHRONVS_UI_RING_UPPER_RIGHT, CHRONVS_UI_RING_LOWER_RIGHT,
+    CHRONVS_UI_RING_BOTTOM, CHRONVS_UI_RING_LOWER_LEFT, CHRONVS_UI_RING_UPPER_LEFT,
+};
+extern const lv_point_t chronvs_ui_hex_ring_offsets[6];
 /* Apply to a new control BEFORE setting geometry; removes the theme defaults. */
 void chronvs_ui_style_control(lv_obj_t *button, bool outline);
 void chronvs_ui_style_arc(lv_obj_t *arc);

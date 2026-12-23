@@ -4,6 +4,10 @@ const lv_point_t chronvs_ui_hex_offsets[7] = {
     {-43, 0}, {43, 0}, {-86, 72}, {0, 72}, {86, 72}, {-43, 144}, {43, 144},
 };
 
+const lv_point_t chronvs_ui_hex_ring_offsets[6] = {
+    {0, -144}, {129, -72}, {129, 72}, {0, 144}, {-129, 72}, {-129, -72},
+};
+
 void chronvs_ui_style_arc(lv_obj_t *arc) {
     lv_obj_set_style_arc_color(arc, lv_color_hex(CHRONVS_UI_SURFACE), LV_PART_MAIN);
     lv_obj_set_style_arc_width(arc, CHRONVS_PX(14), LV_PART_MAIN);

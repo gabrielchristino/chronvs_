@@ -141,6 +141,15 @@ painel de emojis dentro da página de quem chama. Há um compositor por vez,
 e o rascunho fica nele entre telas. `chronvs_notification_view_compose()`
 o expõe como editor independente (título, texto inicial, limite e `done()`).
 
+O teclado do Notas é um único objeto que desenha as 20 teclas e acha a tecla
+sob o dedo (`keys[]` em `apps/Notas_app.c`), com a mesma aparência dos
+controles compartilhados. Em 23/12/2026 os 20 botões com 33 rótulos levavam
+o pico do LVGL a 43,8 KB dos 48 KB ao digitar uma nota. No PC, o editor
+caiu de 78,8 KB para 60,2 KB de heap (64 bits). Arrastar mais de 10 px a
+partir de uma tecla não a aciona, e o apagar repete ao segurar.
+`CHRONVS_MEM_PROBE=1` no renderizador (`tests/ui_render`) mede o heap ao
+abrir e digitar uma nota.
+
 O editor aceita Latin-1 e os blocos U+2000–U+2FFF e U+1F000–U+1FFFF,
 contando cada emoji como um caractere. `chronvs_Notas_font` (suplemento de
 acentos de 12 px em `c3/Notas_glyphs.inc`) recorre a `chronvs_emoji_font`,

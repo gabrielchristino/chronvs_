@@ -6,6 +6,7 @@
  * with no phone. Run with tests/run_ui_render.ps1. */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "lvgl.h"
@@ -243,6 +244,31 @@ int main(int argc, char **argv) {
         chronvs_watch_app_refresh();
         run(300);
         save(faces[i].file);
+    }
+    if (getenv("CHRONVS_MEM_PROBE")) {
+        /* LVGL heap while typing a note (64-bit here: compare steps, not totals). */
+        lv_mem_monitor_t mon;
+        chronvs_app_open("watch");
+        run(300);
+        lv_mem_monitor(&mon);
+        printf("probe watch: used %u max %u\n", (unsigned)(mon.total_size - mon.free_size), (unsigned)mon.max_used);
+        chronvs_app_open("Notas");
+        run(300);
+        lv_mem_monitor(&mon);
+        printf("probe list: used %u max %u\n", (unsigned)(mon.total_size - mon.free_size), (unsigned)mon.max_used);
+        drag(110, 112, 110, 112, 1);
+        run(300);
+        lv_mem_monitor(&mon);
+        printf("probe editor: used %u max %u\n", (unsigned)(mon.total_size - mon.free_size), (unsigned)mon.max_used);
+        save("Notas_editor");
+        static const int keys[][2] = {{44, 132}, {74, 132}, {104, 132}, {134, 132}, {44, 160}, {74, 160}};
+        for (int i = 0; i < 30; ++i) {
+            drag(keys[i % 6][0], keys[i % 6][1], keys[i % 6][0], keys[i % 6][1], 1);
+            run(900);
+            lv_mem_monitor(&mon);
+            printf("probe key %d: used %u max %u\n", i, (unsigned)(mon.total_size - mon.free_size), (unsigned)mon.max_used);
+        }
+        save("Notas_typed");
     }
     icon_sheet();
     return 0;

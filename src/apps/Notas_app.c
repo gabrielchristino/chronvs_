@@ -14,7 +14,7 @@
 #include "ui/arc_list.h"
 
 static chronvs_arc_list_t notes_list;
-static lv_obj_t *root, *page, *textarea, *status, *keyboard, *shift_key, *dialog;
+static lv_obj_t *root, *page, *textarea, *status, *keyboard, *dialog;
 static lv_timer_t *refresh;
 static Notas_editor_t *const editor = &Notas_shared_editor;
 static int slot = -1;
@@ -31,6 +31,8 @@ static void update_editor(bool text_changed);
 static void back(void);
 static chronvs_ui_app_input_t input_state = {.back = back};
 static void update_keys(void);
+static void keyboard_event(lv_event_t *event);
+static int pressed_key = -1, held_key = -1;
 static bool save_note(void);
 
 /* The editor is shared with Lembretes and the reply keyboard, which can open
@@ -106,7 +108,7 @@ static lv_obj_t *button(lv_obj_t *parent, const char *text, int x, int y, int w,
 }
 static void new_page(void) {
     if (page) lv_obj_del(page);
-    textarea = status = keyboard = shift_key = dialog = NULL;
+    textarea = status = keyboard = dialog = NULL;
     page = lv_obj_create(root); lv_obj_remove_style_all(page);
     lv_obj_set_size(page, CHRONVS_SCREEN_SIZE, CHRONVS_SCREEN_SIZE);
     lv_obj_clear_flag(page, LV_OBJ_FLAG_SCROLLABLE);
@@ -193,8 +195,6 @@ static void update_editor(bool text_changed) {
     snprintf(message, sizeof(message), "%s  %u/%u", save_error ? "Falha ao salvar" :
              dirty ? "Salvando" : "Salvo", Notas_text_length(editor->text), Notas_MAX_CHARS);
     lv_label_set_text(status, message);
-    if (editor->shift || (editor->pending_key >= 0 && editor->pending_shift)) lv_obj_add_state(shift_key, LV_STATE_CHECKED);
-    else lv_obj_clear_state(shift_key, LV_STATE_CHECKED);
     update_keys();
     lv_obj_invalidate(lv_textarea_get_label(textarea));
     cursor_visible = true; blink_at = lv_tick_get();
@@ -203,10 +203,7 @@ static void update_editor(bool text_changed) {
 static void changed(void) {
     dirty = true; save_error = false; changed_at = lv_tick_get(); update_editor(true);
 }
-static void key_event(lv_event_t *event) {
-    unsigned key = (unsigned)(uintptr_t)lv_event_get_user_data(event);
-    lv_event_code_t code = lv_event_get_code(event);
-    if (code != LV_EVENT_SHORT_CLICKED) return;
+static void press_key(unsigned key) {
     own_editor();
     if (symbols && key < Notas_LETTER_KEYS) key += Notas_SYMBOL_FIRST;
     if (Notas_editor_key(editor, key, lv_tick_get())) changed();
@@ -232,10 +229,7 @@ static void text_event(lv_event_t *event) {
         }
     }
 }
-static void toolbar_event(lv_event_t *event) {
-    lv_event_code_t code = lv_event_get_code(event);
-    int action = (int)(intptr_t)lv_event_get_user_data(event);
-    if (code != LV_EVENT_SHORT_CLICKED && !(action == 0 && code == LV_EVENT_LONG_PRESSED_REPEAT)) return;
+static void toolbar_action(int action) {
     own_editor();
     if (action == 0) { if (Notas_editor_backspace(editor)) changed(); }
     else if (action == 1) { if (Notas_editor_insert(editor, "\n")) changed(); }
@@ -251,6 +245,131 @@ static void toolbar_event(lv_event_t *event) {
         if (Notas_editor_insert(editor, " ")) changed();
     } else if (action == 5) {
         Notas_editor_confirm(editor); symbols = !symbols; update_editor(false);
+    }
+}
+static void toolbar_event(lv_event_t *event) {
+    if (lv_event_get_code(event) != LV_EVENT_SHORT_CLICKED) return;
+    toolbar_action((int)(intptr_t)lv_event_get_user_data(event));
+}
+
+/* The keyboard is one object that draws its 20 keys and finds the one under
+ * the finger: 20 styled buttons with 33 labels cost about 10 KB of the 48 KB
+ * LVGL heap (23/12/2026), as the reply keyboard's emoji grid showed before.
+ * Keys keep the shared control look (filled or outlined circles, accent
+ * when checked). Positions in the 412 px reference, from the keyboard's corner. */
+enum { KEY_COUNT = 20, KEY_SIZE = 44, KEY_SLOP = 10 };
+typedef struct { int16_t x, y; int8_t letter, action; bool outline; } notas_key_t;
+static const notas_key_t keys[KEY_COUNT] = {
+    {0, 0, 0, -1, false}, {52, 0, 1, -1, false}, {104, 0, 2, -1, false}, {156, 0, 3, -1, false},
+    {208, 0, 4, -1, false}, {260, 0, 5, -1, false}, {0, 48, 6, -1, false}, {52, 48, 7, -1, false},
+    {104, 48, 8, -1, false}, {156, 48, 9, -1, false}, {208, 48, 10, -1, false}, {260, 48, 11, -1, false},
+    {26, 96, 12, -1, false}, {78, 96, -1, 3, true}, {130, 96, 13, -1, false}, {182, 96, 14, -1, false},
+    {234, 96, -1, 0, true}, {78, 144, -1, 4, true}, {130, 144, -1, 1, true}, {182, 144, -1, 5, true},
+};
+static lv_point_t key_start;
+
+static int key_at(const lv_point_t *point) {
+    lv_area_t area; lv_obj_get_coords(keyboard, &area);
+    for (int i = 0; i < KEY_COUNT; ++i) {
+        const lv_coord_t x = area.x1 + CHRONVS_PX(keys[i].x), y = area.y1 + CHRONVS_PX(keys[i].y);
+        if (point->x >= x && point->x < x + CHRONVS_PX(KEY_SIZE) && point->y >= y && point->y < y + CHRONVS_PX(KEY_SIZE))
+            return i;
+    }
+    return -1;
+}
+
+static void key_label(lv_draw_ctx_t *ctx, const lv_area_t *box, const char *text, const lv_font_t *font,
+                      lv_color_t color, lv_coord_t dy, bool top) {
+    lv_draw_label_dsc_t label;
+    lv_draw_label_dsc_init(&label);
+    label.font = font;
+    label.color = color;
+    label.align = LV_TEXT_ALIGN_CENTER;
+    const lv_coord_t height = lv_font_get_line_height(font);
+    lv_area_t area = {box->x1, 0, box->x2, 0};
+    area.y1 = top ? box->y1 + dy : (box->y1 + box->y2 + 1 - height) / 2 + dy;
+    area.y2 = area.y1 + height;
+    lv_draw_label(ctx, &label, &area, text, NULL);
+}
+
+static void draw_keyboard(lv_event_t *event) {
+    static const char *letters[13] = {"ab", "cd", "ef", "gh", "ij", "kl", "mn", "op", "qr", "st", "uv", "wx", "yz"};
+    static const char *upper[13] = {"AB", "CD", "EF", "GH", "IJ", "KL", "MN", "OP", "QR", "ST", "UV", "WX", "YZ"};
+    static const char *marks[13] = {".,", "?!", ":;", "\"'", "()", "[]", "{}", "<>", "+-=", "*/\\", "_@", "#$%", "&|~^`"};
+    static const char *const toolbar[6] = {LV_SYMBOL_BACKSPACE, LV_SYMBOL_NEW_LINE, "", LV_SYMBOL_UP, "_", ""};
+    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(event);
+    lv_area_t area; lv_obj_get_coords(keyboard, &area);
+    const bool shifted = editor->shift || (editor->pending_key >= 0 && editor->pending_shift);
+    for (int i = 0; i < KEY_COUNT; ++i) {
+        const notas_key_t *k = &keys[i];
+        lv_area_t box = {area.x1 + CHRONVS_PX(k->x), area.y1 + CHRONVS_PX(k->y), 0, 0};
+        box.x2 = box.x1 + CHRONVS_PX(KEY_SIZE) - 1;
+        box.y2 = box.y1 + CHRONVS_PX(KEY_SIZE) - 1;
+        lv_area_t visible;
+        if (!_lv_area_intersect(&visible, &box, ctx->clip_area)) continue;
+        const bool checked = k->action == 3 && shifted, pressed = i == pressed_key;
+        lv_draw_rect_dsc_t rect;
+        lv_draw_rect_dsc_init(&rect);
+        rect.radius = LV_RADIUS_CIRCLE;
+        rect.bg_color = lv_color_hex(checked ? (pressed ? 0xD9A442 : CHRONVS_UI_ACCENT)
+                                     : pressed ? CHRONVS_UI_SURFACE_PRESSED
+                                     : k->outline ? CHRONVS_UI_PANEL : CHRONVS_UI_SURFACE);
+        rect.border_width = k->outline ? 1 : 0;
+        rect.border_color = lv_color_hex(checked ? CHRONVS_UI_ACCENT : CHRONVS_UI_OUTLINE);
+        lv_draw_rect(ctx, &rect, &box);
+        const lv_color_t ink = lv_color_hex(checked ? CHRONVS_UI_PANEL : CHRONVS_UI_TEXT);
+        if (k->letter >= 0 && k->letter < Notas_LETTER_KEYS) {
+            const int n = k->letter;
+            const bool digits = !symbols && n >= 3; /* Multi-tap keys carry their number below. */
+            key_label(ctx, &box, symbols ? marks[n] : shifted ? upper[n] : letters[n],
+                      symbols ? CHRONVS_FONT_12 : CHRONVS_FONT_18, ink, digits ? CHRONVS_PX(3) : 0, digits);
+            if (digits) {
+                const char number[2] = {n == 12 ? '0' : (char)('1' + n - 3), 0};
+                const lv_coord_t h = lv_font_get_line_height(CHRONVS_FONT_12);
+                key_label(ctx, &box, number, CHRONVS_FONT_12, ink, CHRONVS_PX(KEY_SIZE) - h - CHRONVS_PX(3), true);
+            }
+        } else if (k->letter >= 0) {
+            key_label(ctx, &box, k->letter == 13 ? ".,?!" : "@#&", CHRONVS_FONT_14, ink, 0, false);
+        } else if (k->action == 5) {
+            key_label(ctx, &box, symbols ? "abc" : "#+=", CHRONVS_FONT_14, ink, 0, false);
+        } else {
+            key_label(ctx, &box, toolbar[k->action], CHRONVS_UI_CONTROL_FONT, ink, 0, false);
+        }
+    }
+}
+
+static void act(int index) {
+    if (index < 0) return;
+    if (keys[index].letter >= 0) press_key((unsigned)keys[index].letter);
+    else toolbar_action(keys[index].action);
+}
+
+static void keyboard_event(lv_event_t *event) {
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code == LV_EVENT_DRAW_MAIN) { draw_keyboard(event); return; }
+    lv_indev_t *input = lv_indev_get_act();
+    lv_point_t point = {0, 0};
+    if (input) lv_indev_get_point(input, &point);
+    if (code == LV_EVENT_PRESSED) {
+        held_key = pressed_key = key_at(&point);
+        key_start = point;
+        lv_obj_invalidate(keyboard);
+    } else if (code == LV_EVENT_PRESSING && held_key >= 0) {
+        /* A drag (the back gesture, a scroll) is no key press. */
+        if (abs(point.x - key_start.x) > CHRONVS_PX(KEY_SLOP) || abs(point.y - key_start.y) > CHRONVS_PX(KEY_SLOP)) {
+            held_key = pressed_key = -1;
+            lv_obj_invalidate(keyboard);
+        }
+    } else if (code == LV_EVENT_LONG_PRESSED_REPEAT) {
+        if (held_key >= 0 && keys[held_key].action == 0) toolbar_action(0); /* Backspace repeats. */
+    } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        pressed_key = -1;
+        lv_obj_invalidate(keyboard);
+        if (code == LV_EVENT_PRESS_LOST) held_key = -1;
+    } else if (code == LV_EVENT_SHORT_CLICKED) {
+        const int index = held_key;
+        held_key = -1;
+        act(index);
     }
 }
 static void delete_event(lv_event_t *event) {
@@ -309,50 +428,14 @@ static void open_editor(int index) {
     keyboard = lv_obj_create(page); lv_obj_remove_style_all(keyboard);
     lv_obj_set_pos(keyboard, CHRONVS_PX(54), CHRONVS_PX(204)); lv_obj_set_size(keyboard, CHRONVS_PX(304), CHRONVS_PX(188));
     lv_obj_clear_flag(keyboard, LV_OBJ_FLAG_SCROLLABLE);
-    for (unsigned i = 0; i < Notas_LETTER_KEYS; ++i) {
-        int row = i / 6;
-        int column = i % 6;
-        lv_obj_t *key = button(keyboard, "", (row == 2 ? 26 : 0)+column*52, row*48,
-                               44, 44, key_event, i, false);
-        lv_obj_t *caption = lv_obj_get_child(key, 0);
-        lv_obj_set_style_text_font(caption, CHRONVS_FONT_18, 0);
-        lv_obj_t *sub = lv_label_create(key);
-        lv_obj_set_style_text_font(sub, CHRONVS_FONT_12, 0);
-        lv_label_set_text(sub, "");
-    }
-    shift_key = button(keyboard, LV_SYMBOL_UP, 78, 96, 44, 44, toolbar_event, 3, true);
-    lv_obj_t *punctuation = button(keyboard, ".,?!", 130, 96, 44, 44, key_event, 13, false);
-    lv_obj_set_style_text_font(punctuation, CHRONVS_FONT_14, 0);
-    lv_obj_t *social = button(keyboard, "@#&", 182, 96, 44, 44, key_event, 14, false);
-    lv_obj_set_style_text_font(social, CHRONVS_FONT_14, 0);
-    button(keyboard, LV_SYMBOL_BACKSPACE, 234, 96, 44, 44, toolbar_event, 0, true);
-    button(keyboard, "_", 78, 144, 44, 44, toolbar_event, 4, true);
-    button(keyboard, LV_SYMBOL_NEW_LINE, 130, 144, 44, 44, toolbar_event, 1, true);
-    lv_obj_t *mode = button(keyboard, "#+=", 182, 144, 44, 44, toolbar_event, 5, true);
-    lv_obj_set_style_text_font(mode, CHRONVS_FONT_14, 0);
+    lv_obj_add_flag(keyboard, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(keyboard, keyboard_event, LV_EVENT_ALL, NULL);
+    pressed_key = -1;
     update_editor(true);
     chronvs_ui_app_input_bind(page, &input_state);
 }
 static void update_keys(void) {
-    static const char *letters[13] = {"ab", "cd", "ef", "gh", "ij", "kl", "mn", "op", "qr", "st", "uv", "wx", "yz"};
-    static const char *upper[13] = {"AB", "CD", "EF", "GH", "IJ", "KL", "MN", "OP", "QR", "ST", "UV", "WX", "YZ"};
-    static const char *marks[13] = {".,", "?!", ":;", "\"'", "()", "[]", "{}", "<>", "+-=", "*/\\", "_@", "#$%", "&|~^`"};
-    bool shifted = editor->shift || (editor->pending_key >= 0 && editor->pending_shift);
-    for (unsigned i = 0; i < Notas_LETTER_KEYS; ++i) {
-        lv_obj_t *key = lv_obj_get_child(keyboard, i);
-        lv_obj_t *caption = lv_obj_get_child(key, 0), *sub = lv_obj_get_child(key, 1);
-        const char *text = symbols ? marks[i] : shifted ? upper[i] : letters[i];
-        if (strcmp(lv_label_get_text(caption), text)) lv_label_set_text(caption, text);
-        lv_obj_set_style_text_font(caption, symbols ? CHRONVS_FONT_12 : CHRONVS_FONT_18, 0);
-        lv_obj_align(caption, !symbols && i >= 3 ? LV_ALIGN_TOP_MID : LV_ALIGN_CENTER, 0, CHRONVS_PX(!symbols && i >= 3 ? 3 : 0));
-        char number[2] = {i == 12 ? '0' : (char)('1'+(int)i-3), 0};
-        const char *digit = !symbols && i >= 3 ? number : "";
-        if (strcmp(lv_label_get_text(sub), digit)) lv_label_set_text(sub, digit);
-        lv_obj_align(sub, LV_ALIGN_BOTTOM_MID, 0, CHRONVS_PX(-3));
-    }
-    lv_obj_t *mode = lv_obj_get_child(lv_obj_get_child(keyboard, 19), 0);
-    const char *mode_text = symbols ? "abc" : "#+=";
-    if (strcmp(lv_label_get_text(mode), mode_text)) lv_label_set_text(mode, mode_text);
+    if (keyboard) lv_obj_invalidate(keyboard);
 }
 static void poll(lv_timer_t *timer) {
     (void)timer;

@@ -1,46 +1,55 @@
 #include "c3/touch_palm.h"
 
-static void track_turns(chronvs_palm_t *palm, unsigned y) {
-    if (!palm->direction) {
-        const int moved = (int)y - palm->turn_y;
-        if (moved >= CHRONVS_PALM_TURN_PX || -moved >= CHRONVS_PALM_TURN_PX) {
-            palm->direction = moved > 0 ? 1 : -1;
-            palm->turn_y = (uint16_t)y;
-        }
-    } else if (palm->direction > 0 ? y > palm->turn_y : y < palm->turn_y) {
-        palm->turn_y = (uint16_t)y;
-    } else if ((palm->direction > 0 ? palm->turn_y - y : y - palm->turn_y) >= CHRONVS_PALM_TURN_PX) {
-        palm->direction = (int8_t)-palm->direction;
-        palm->turn_y = (uint16_t)y;
-        if (palm->turns < UINT8_MAX) ++palm->turns;
-    }
+#include <stdlib.h>
+
+static unsigned spread(const chronvs_touch_off_t *t) {
+    if (t->max_x < t->min_x) return 0; /* No valid sample. */
+    const unsigned sx = t->max_x - t->min_x, sy = t->max_y - t->min_y;
+    return sx > sy ? sx : sy;
 }
 
-bool chronvs_palm_update(chronvs_palm_t *palm, bool contact, bool valid, uint8_t gesture,
-                         unsigned x, unsigned y, uint32_t now_ms) {
-    if (!contact) {
-        palm->active = false;
-        return false;
+/* A contact ended: a short, still one is a tap, and a second tap close in
+ * time and place is a double tap. */
+static chronvs_touch_gesture_t released(chronvs_touch_off_t *t, uint32_t now_ms) {
+    t->active = false;
+    if (t->held || t->max_x < t->min_x || now_ms - t->started_ms > CHRONVS_TAP_MAX_MS ||
+        spread(t) > CHRONVS_TAP_MAX_MOVE) {
+        t->tap_armed = false;
+        return CHRONVS_TOUCH_NONE;
     }
-    if (!palm->active) {
-        *palm = (chronvs_palm_t){.active = true, .started_ms = now_ms,
-                                 .min_x = UINT16_MAX, .min_y = UINT16_MAX};
+    const uint16_t x = (uint16_t)((t->min_x + t->max_x) / 2), y = (uint16_t)((t->min_y + t->max_y) / 2);
+    if (t->tap_armed && now_ms - t->tap_ms <= CHRONVS_DOUBLE_TAP_MS &&
+        abs((int)x - t->tap_x) <= CHRONVS_DOUBLE_TAP_PX && abs((int)y - t->tap_y) <= CHRONVS_DOUBLE_TAP_PX) {
+        t->tap_armed = false;
+        return CHRONVS_TOUCH_DOUBLE_TAP;
     }
-    if (gesture == CHRONVS_PALM_LONG_PRESS) palm->long_press = true;
-    if (valid) {
-        if (palm->max_x < palm->min_x) palm->turn_y = (uint16_t)y; /* First valid sample. */
-        else track_turns(palm, y);
-        if (x < palm->min_x) palm->min_x = (uint16_t)x;
-        if (x > palm->max_x) palm->max_x = (uint16_t)x;
-        if (y < palm->min_y) palm->min_y = (uint16_t)y;
-        if (y > palm->max_y) palm->max_y = (uint16_t)y;
-    }
-    if (palm->detected || palm->max_x < palm->min_x ||
-        now_ms - palm->started_ms < CHRONVS_PALM_MIN_MS)
-        return false;
-    const unsigned sx = palm->max_x - palm->min_x, sy = palm->max_y - palm->min_y;
-    const unsigned still = sx < sy ? sx : sy, wobble = sx < sy ? sy : sx;
-    palm->detected = still <= CHRONVS_PALM_MAX_STILL && wobble >= CHRONVS_PALM_MIN_WOBBLE &&
-                     wobble <= CHRONVS_PALM_MAX_WOBBLE;
-    return palm->detected;
+    t->tap_armed = true;
+    t->tap_ms = now_ms;
+    t->tap_x = x;
+    t->tap_y = y;
+    return CHRONVS_TOUCH_NONE;
 }
+
+chronvs_touch_gesture_t chronvs_touch_off_update(chronvs_touch_off_t *t, bool contact, bool valid,
+                                                 unsigned x, unsigned y, uint32_t now_ms) {
+    if (!contact) return t->active ? released(t, now_ms) : CHRONVS_TOUCH_NONE;
+    if (!t->active) {
+        t->active = true;
+        t->held = false;
+        t->started_ms = now_ms;
+        t->min_x = t->min_y = UINT16_MAX;
+        t->max_x = t->max_y = 0;
+    }
+    if (valid) {
+        if (x < t->min_x) t->min_x = (uint16_t)x;
+        if (x > t->max_x) t->max_x = (uint16_t)x;
+        if (y < t->min_y) t->min_y = (uint16_t)y;
+        if (y > t->max_y) t->max_y = (uint16_t)y;
+    }
+    if (t->held || now_ms - t->started_ms < CHRONVS_HOLD_OFF_MS || spread(t) > CHRONVS_HOLD_MAX_MOVE)
+        return CHRONVS_TOUCH_NONE;
+    t->held = true;
+    return CHRONVS_TOUCH_HOLD;
+}
+
+void chronvs_touch_off_disarm(chronvs_touch_off_t *t) { t->tap_armed = false; }

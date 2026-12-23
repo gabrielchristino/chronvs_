@@ -54,6 +54,9 @@ analógico original ([interface](interface.md#mostrador)).
 | `hands` | ponteiros de hora e minuto juntos, `tamanho` = minuto | cor do ponteiro de segundos (opcional) |
 | `hhand`, `mhand`, `shand` | um ponteiro só (hora, minutos ou segundos), com cor, comprimento e centro próprios | espessura (padrão 10, 6 e 2) |
 
+- Números usam algarismos tabulares: cada dígito ocupa a largura do mais
+  largo, então "10" tem a largura de "11" e não invade o vizinho. `:`, `-`
+  e `°` mantêm a própria largura. A prévia do app faz o mesmo (`tnum`).
 - Os tamanhos 4 e 5 (60 e 80 px) só têm números, `:`, `-` e `°`; textos com
   letras nesses tamanhos usam 28 px. As fontes vêm de
   `scripts/generate_face_font.ps1`.

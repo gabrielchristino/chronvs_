@@ -156,18 +156,15 @@ perfil ficam na NVS (`light_mode`: 0 = ECO 35%, 1 = 50%, 2 = 100%, 3 = 75%,
 
 ## Energia
 
-**Palma sobre a tela** apaga o display na hora, só no mostrador (exceto
-com o painel rápido aberto). O CST816D não informa a palma: ela aparece
-como um contato de mais de 600 ms, parado num eixo (até 10 px) e oscilando
-15–45 px no outro, em qualquer dos dois eixos (y em 22/12/2026, x em
-23/12/2026). Um dedo parado mede 0 × 0 e não apaga; o chip às vezes chama
-palma e dedo de pressão longa, então esse gesto não decide
-(`c3/touch_palm.c`). Um arraste lento de uns 30 px tem a mesma assinatura,
-e as trocas de direção do ponto não os separam (palmas de 23/12/2026
-tiveram 0–1; o log `Touch contact` as mostra como `turns`). Por isso a
-palma vale só no mostrador, onde os gestos são puxões rápidos; nos apps,
-um arraste lento rola listas e nunca apaga a tela. O resto do contato é
-ignorado: não clica nem reacende.
+**Apagar a tela no mostrador:** segurar o vidro por 3 s (com o dedo ou a
+palma, movendo no máximo 45 px) ou um toque duplo (dois toques de até
+300 ms, a até 400 ms e 40 px um do outro) apagam o display na hora
+(`c3/touch_palm.c`). Até os 3 s, segurar mostra os segundos como de
+costume. O toque que acende a tela não conta como primeiro toque de um
+duplo, e o resto de um contato segurado é ignorado: não clica nem reacende.
+Em 22–23/12/2026 tentamos reconhecer a palma, mas o CST816D só informa um
+ponto, sem a área do contato: a mesma palma apareceu oscilando em y, em x
+ou parada como um dedo. Segurar cobre os dois casos.
 
 | Perfil | Reduz brilho | Apaga |
 | --- | ---: | ---: |

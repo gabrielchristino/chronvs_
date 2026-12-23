@@ -175,9 +175,9 @@ static void init_touch(void) {
 }
 
 #if CHRONVS_TOUCH_DIAG
-/* One line per contact, to learn what the CST816D reports for a palm over the
- * display (no coordinates kept beyond the spread). */
-static void touch_diag(const uint8_t *raw, unsigned x, unsigned y, bool pressed, unsigned turns) {
+/* One line per contact, to learn what the CST816D reports (no coordinates
+ * kept beyond the spread). */
+static void touch_diag(const uint8_t *raw, unsigned x, unsigned y, bool pressed) {
     static bool active;
     static unsigned samples, max_fingers, min_x, max_x, min_y, max_y, events, gestures, invalid;
     static TickType_t started;
@@ -203,20 +203,20 @@ static void touch_diag(const uint8_t *raw, unsigned x, unsigned y, bool pressed,
     }
     active = false;
     ESP_LOGI(TAG, "Touch contact: %u ms, %u samples, fingers<=%u, events 0x%x, gestures 0x%x, "
-             "invalid %u, spread %d x %d, turns %u", (unsigned)pdTICKS_TO_MS(xTaskGetTickCount() - started),
+             "invalid %u, spread %d x %d", (unsigned)pdTICKS_TO_MS(xTaskGetTickCount() - started),
              samples, max_fingers, events, gestures, invalid,
-             max_x >= min_x ? (int)(max_x - min_x) : -1, max_y >= min_y ? (int)(max_y - min_y) : -1, turns);
+             max_x >= min_x ? (int)(max_x - min_x) : -1, max_y >= min_y ? (int)(max_y - min_y) : -1);
 }
 #else
-#define touch_diag(raw, x, y, pressed, turns) ((void)0)
+#define touch_diag(raw, x, y, pressed) ((void)0)
 #endif
 
 static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
     (void)driver;
     static lv_point_t point;
-    static bool pressed, wake_contact, palm_contact;
+    static bool pressed, wake_contact, off_contact;
     static TickType_t last_valid;
-    static chronvs_palm_t palm;
+    static chronvs_touch_off_t touch_off;
     if (touch_pending || pressed || !gpio_get_level(TOUCH_IRQ)) {
         touch_pending = false;
         /* gesture, fingers, x high (event in bits 6-7), x low, y high, y low */
@@ -227,18 +227,20 @@ static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
             const unsigned y = ((packet[3] & 0x0f) << 8) | packet[4];
             pressed = packet[0] != 0 && (packet[1] >> 6) != 1 &&
                       x < CHRONVS_SCREEN_SIZE && y < CHRONVS_SCREEN_SIZE;
-            touch_diag(raw, x, y, pressed, palm.turns); /* The ended contact's turns. */
-            /* A palm over the watch face turns the display off at once; the
-             * rest of that contact is ignored, so it neither clicks nor wakes
-             * it again. Elsewhere a slow scroll looks the same (touch_palm.h). */
+            touch_diag(raw, x, y, pressed);
+            /* On the watch face, holding the glass 3 s (a finger or a palm) or
+             * a double tap turns the display off; the rest of a held contact
+             * is ignored, so it neither clicks nor wakes it again. */
+            const chronvs_touch_gesture_t gesture = chronvs_touch_off_update(
+                &touch_off, packet[0] != 0, pressed, x, y, pdTICKS_TO_MS(xTaskGetTickCount()));
             const char *active = chronvs_app_active_id();
-            if (chronvs_palm_update(&palm, packet[0] != 0, pressed, raw[0], x, y,
-                                    pdTICKS_TO_MS(xTaskGetTickCount())) &&
-                active && !strcmp(active, "watch")) {
-                palm_contact = true;
+            if (gesture != CHRONVS_TOUCH_NONE && active && !strcmp(active, "watch") &&
+                chronvs_system_ui_display_is_active()) {
+                if (gesture == CHRONVS_TOUCH_HOLD) off_contact = true;
                 lv_indev_reset(touch_device, NULL);
                 chronvs_system_ui_display_sleep();
-                ESP_LOGI(TAG, "Palm over the display: display off");
+                ESP_LOGI(TAG, "%s on the watch face: display off",
+                         gesture == CHRONVS_TOUCH_HOLD ? "Hold" : "Double tap");
             }
             /* CST816 axes match the old orientation; undo the clockwise turn. */
             if (pressed) point = (lv_point_t){y, CHRONVS_SCREEN_SIZE - 1 - x};
@@ -249,15 +251,18 @@ static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
             }
         } else if (xTaskGetTickCount() - last_valid >= pdMS_TO_TICKS(100)) {
             pressed = false;
+            /* No release packet: end the contact here, so the next one starts fresh. */
+            chronvs_touch_off_update(&touch_off, false, false, 0, 0, pdTICKS_TO_MS(xTaskGetTickCount()));
         }
     }
-    if (!pressed) wake_contact = palm_contact = false;
-    else if (!palm_contact && !chronvs_system_ui_display_is_active()) {
+    if (!pressed) wake_contact = off_contact = false;
+    else if (!off_contact && !chronvs_system_ui_display_is_active()) {
         wake_contact = true;
+        chronvs_touch_off_disarm(&touch_off); /* The waking tap is not a first tap. */
         chronvs_system_ui_notify_activity();
     }
     data->point = point;
-    data->state = pressed && !wake_contact && !palm_contact ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    data->state = pressed && !wake_contact && !off_contact ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 void chronvs_c3_board_init(void) {

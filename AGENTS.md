@@ -126,7 +126,8 @@ Não os altere sem um teste isolado no relógio:
   LVGL a cada amostra do touch.
 - O mostrador fica estático em repouso e atualiza ao acordar ou voltar.
   Pressionar por 600 ms inicia atualizações uma vez por segundo até soltar
-  ou mover mais de 12 px em qualquer eixo. Com a tela apagada, não renderize.
+  ou mover mais de 12 px em qualquer eixo; segurar 3 s ou um toque duplo
+  apagam a tela (pedido de 23/12/2026). Com a tela apagada, não renderize.
 
 ### Memória
 

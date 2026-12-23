@@ -3,6 +3,7 @@
  * callback; the ring comes from a prerendered image and only the visible
  * clip is redrawn. Static at rest: refreshed on wake, on return and once a
  * second while a 600 ms hold lasts (see docs/interface.md). */
+#include <string.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -544,6 +545,50 @@ static void draw_ring(lv_draw_ctx_t *ctx, float cx, float cy, float radius, uint
     lv_draw_rect(ctx, &dsc, &area);
 }
 
+/* Numbers with tabular digits: every digit takes the cell of the widest one,
+ * so "10" is as wide as "11" and a number never grows into its neighbour.
+ * Each glyph is drawn centred in its cell; ":", "-" and "°" keep their width. */
+static void draw_tabular(lv_draw_ctx_t *ctx, float cx, float cy, const char *text, const lv_font_t *font,
+                         uint32_t color) {
+    uint16_t cell = 0;
+    for (uint32_t digit = '0'; digit <= '9'; ++digit) {
+        const uint16_t w = lv_font_get_glyph_width(font, digit, 0);
+        if (w > cell) cell = w;
+    }
+    uint32_t letters[24];
+    uint16_t widths[24];
+    uint8_t starts[25];
+    unsigned count = 0;
+    float total = 0;
+    for (uint32_t i = 0; text[i] && count < 24;) {
+        starts[count] = (uint8_t)i;
+        const uint32_t letter = _lv_txt_encoded_next(text, &i);
+        starts[count + 1] = (uint8_t)i;
+        letters[count] = letter;
+        widths[count] = letter >= '0' && letter <= '9' ? cell : lv_font_get_glyph_width(font, letter, 0);
+        total += widths[count++];
+    }
+    const lv_coord_t height = lv_font_get_line_height(font);
+    lv_area_t whole = {(lv_coord_t)lroundf(cx - total / 2), (lv_coord_t)lroundf(cy - height / 2.0f),
+                       (lv_coord_t)lroundf(cx + total / 2), (lv_coord_t)lroundf(cy + height / 2.0f)};
+    lv_area_t clip;
+    if (!_lv_area_intersect(&clip, &whole, ctx->clip_area) || covered_by_circle(&whole, ctx->clip_area)) return;
+    lv_draw_label_dsc_t dsc;
+    lv_draw_label_dsc_init(&dsc);
+    dsc.font = font;
+    dsc.color = lv_color_hex(color);
+    float left = cx - total / 2;
+    for (unsigned n = 0; n < count; ++n) {
+        const uint16_t own = lv_font_get_glyph_width(font, letters[n], 0);
+        char glyph[5] = {0};
+        memcpy(glyph, text + starts[n], (size_t)(starts[n + 1] - starts[n]) < 4 ? starts[n + 1] - starts[n] : 4);
+        lv_area_t area = {(lv_coord_t)lroundf(left + (widths[n] - own) / 2.0f), whole.y1, 0, whole.y2};
+        area.x2 = area.x1 + own + 2;
+        lv_draw_label(ctx, &dsc, &area, glyph, NULL);
+        left += widths[n];
+    }
+}
+
 static void draw_face_element(lv_draw_ctx_t *ctx, const lv_area_t *coords, const chronvs_face_element_t *e,
                               float hour_angle, float minute_angle) {
     const float x = coords->x1 + e->x * WATCH_SCALE, y = coords->y1 + e->y * WATCH_SCALE;
@@ -551,6 +596,10 @@ static void draw_face_element(lv_draw_ctx_t *ctx, const lv_area_t *coords, const
         char text[32];
         if (!face_text(e, text, sizeof(text))) return;
         const lv_font_t *font = face_font(e);
+        if (chronvs_face_kind_is_numeric(e->kind)) {
+            draw_tabular(ctx, x, y, text, font, e->color);
+            return;
+        }
         lv_point_t size;
         lv_txt_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         /* draw_text takes the width in reference px. */

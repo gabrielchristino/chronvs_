@@ -402,7 +402,9 @@ static bool run_session(unsigned kind) {
             /* Keep mode re-advertises for one window after losing the link. */
             if (keep && ready) expiry = now + (int64_t)PERIODIC_WINDOW_MS * 1000;
             if (now >= expiry && !(foreground && ready)) break;
-            if (kind == SESSION_CONTROLS && !foreground && !chronvs_phone_outbox_waiting()) break;
+            /* An app opened the link: in keep mode it stays held after the app
+             * closes (23/12/2026: it dropped and waited for the next window). */
+            if (kind == SESSION_CONTROLS && !foreground && !keep && !chronvs_phone_outbox_waiting()) break;
             if (ready) {
                 if (!subscribed_us) subscribed_us = now;
                 /* Android subscribes before its initialization transaction ends. */
@@ -555,7 +557,8 @@ void chronvs_c3_phone_time_poll(void) {
         const bool clock_valid = chronvs_c3_time_valid();
         const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
         const bool slept = cause == ESP_SLEEP_WAKEUP_TIMER || cause == ESP_SLEEP_WAKEUP_GPIO;
-        if (!clock_valid) {
+        if (!clock_valid || chronvs_phone_ota_unconfirmed()) {
+            /* A new image waits for the hello that confirms it: no 3 min wait. */
             next_window_us = now + 5000000LL;
         } else if (slept && schedule.magic == SCHEDULE_MAGIC) {
             uint8_t light, power;

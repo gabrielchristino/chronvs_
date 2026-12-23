@@ -10,7 +10,9 @@
 #include "esp_sleep.h"
 #include "esp_attr.h"
 #include "c3/board.h"
+#include "apps/watch_app.h"
 #include "c3/sleep_schedule.h"
+#include "services/watch_face.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -530,6 +532,12 @@ void chronvs_c3_phone_time_poll(void) {
     }
     const int64_t now = esp_timer_get_time();
     chronvs_phone_features_poll();
+    static uint32_t face_revision;
+    chronvs_watch_face_poll();
+    if (face_revision != chronvs_watch_face_revision()) {
+        face_revision = chronvs_watch_face_revision();
+        chronvs_watch_app_refresh();
+    }
     chronvs_phone_sync_poll();
     /* A call keeps the link so the watch can answer, reject or end it. Apps
      * that show or send phone data keep it while on screen with the display on. */

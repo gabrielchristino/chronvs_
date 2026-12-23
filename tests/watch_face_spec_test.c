@@ -1,0 +1,61 @@
+/* Watch face element strings (docs/watch-faces.md). */
+#include "services/watch_face_spec.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int failures;
+#define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
+
+int main(void) {
+    chronvs_face_t face;
+    uint32_t color;
+    CHECK(chronvs_face_parse_color("F2B84B", &color) && color == 0xF2B84B);
+    CHECK(!chronvs_face_parse_color("F2B84", &color));
+    CHECK(!chronvs_face_parse_color("F2B84BB", &color));
+    CHECK(!chronvs_face_parse_color("#F2B84", &color));
+
+    /* A digital face. */
+    CHECK(chronvs_face_parse("time,206,190,4,F2F2E9;date,206,270,2,D2D8CE;temp,300,110,2,F2B84B;"
+                             "text,206,330,1,748173,Tempus", 0x0B1510, &face) == 4);
+    CHECK(face.background == 0x0B1510);
+    CHECK(face.elements[0].kind == CHRONVS_FACE_TIME && face.elements[0].size == 4);
+    CHECK(face.elements[0].x == 206 && face.elements[0].y == 190 && face.elements[0].color == 0xF2F2E9);
+    CHECK(face.elements[3].kind == CHRONVS_FACE_LABEL && !strcmp(face.elements[3].text, "Tempus"));
+
+    /* An analog one, with defaults and an optional seconds hand. */
+    CHECK(chronvs_face_parse("ring,206,206,200,637461;ticks,206,206,190,F2F2E9;"
+                             "hands,206,206,150,F2F2E9,E47470;disk,206,206,6,F2B84B", 0, &face) == 4);
+    CHECK(face.elements[0].extra == 2);
+    CHECK(face.elements[1].extra == 12);
+    CHECK(face.elements[2].extra == 0xE47470);
+    CHECK(face.elements[3].extra == -1);
+    CHECK(chronvs_face_parse("hands,206,206,150,F2F2E9", 0, &face) == 1 && face.elements[0].extra == -1);
+    CHECK(chronvs_face_parse("ring,206,206,200,637461,6", 0, &face) == 1 && face.elements[0].extra == 6);
+
+    /* Unknown kinds and bad items are skipped; the rest stays. */
+    CHECK(chronvs_face_parse("steps,10,10,2,FFFFFF;time,206,206,4,FFFFFF", 0, &face) == 1);
+    CHECK(chronvs_face_parse("time,413,206,4,FFFFFF", 0, &face) == 0);      /* x out of range */
+    CHECK(chronvs_face_parse("time,206,206,5,FFFFFF", 0, &face) == 0);      /* text size 1-4 */
+    CHECK(chronvs_face_parse("time,206,206,4,FFFFF", 0, &face) == 0);       /* colour */
+    CHECK(chronvs_face_parse("time,206,206", 0, &face) == 0);               /* fields */
+    CHECK(chronvs_face_parse("text,206,206,2,FFFFFF", 0, &face) == 0);      /* text needs text */
+    CHECK(chronvs_face_parse("text,206,206,2,FFFFFF,a,b", 0, &face) == 0);  /* no commas in text */
+    CHECK(chronvs_face_parse("text,206,206,2,FFFFFF,123456789012345678901234", 0, &face) == 0);
+    CHECK(chronvs_face_parse("ring,206,206,207,FFFFFF", 0, &face) == 0);    /* radius */
+    CHECK(chronvs_face_parse("time,2x6,206,4,FFFFFF", 0, &face) == 0);
+    CHECK(chronvs_face_parse(";;time,206,206,4,FFFFFF;", 0, &face) == 1);
+    CHECK(chronvs_face_parse("", 0, &face) == 0);
+
+    /* At most CHRONVS_FACE_MAX elements. */
+    char many[1024] = "";
+    for (int i = 0; i < 20; ++i) strcat(many, "disk,206,206,5,FFFFFF;");
+    CHECK(chronvs_face_parse(many, 0, &face) == CHRONVS_FACE_MAX);
+
+    CHECK(chronvs_face_kind_is_text(CHRONVS_FACE_TIME) && !chronvs_face_kind_is_text(CHRONVS_FACE_WICON));
+    CHECK(!chronvs_face_kind_is_text(CHRONVS_FACE_RING));
+    CHECK(chronvs_face_kind_is_numeric(CHRONVS_FACE_TEMP) && !chronvs_face_kind_is_numeric(CHRONVS_FACE_DATE));
+    if (failures) return 1;
+    puts("Watch face spec tests passed");
+    return 0;
+}

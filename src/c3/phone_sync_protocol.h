@@ -13,6 +13,9 @@
  *       of them after the hello and on every change made on it.
  *   GB({"t":"chronvs-note-get","slot":N})          asks for one note
  *   GB({"t":"chronvs-note","slot":N,"text":"..."}) writes one note ("" removes it)
+ *   GB({"t":"chronvs-face","name":"Digital","bg":"0B1510","els":"time,206,190,4,F2F2E9;..."})
+ *       watch face (services/watch_face_spec.h, docs/watch-faces.md); "els":""
+ *       returns to the classic dial
  * Watch -> phone:
  *   {"t":"chronvs-notes","rev":[r0,...,r11]}       revision of each slot, 0 empty;
  *                                                  after the hello and every change
@@ -37,6 +40,7 @@ typedef enum {
     CHRONVS_SYNC_LINE_NOTE_GET,
     CHRONVS_SYNC_LINE_NOTE_PUT,
     CHRONVS_SYNC_LINE_SHOT,
+    CHRONVS_SYNC_LINE_FACE,
 } chronvs_sync_line_kind_t;
 
 typedef struct {
@@ -53,6 +57,10 @@ bool chronvs_phone_sync_parse_contacts(const char *line, chronvs_phone_contact_t
 bool chronvs_phone_sync_parse_config(const char *line, chronvs_sync_config_t *out);
 /* NOTE_GET: slot only; NOTE_PUT: slot and text (text may be NULL to skip it). */
 bool chronvs_phone_sync_parse_note(const char *line, unsigned *slot, char *text, size_t capacity);
+/* Face name, background and element string (truncated to the capacities);
+ * false if the line is invalid or the colour malformed. */
+bool chronvs_phone_sync_parse_face(const char *line, char *name, size_t name_capacity,
+                                   uint32_t *background, char *spec, size_t spec_capacity);
 /* {"t":"chronvs-notes","rev":[...]} + CRLF; 0 if it does not fit. */
 size_t chronvs_phone_sync_notes_text(char *out, size_t capacity, const uint32_t *revisions);
 /* One screenshot row record from count pixels of two bytes each, in the

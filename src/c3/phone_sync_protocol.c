@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "c3/phone_fields.h"
+#include "services/watch_face_spec.h"
 
 typedef chronvs_phone_span_t span_t;
 
@@ -32,6 +33,7 @@ chronvs_sync_line_kind_t chronvs_phone_sync_kind(const char *line) {
     if (chronvs_phone_span_equal(type, "\"chronvs-note-get\"")) return CHRONVS_SYNC_LINE_NOTE_GET;
     if (chronvs_phone_span_equal(type, "\"chronvs-note\"")) return CHRONVS_SYNC_LINE_NOTE_PUT;
     if (chronvs_phone_span_equal(type, "\"chronvs-shot\"")) return CHRONVS_SYNC_LINE_SHOT;
+    if (chronvs_phone_span_equal(type, "\"chronvs-face\"")) return CHRONVS_SYNC_LINE_FACE;
     return CHRONVS_SYNC_LINE_NONE;
 }
 
@@ -88,6 +90,22 @@ bool chronvs_phone_sync_parse_config(const char *line, chronvs_sync_config_t *ou
     if (numbers[3] < -1 || numbers[3] > 1439 || numbers[4] < -1 || numbers[4] > 1439) return false;
     *out = (chronvs_sync_config_t){(int8_t)light, (int8_t)power, (int8_t)sleep,
                                    (int16_t)numbers[3], (int16_t)numbers[4]};
+    return true;
+}
+
+bool chronvs_phone_sync_parse_face(const char *line, char *name, size_t name_capacity,
+                                   uint32_t *background, char *spec, size_t spec_capacity) {
+    static const char *const names[] = {"name", "bg", "els"};
+    span_t type, values[3] = {0};
+    if (!fields(line, &type, names, values, 3) || !chronvs_phone_span_equal(type, "\"chronvs-face\"") ||
+        !values[2].start)
+        return false;
+    char color[8] = "000000";
+    if (values[1].start) chronvs_phone_read_text(values[1], color, sizeof(color));
+    if (!chronvs_face_parse_color(color, background)) return false;
+    name[0] = '\0';
+    if (values[0].start) chronvs_phone_read_text(values[0], name, name_capacity);
+    chronvs_phone_read_text(values[2], spec, spec_capacity);
     return true;
 }
 

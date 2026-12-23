@@ -32,6 +32,7 @@ protocolo Bangle.js.
 | [`docs/interface.md`](docs/interface.md) | Gestos, controles, painel rápido, energia e comportamento de cada tela. |
 | [`docs/apps.md`](docs/apps.md) | Runtime de apps, como criar e registrar um app, Notas e agenda. |
 | [`docs/weather.md`](docs/weather.md) | Clima pelo Gadgetbridge. |
+| [`docs/watch-faces.md`](docs/watch-faces.md) | Mostradores escolhidos no celular: formato, elementos e prontos. |
 | [`docs/gadgetbridge-fork.md`](docs/gadgetbridge-fork.md) | Fork Gadgetbridge Chronvs: mudanças, logs do relógio no celular, compilação e como evoluir. |
 | [`docs/notification-pictures.md`](docs/notification-pictures.md) | Fotos nas notificações: protocolo, flash e exibição. |
 | [`docs/ota.md`](docs/ota.md) | Atualização do firmware pelo Bluetooth: como usar, partições, protocolo e rollback. |

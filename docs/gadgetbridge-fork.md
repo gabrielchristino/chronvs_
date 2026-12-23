@@ -108,7 +108,8 @@ Celular → relógio (`GB({...})`):
 | `chronvs-cam` | `s`: `open`, `shot`, `closed`, `error` | Estado da câmera para o app Câmera. |
 | `chronvs-nav` | `instr`, `dist`, `act` (0..18, `NavigationInfoSpec.ACTION_*`), `eta` | Passo da navegação. |
 | `chronvs-contacts` | `c`: `[{"n":NOME,"p":NÚMERO}]` | Substitui os contatos do SMS (até 10). Enviado ao salvar a tela de contatos com o relógio conectado e, a cada conexão, se a lista mudou desde o último envio (uma lista vazia nunca enviada não vai: apagaria os contatos do relógio). |
-| `chronvs-cfg` | `light` (0 ECO, 35, 50, 75, 100), `power` (0 15 s, 1 30 s, 2 sempre), `sleep` (0/1), `sleep_from`, `sleep_to` (minutos do dia) | Ajustes da tela Tempus, horário de sono incluído. Campos ausentes ficam como estão. |
+| `chronvs-cfg` | `light` (0 ECO, 35, 50, 75, 100), `power` (0 15 s, 1 30 s, 2 sempre, 3 5 s), `sleep` (0/1), `sleep_from`, `sleep_to` (minutos do dia) | Ajustes da tela Tempus, horário de sono incluído. Campos ausentes ficam como estão. |
+| `chronvs-face` | `name`, `bg` (`RRGGBB`), `els` (elementos) | Mostrador escolhido em **Mostradores**; `els` vazio volta ao clássico. Formato em [watch-faces.md](watch-faces.md). |
 | `chronvs-note-get` | `slot` | Pede uma nota. |
 | `chronvs-note` | `slot`, `text` (`""` apaga) | Grava uma nota. Uma de cada vez: a próxima vai depois das revisões que confirmam esta, ou em 10 s. |
 | `chronvs-shot` | — | Pede uma captura de tela. |

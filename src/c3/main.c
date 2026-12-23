@@ -20,6 +20,7 @@
 #include "freertos/task.h"
 #include "nvs_flash.h"
 #include "platform/panel_autotest.h"
+#include "services/watch_face.h"
 #include "services/Relogio_service.h"
 #include "services/phone_calendar.h"
 #include "services/weather_service.h"
@@ -100,6 +101,7 @@ void app_main(void) {
     chronvs_Relogio_init();
     chronvs_phone_calendar_init();
     chronvs_weather_init();
+    chronvs_watch_face_init();
     chronvs_c3_time_init();
     chronvs_sleep_init();
     chronvs_phone_notifications_init(); /* Kept across deep sleep. */

@@ -340,6 +340,24 @@ static void test_sync(void) {
     CHECK(!chronvs_phone_sync_parse_contacts("GB({\"t\":\"chronvs-contacts\",\"c\":[{\"n\":\"X\"}]})", contacts,
                                              &count));
 
+    {
+        const char *line = "GB({\"t\":\"chronvs-face\",\"name\":\"Digital\",\"bg\":\"0B1510\","
+                           "\"els\":\"time,206,190,4,F2F2E9;date,206,270,2,D2D8CE\"})";
+        char name[24], spec[256];
+        uint32_t background = 1;
+        CHECK(chronvs_phone_sync_kind(line) == CHRONVS_SYNC_LINE_FACE);
+        CHECK(chronvs_phone_sync_parse_face(line, name, sizeof(name), &background, spec, sizeof(spec)) &&
+              !strcmp(name, "Digital") && background == 0x0B1510 &&
+              !strcmp(spec, "time,206,190,4,F2F2E9;date,206,270,2,D2D8CE"));
+        /* Back to the classic dial: empty elements, no name or colour. */
+        CHECK(chronvs_phone_sync_parse_face("GB({\"t\":\"chronvs-face\",\"els\":\"\"})", name, sizeof(name),
+                                            &background, spec, sizeof(spec)) && !spec[0] && background == 0);
+        CHECK(!chronvs_phone_sync_parse_face("GB({\"t\":\"chronvs-face\",\"bg\":\"0B15\",\"els\":\"\"})", name,
+                                             sizeof(name), &background, spec, sizeof(spec)));
+        CHECK(!chronvs_phone_sync_parse_face("GB({\"t\":\"chronvs-face\",\"name\":\"x\"})", name, sizeof(name),
+                                             &background, spec, sizeof(spec)));
+    }
+
     chronvs_sync_config_t config;
     CHECK(chronvs_phone_sync_kind("GB({\"t\":\"chronvs-cfg\",\"light\":0})") == CHRONVS_SYNC_LINE_CONFIG);
     CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":0})", &config) &&

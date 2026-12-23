@@ -17,6 +17,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "services/watch_face.h"
 #include "ui/system_ui.h"
 
 static const char *TAG = "chronvs_sync";
@@ -81,6 +82,17 @@ bool chronvs_phone_sync_receive(const char *line) {
             inbox.config = config;
             inbox.config_ready = true;
             portEXIT_CRITICAL(&lock);
+            return true;
+        }
+        case CHRONVS_SYNC_LINE_FACE: {
+            char *spec = take_internal(CHRONVS_FACE_SPEC);
+            char name[CHRONVS_FACE_NAME];
+            uint32_t background;
+            if (spec && chronvs_phone_sync_parse_face(line, name, sizeof(name), &background, spec,
+                                                      CHRONVS_FACE_SPEC))
+                chronvs_watch_face_receive(name, background, spec);
+            else ESP_LOGW(TAG, "Watch face not accepted");
+            free(spec);
             return true;
         }
         case CHRONVS_SYNC_LINE_NOTE_GET: {

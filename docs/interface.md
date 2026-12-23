@@ -119,6 +119,11 @@ O mostrador fica estático em repouso e atualiza ao acordar ou voltar. A
 temperatura usa a última leitura do Clima e mostra `--` sem leitura. Com a
 tela apagada, não há renderização.
 
+O Gadgetbridge Chronvs pode trocar esse dial por um mostrador montado no
+app (digital, analógico simples, minimal, clima). As mesmas regras de
+repouso e atualização valem para eles; veja
+[mostradores pelo celular](watch-faces.md).
+
 ## Acessos rápidos
 
 ```text

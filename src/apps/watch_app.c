@@ -14,6 +14,11 @@
 #include "apps/app_catalog.h"
 #include "services/Relogio_service.h"
 #include "services/weather_service.h"
+#include "services/phone_notifications.h"
+#include "services/watch_face.h"
+#include "services/weather_data.h"
+#include "ui/face_font.h"
+#include "ui/weather_icon.h"
 #include "core/app_manager.h"
 #include "ui/system_ui.h"
 #include "ui/layout.h"
@@ -61,6 +66,10 @@ static chronvs_time_t displayed_time = {
 static lv_timer_t *animation_timer;
 static float ambient_temperature_c = NAN;
 static bool time_known;
+/* Data of the phone-chosen faces, read on every refresh like the temperature. */
+static chronvs_weather_snapshot_t face_weather;
+static unsigned face_unread;
+static int64_t face_next_event = -1; /* Seconds to the next alarm or reminder. */
 
 /* Geometry only, never pixels. Reused across partial-buffer draw calls. */
 static struct {
@@ -464,6 +473,131 @@ static void draw_date_marker(lv_draw_ctx_t *ctx, float cx, float cy) {
     draw_circle(ctx, cx - 1, cy + 168 * WATCH_SCALE, 3, COLOR_BEZEL_DARK, COLOR_BEZEL_DARK, 0);
 }
 
+/* Faces chosen on the phone (services/watch_face_spec.h). */
+static const char *const weekday_names[7] = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB"};
+static const char *const month_names[12] = {"JAN", "FEV", "MAR", "ABR", "MAI", "JUN",
+                                            "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"};
+
+static const lv_font_t *face_font(const chronvs_face_element_t *element) {
+    switch (element->size) {
+        case 1: return &lv_font_montserrat_14;
+        case 2: return &lv_font_montserrat_20;
+        case 4: /* The big font has digits only. */
+            return chronvs_face_kind_is_numeric(element->kind) ? &face_digits_60 : &lv_font_montserrat_28;
+        default: return &lv_font_montserrat_28;
+    }
+}
+
+/* Text of a text element; false when it shows nothing now. */
+static bool face_text(const chronvs_face_element_t *element, char *text, size_t capacity) {
+    const chronvs_time_t *t = &displayed_time;
+    const unsigned weekday = t->weekday % 7, month = (t->month + 11) % 12; /* month 1-12 */
+    switch (element->kind) {
+        case CHRONVS_FACE_TIME: snprintf(text, capacity, "%02u:%02u", t->hour, t->minute); break;
+        case CHRONVS_FACE_HOUR: snprintf(text, capacity, "%02u", t->hour); break;
+        case CHRONVS_FACE_MINUTE: snprintf(text, capacity, "%02u", t->minute); break;
+        case CHRONVS_FACE_SECOND: snprintf(text, capacity, "%02u", t->second); break;
+        case CHRONVS_FACE_DATE: snprintf(text, capacity, "%u %s", t->day, month_names[month]); break;
+        case CHRONVS_FACE_WEEKDAY: snprintf(text, capacity, "%s", weekday_names[weekday]); break;
+        case CHRONVS_FACE_DAY: snprintf(text, capacity, "%u", t->day); break;
+        case CHRONVS_FACE_MONTH: snprintf(text, capacity, "%s", month_names[month]); break;
+        case CHRONVS_FACE_YEAR: snprintf(text, capacity, "%u", 2000u + t->year); break;
+        case CHRONVS_FACE_TEMP:
+            if (face_weather.valid) snprintf(text, capacity, "%.0f°", face_weather.temperature_c);
+            else snprintf(text, capacity, "--");
+            break;
+        case CHRONVS_FACE_RANGE:
+            if (!face_weather.valid) return false;
+            snprintf(text, capacity, "%.0f° / %.0f°", face_weather.minimum_c, face_weather.maximum_c);
+            break;
+        case CHRONVS_FACE_ALARM: {
+            if (face_next_event < 0 || face_next_event >= 24 * 3600) return false;
+            const unsigned minutes = (t->hour * 60u + t->minute + (unsigned)((face_next_event + t->second) / 60)) % 1440;
+            snprintf(text, capacity, "%02u:%02u", minutes / 60, minutes % 60);
+            break;
+        }
+        case CHRONVS_FACE_UNREAD:
+            if (!face_unread) return false;
+            snprintf(text, capacity, "%u", face_unread);
+            break;
+        case CHRONVS_FACE_LABEL: snprintf(text, capacity, "%s", element->text); break;
+        default: return false;
+    }
+    return true;
+}
+
+static void draw_ring(lv_draw_ctx_t *ctx, float cx, float cy, float radius, uint32_t color, int width) {
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_opa = LV_OPA_TRANSP;
+    dsc.radius = LV_RADIUS_CIRCLE;
+    dsc.border_color = lv_color_hex(color);
+    dsc.border_opa = LV_OPA_COVER;
+    dsc.border_width = LV_MAX(1, CHRONVS_PX(width));
+    radius *= WATCH_SCALE;
+    const lv_area_t area = {(lv_coord_t)lroundf(cx - radius), (lv_coord_t)lroundf(cy - radius),
+                            (lv_coord_t)lroundf(cx + radius), (lv_coord_t)lroundf(cy + radius)};
+    lv_area_t visible;
+    if (!_lv_area_intersect(&visible, &area, ctx->clip_area)) return;
+    lv_draw_rect(ctx, &dsc, &area);
+}
+
+static void draw_face_element(lv_draw_ctx_t *ctx, const lv_area_t *coords, const chronvs_face_element_t *e,
+                              float hour_angle, float minute_angle) {
+    const float x = coords->x1 + e->x * WATCH_SCALE, y = coords->y1 + e->y * WATCH_SCALE;
+    if (chronvs_face_kind_is_text(e->kind)) {
+        char text[32];
+        if (!face_text(e, text, sizeof(text))) return;
+        const lv_font_t *font = face_font(e);
+        lv_point_t size;
+        lv_txt_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        /* draw_text takes the width in reference px. */
+        draw_text(ctx, x, y, text, font, e->color, (int)lroundf((size.x + 4) / WATCH_SCALE) + 1);
+        return;
+    }
+    switch (e->kind) {
+        case CHRONVS_FACE_WICON: {
+            if (!face_weather.valid) return;
+            const float half = e->size * WATCH_SCALE / 2;
+            const lv_area_t box = {(lv_coord_t)lroundf(x - half), (lv_coord_t)lroundf(y - half),
+                                   (lv_coord_t)lroundf(x + half), (lv_coord_t)lroundf(y + half)};
+            lv_area_t visible;
+            if (_lv_area_intersect(&visible, &box, ctx->clip_area))
+                chronvs_ui_draw_weather_icon(ctx, &box, chronvs_weather_icon(face_weather.weather_code));
+            break;
+        }
+        case CHRONVS_FACE_RING: draw_ring(ctx, x, y, e->size, e->color, (int)e->extra); break;
+        case CHRONVS_FACE_DISK: draw_circle(ctx, x, y, e->size, e->color, e->color, 0); break;
+        case CHRONVS_FACE_TICKS:
+            for (int hour = 0; hour < 12; ++hour)
+                draw_radial_line(ctx, x, y, e->size - e->extra, e->size, hour * 30.0f, e->color,
+                                 hour % 3 ? 4 : 7);
+            break;
+        case CHRONVS_FACE_HANDS:
+            draw_hand(ctx, x, y, 0, e->size * 0.62f, hour_angle, e->color, 10);
+            draw_hand(ctx, x, y, 0, e->size, minute_angle, e->color, 6);
+            if (e->extra >= 0)
+                draw_hand(ctx, x, y, e->size * 0.15f, e->size, displayed_time.second * 6.0f, (uint32_t)e->extra, 2);
+            draw_circle(ctx, x, y, 7, e->color, e->color, 0);
+            break;
+        default:
+            break;
+    }
+}
+
+static void draw_custom_face(lv_draw_ctx_t *ctx, const lv_area_t *coords, const chronvs_face_t *face) {
+    lv_draw_rect_dsc_t background;
+    lv_draw_rect_dsc_init(&background);
+    background.bg_color = lv_color_hex(face->background);
+    background.bg_opa = LV_OPA_COVER;
+    lv_draw_rect(ctx, &background, coords);
+    const float minutes = displayed_time.minute + displayed_time.second / 60.0f;
+    const float hour_angle = fmodf(((displayed_time.hour % 12) + minutes / 60.0f) * 30.0f, 360.0f);
+    const float minute_angle = fmodf(minutes * 6.0f, 360.0f);
+    for (unsigned i = 0; i < face->count; ++i)
+        draw_face_element(ctx, coords, &face->elements[i], hour_angle, minute_angle);
+}
+
 static void clock_draw_event(lv_event_t *event) {
     lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(event);
     lv_obj_t *object = lv_event_get_target(event);
@@ -476,6 +610,14 @@ static void clock_draw_event(lv_event_t *event) {
     const lv_area_t *coords = &object->coords;
     const float cx = (coords->x1 + coords->x2) * 0.5f;
     const float cy = (coords->y1 + coords->y2) * 0.5f;
+    const chronvs_face_t *custom_face = chronvs_watch_face_get();
+    if (custom_face) {
+        draw_custom_face(ctx, coords, custom_face);
+        if (!time_known)
+            draw_text(ctx, cx, cy - 100 * WATCH_SCALE, "AJUSTE A HORA", CHRONVS_FONT_16, COLOR_ORANGE, 160);
+        ctx->clip_area = original_clip;
+        return;
+    }
     update_chapter_geometry(cx, cy, displayed_time.day);
 
     bool cached_background = false;
@@ -536,6 +678,9 @@ void chronvs_watch_app_refresh(void) {
     chronvs_weather_snapshot_t weather = {0};
     chronvs_weather_get_snapshot(&weather);
     ambient_temperature_c = weather.valid ? weather.temperature_c : NAN;
+    face_weather = weather;
+    face_unread = chronvs_phone_notifications_unread();
+    face_next_event = chronvs_Relogio_next_event();
     lv_obj_invalidate(clock_face);
 }
 

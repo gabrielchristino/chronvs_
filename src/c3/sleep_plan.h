@@ -17,9 +17,14 @@ bool chronvs_sleep_in_window(const chronvs_sleep_plan_t *plan, unsigned minute);
 uint32_t chronvs_sleep_seconds_to_end(const chronvs_sleep_plan_t *plan, unsigned minute, unsigned second);
 /* How long to sleep: until the end of the window or, when an alarm or
  * reminder comes first (next_event seconds away, negative for none),
- * CHRONVS_SLEEP_EARLY_S before it. 0 means stay awake: too close to sleep. */
+ * CHRONVS_SLEEP_EARLY_S before it, never past CHRONVS_SLEEP_NIGHT_MAX_S.
+ * 0 means stay awake: too close to sleep. */
 #define CHRONVS_SLEEP_EARLY_S 90
 #define CHRONVS_SLEEP_MIN_S 180
+/* A night sleep lasts at most an hour: each timer wake and its Bluetooth
+ * window draw enough current to keep the IP5306 from cutting the power,
+ * which a whole night in deep sleep did (23/12/2026; 1 h 02 min survived). */
+#define CHRONVS_SLEEP_NIGHT_MAX_S 3600
 uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event);
 /* ECO: sleep until the next Bluetooth window, or CHRONVS_SLEEP_EARLY_S before
  * the next event when it comes first. 0 below CHRONVS_ECO_MIN_S: not worth a

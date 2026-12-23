@@ -20,7 +20,8 @@ uint32_t chronvs_sleep_seconds_to_end(const chronvs_sleep_plan_t *plan, unsigned
 uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event) {
     int64_t target = to_end;
     if (next_event >= 0 && next_event - CHRONVS_SLEEP_EARLY_S < target) target = next_event - CHRONVS_SLEEP_EARLY_S;
-    return target >= CHRONVS_SLEEP_MIN_S ? (uint32_t)target : 0;
+    if (target < CHRONVS_SLEEP_MIN_S) return 0;
+    return target > CHRONVS_SLEEP_NIGHT_MAX_S ? CHRONVS_SLEEP_NIGHT_MAX_S : (uint32_t)target;
 }
 
 uint32_t chronvs_sleep_window_delay(int64_t since_last, int64_t to_next, bool timer_wake, bool touch_in_eco) {

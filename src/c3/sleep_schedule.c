@@ -64,8 +64,8 @@ static void report_history(void) {
         hhmm(r->slept, slept);
         hhmm(r->woke, woke);
         hhmm(r->slept + r->planned, planned);
-        ESP_LOGI(TAG, "Sleep %u: %s -> %s by %s (planned %s)", (unsigned)(i + 1), slept, woke,
-                 causes[r->cause < 4 ? r->cause : 0], planned);
+        ESP_LOGI(TAG, "Sleep %u: %s -> %s by %s after %u s (planned %s)", (unsigned)(i + 1), slept, woke,
+                 causes[r->cause < 4 ? r->cause : 0], (unsigned)(r->woke - r->slept), planned);
     }
 }
 
@@ -134,8 +134,10 @@ void chronvs_sleep_poll(void) {
         chronvs_c3_phone_time_active() || chronvs_c3_phone_call_active() || chronvs_phone_ota_active() ||
         chronvs_phone_ota_unconfirmed())
         return;
-    /* At night until the morning (no Bluetooth); in ECO until the next
-     * Bluetooth window, which opens right after the timer wake. */
+    /* At night for up to an hour (sleep_plan.h: the IP5306 cut a whole
+     * night's sleep), then a short Bluetooth window and back to sleep; in
+     * ECO until the next Bluetooth window. Both open it right after the
+     * timer wake. */
     const uint32_t seconds = night
         ? chronvs_sleep_duration(chronvs_sleep_seconds_to_end(&plan, now.hour * 60u + now.minute, now.second),
                                  chronvs_Relogio_next_event())

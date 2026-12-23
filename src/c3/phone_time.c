@@ -522,6 +522,9 @@ static bool phone_app_visible(void) {
     return false;
 }
 
+/* The Bluetooth window after a timer wake in the night (sleep_plan.h). */
+static bool night_wake_window;
+
 void chronvs_c3_phone_time_poll(void) {
     int64_t seconds;
     if (timestamps && xQueueReceive(timestamps, &seconds, 0) == pdTRUE &&
@@ -562,6 +565,7 @@ void chronvs_c3_phone_time_poll(void) {
                 wall - schedule.last, (int64_t)schedule.next - wall, cause == ESP_SLEEP_WAKEUP_TIMER,
                 cause == ESP_SLEEP_WAKEUP_GPIO && light == 0 && !chronvs_sleep_night());
             next_window_us = now + delay * 1000000LL;
+            night_wake_window = cause == ESP_SLEEP_WAKEUP_TIMER && chronvs_sleep_night();
             ESP_LOGI(TAG, "Woke from deep sleep: Bluetooth window in %u s", (unsigned)delay);
         } else {
             next_window_us = now + PERIOD_US;
@@ -572,10 +576,13 @@ void chronvs_c3_phone_time_poll(void) {
     if (running) return;
     const bool queued = chronvs_phone_outbox_discard_expired(now) && now >= next_command_attempt_us;
     bool periodic = now >= next_window_us;
-    /* Sleep schedule: no periodic window while the watch waits in the night
-     * with the display off (no notification may wake it). A new image still
-     * needs its window: Gadgetbridge's hello is what confirms it. */
-    if (periodic && chronvs_sleep_night() && chronvs_system_ui_display_is_off() &&
+    /* Sleep schedule: no periodic window while the watch waits awake in the
+     * night with the display off, except the one after each hourly timer wake
+     * (sleep_plan.h), which syncs the clock and the night's notifications
+     * (they do not light the display, phone_notification_ui.c) before the
+     * watch sleeps again. A new image still needs its window: Gadgetbridge's
+     * hello is what confirms it. */
+    if (periodic && !night_wake_window && chronvs_sleep_night() && chronvs_system_ui_display_is_off() &&
         !chronvs_phone_ota_unconfirmed()) {
         next_window_us = now + PERIOD_US;
         schedule_next(now, next_window_us);
@@ -595,6 +602,7 @@ void chronvs_c3_phone_time_poll(void) {
         memory_retry_us = now + 2000000LL;
         return;
     }
+    night_wake_window = false; /* Only one window per night wake. */
     const unsigned kind = requested ? SESSION_MANUAL : periodic ? SESSION_PERIODIC :
         foreground ? SESSION_CONTROLS : SESSION_COMMAND;
     next_window_us = now + PERIOD_US;
@@ -630,7 +638,11 @@ void chronvs_c3_phone_time_poll(void) {
     }
 }
 
-bool chronvs_c3_phone_time_active(void) { return requested || running || chronvs_phone_outbox_waiting(); }
+/* A night wake's window still to open counts: the watch must not go back
+ * to sleep in the 5 s before it (sleep_schedule.c). */
+bool chronvs_c3_phone_time_active(void) {
+    return requested || running || night_wake_window || chronvs_phone_outbox_waiting();
+}
 chronvs_phone_time_status_t chronvs_c3_phone_time_status(void) {
     if (requested) return CHRONVS_PHONE_WAITING;
     return window_manual ? status : CHRONVS_PHONE_IDLE;

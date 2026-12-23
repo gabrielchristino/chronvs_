@@ -198,14 +198,22 @@ de atraso. As mesmas condições do horário de sono impedem o repouso.
 
 **Horário de sono** (Ajustes > Sono ou o app Gadgetbridge Chronvs): dentro
 da janela, por exemplo 23:00 às 07:00, a tela reduz o brilho após 8 s e apaga
-após 15 s em qualquer perfil, e nenhuma janela Bluetooth periódica abre, então
-nenhuma notificação chega. Com a tela apagada, o relógio entra no mesmo
-repouso profundo do Desligar, programado para acordar no fim da janela ou
-90 s antes do próximo alarme ou lembrete (o relógio lento do C3 deriva). Se
+após 15 s em qualquer perfil, e as janelas Bluetooth periódicas só abrem nos despertares de hora em hora
+(abaixo). Com a tela apagada, o relógio entra no mesmo repouso profundo do
+Desligar, programado para acordar em até 1 h, no fim da janela ou 90 s
+antes do próximo alarme ou lembrete (o relógio lento do C3 deriva). Se
 faltarem menos de 3 min, espera acordado com a tela apagada. Não dorme com
 timer, cronômetro, soneca ou aviso pendente, chamada, OTA ou conexão em
 andamento. Ao acordar pelo temporizador, a tela continua apagada até um
 toque; um toque à noite acende normalmente e, ao apagar, ele volta a dormir.
+
+Desde 23/12/2026, o repouso noturno dura no máximo 1 h: o relógio acorda
+pelo temporizador com a tela apagada, conversa alguns segundos com o
+celular e volta a dormir. Notificações e chamadas que chegam nesses
+despertares não acendem a tela; ao acendê-la, a lista de não lidas aparece
+como de costume. O motivo está em
+[Horário de sono](esp32-2424s012c.md#horário-de-sono): um repouso da noite
+inteira deixou o IP5306 cortar a alimentação.
 
 ## Launcher
 

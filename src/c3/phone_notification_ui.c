@@ -9,6 +9,7 @@
 #include "c3/phone_call.h"
 #include "c3/phone_photo.h"
 #include "c3/phone_time.h"
+#include "c3/sleep_schedule.h"
 #include "c3/text_composer.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -487,7 +488,10 @@ void chronvs_c3_notification_ui_poll(void) {
     }
     if (arrivals != seen_arrivals) {
         seen_arrivals = arrivals;
-        if (!blocked() && !(page && view == REPLY)) {
+        /* At night a dark display stays dark; the overlay shows the unread
+         * ones when the user lights it. */
+        const bool quiet = chronvs_sleep_night() && chronvs_system_ui_display_is_off();
+        if (!quiet && !blocked() && !(page && view == REPLY)) {
             const bool off = chronvs_system_ui_display_is_off();
             const bool woke = card ? card_woke : off;
             card_show(latest);

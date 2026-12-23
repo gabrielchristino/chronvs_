@@ -20,9 +20,10 @@ int main(void) {
     assert(chronvs_sleep_seconds_to_end(&night, 12 * 60, 0) == 0);
 
     /* No event: sleep to the end. Alarm first: wake 90 s before it. */
-    assert(chronvs_sleep_duration(20000, -1) == 20000);
+    assert(chronvs_sleep_duration(20000, -1) == CHRONVS_SLEEP_NIGHT_MAX_S);
+    assert(chronvs_sleep_duration(3000, -1) == 3000);
     assert(chronvs_sleep_duration(20000, 3600) == 3600 - CHRONVS_SLEEP_EARLY_S);
-    assert(chronvs_sleep_duration(20000, 30000) == 20000);
+    assert(chronvs_sleep_duration(20000, 30000) == CHRONVS_SLEEP_NIGHT_MAX_S);
     /* Too close to the alarm or the morning: stay awake. */
     assert(chronvs_sleep_duration(20000, 200) == 0);
     assert(chronvs_sleep_duration(100, -1) == 0);

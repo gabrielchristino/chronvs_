@@ -5,6 +5,7 @@
 
 #include "c3/phone_features.h"
 #include "c3/phone_time.h"
+#include "c3/sleep_schedule.h"
 #include "esp_timer.h"
 #include "ui/Notas_font.h"
 #include "ui/Relogio_widgets.h"
@@ -74,8 +75,11 @@ void chronvs_c3_phone_call_poll(void) {
     } else {
         disconnected_since_us = 0;
     }
-    /* Keep the display awake while the phone rings, like the clock alerts. */
-    if (call.state == CHRONVS_CALL_INCOMING) chronvs_system_ui_notify_activity();
+    /* Keep the display awake while the phone rings, like the clock alerts;
+     * at night a dark display stays dark, as for notifications. */
+    if (call.state == CHRONVS_CALL_INCOMING &&
+        !(chronvs_sleep_night() && chronvs_system_ui_display_is_off()))
+        chronvs_system_ui_notify_activity();
     /* The watch only knows the command left; the phone may still ignore it. */
     if (awaited_sent && status && (int32_t)(chronvs_c3_phone_commands_sent() - awaited_sent) >= 0) {
         lv_label_set_text(status, "Enviado ao celular");

@@ -174,42 +174,6 @@ static void init_touch(void) {
     }
 }
 
-#if CHRONVS_TOUCH_DIAG
-/* One line per contact, to learn what the CST816D reports (no coordinates
- * kept beyond the spread). */
-static void touch_diag(const uint8_t *raw, unsigned x, unsigned y, bool pressed) {
-    static bool active;
-    static unsigned samples, max_fingers, min_x, max_x, min_y, max_y, events, gestures, invalid;
-    static TickType_t started;
-    const bool contact = raw[1] != 0;
-    if (contact && !active) {
-        active = true; samples = max_fingers = events = gestures = invalid = 0;
-        min_x = min_y = UINT32_MAX; max_x = max_y = 0; started = xTaskGetTickCount();
-    }
-    if (!active) return;
-    if (contact) {
-        ++samples;
-        if (raw[1] > max_fingers) max_fingers = raw[1];
-        events |= 1u << (raw[2] >> 6);
-        if (raw[0]) gestures |= 1u << (raw[0] & 0x0f);
-        if (!pressed) ++invalid;
-        else {
-            if (x < min_x) min_x = x;
-            if (x > max_x) max_x = x;
-            if (y < min_y) min_y = y;
-            if (y > max_y) max_y = y;
-        }
-        return;
-    }
-    active = false;
-    ESP_LOGI(TAG, "Touch contact: %u ms, %u samples, fingers<=%u, events 0x%x, gestures 0x%x, "
-             "invalid %u, spread %d x %d", (unsigned)pdTICKS_TO_MS(xTaskGetTickCount() - started),
-             samples, max_fingers, events, gestures, invalid,
-             max_x >= min_x ? (int)(max_x - min_x) : -1, max_y >= min_y ? (int)(max_y - min_y) : -1);
-}
-#else
-#define touch_diag(raw, x, y, pressed) ((void)0)
-#endif
 
 static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
     (void)driver;
@@ -227,7 +191,6 @@ static void read_pointer(lv_indev_drv_t *driver, lv_indev_data_t *data) {
             const unsigned y = ((packet[3] & 0x0f) << 8) | packet[4];
             pressed = packet[0] != 0 && (packet[1] >> 6) != 1 &&
                       x < CHRONVS_SCREEN_SIZE && y < CHRONVS_SCREEN_SIZE;
-            touch_diag(raw, x, y, pressed);
             /* On the watch face, holding the glass 3 s (a finger or a palm) or
              * a double tap turns the display off; the rest of a held contact
              * is ignored, so it neither clicks nor wakes it again. */

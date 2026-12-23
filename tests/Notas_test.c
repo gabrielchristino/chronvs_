@@ -15,6 +15,10 @@ void *heap_caps_calloc(size_t count, size_t size, unsigned caps) {
     ++allocations;
     return fail_alloc ? NULL : calloc(count, size);
 }
+void *heap_caps_malloc(size_t size, unsigned caps) {
+    assert(caps == (MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    return malloc(size);
+}
 int nvs_open(const char *name, int mode, nvs_handle_t *handle) {
     (void)mode; assert(!strcmp(name, "mnemo")); *handle = 1; return ESP_OK;
 }
@@ -30,6 +34,7 @@ int nvs_set_blob(nvs_handle_t handle, const char *key, const void *data, size_t 
     memcpy(&flash_notes[i], data, size); return ESP_OK;
 }
 int nvs_commit(nvs_handle_t handle) { (void)handle; return fail_commit ? -1 : ESP_OK; }
+void nvs_close(nvs_handle_t handle) { (void)handle; }
 
 static void test_text(void) {
     Notas_editor_t e; Notas_editor_load(&e, "");

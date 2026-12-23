@@ -54,6 +54,11 @@ analógico original ([interface](interface.md#mostrador)).
 | `hands` | ponteiros de hora e minuto juntos, `tamanho` = minuto | cor do ponteiro de segundos (opcional) |
 | `hhand`, `mhand`, `shand` | um ponteiro só (hora, minutos ou segundos), com cor, comprimento e centro próprios | espessura (padrão 10, 6 e 2) |
 | `photo` | a foto de fundo na tela inteira; `x`, `y` e `tamanho` são ignorados (o app manda `206,206,206`) e a cor a substitui enquanto a foto não chega | id da foto, obrigatório |
+| `pbat` | bateria do celular, `82%`; vazio sem leitura (desde v0.5.14) | — |
+| `pbatarc` | arco da bateria do celular a partir do topo, no sentido horário, sobre um trilho a 30%; `tamanho` = raio | espessura (padrão 6) |
+| `palarm` | próximo alarme do Android, se for nas próximas 24 h, `06:30`; vazio sem nenhum | — |
+| `event` | hora de início do próximo evento da agenda do celular nas próximas 24 h, ou do que está acontecendo, `14:30`; vazio sem evento ou se for de dia inteiro | — |
+| `etitle` | título desse evento, até 16 caracteres e `...`, com acentos (fonte das Notas, 16 px, qualquer tamanho) | — |
 
 - Números usam algarismos tabulares: cada dígito ocupa a largura do mais
   largo, então "10" tem a largura de "11" e não invade o vizinho. `:`, `-`
@@ -145,6 +150,16 @@ Desde 23/12/2026 o mostrador pode ter uma foto de fundo (pedido do usuário).
   do elemento, a tela fica na cor dele.
 - O renderizador do PC (`tests/ui_render`) usa um degradê no lugar da foto
   (`face_photo_x.png`).
+
+## Complicações
+
+Desde v0.5.14 os mostradores mostram dados do celular: `pbat` e `pbatarc`
+(bateria), `palarm` (próximo alarme do Android) e `event`/`etitle` (próximo
+evento da agenda, que o Gadgetbridge já manda ao relógio). Só aparecem com o
+celular conectado ao menos uma vez; o mostrador é redesenhado quando a
+bateria, o alarme ou a agenda mudam. `alarm` continua sendo o próximo alarme
+ou lembrete criado no próprio relógio. No editor do app ficam no fim de
+**Adicionar**; a prévia usa 82%, 06:30 e um evento às 14:30.
 
 ## Próximos passos
 

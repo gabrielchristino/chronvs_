@@ -29,6 +29,10 @@
 #endif
 #include "c3/watch_background.h"
 #include "c3/phone_photo.h"
+#include "c3/phone_features.h"
+#include "services/phone_calendar.h"
+#include "ui/Notas_font.h"
+#include <time.h>
 static lv_color_t *ring_cache_line;
 static void set_time(const chronvs_time_t *time);
 
@@ -72,6 +76,11 @@ static bool time_known;
 static chronvs_weather_snapshot_t face_weather;
 static unsigned face_unread;
 static int64_t face_next_event = -1; /* Seconds to the next alarm or reminder. */
+/* Complications from the phone. */
+static int8_t face_phone_battery = -1;
+static int32_t face_phone_alarm = -1; /* Minute of the day of the next Android alarm in 24 h. */
+static bool face_event_valid;
+static chronvs_phone_event_t face_event; /* Next phone calendar event in 24 h. */
 
 /* Geometry only, never pixels. Reused across partial-buffer draw calls. */
 static struct {
@@ -525,6 +534,41 @@ static bool face_text(const chronvs_face_element_t *element, char *text, size_t 
             snprintf(text, capacity, "%u", face_unread);
             break;
         case CHRONVS_FACE_LABEL: snprintf(text, capacity, "%s", element->text); break;
+        case CHRONVS_FACE_PHONE_BATTERY:
+            if (face_phone_battery < 0) return false;
+            snprintf(text, capacity, "%d%%", face_phone_battery);
+            break;
+        case CHRONVS_FACE_PHONE_ALARM:
+            if (face_phone_alarm < 0) return false;
+            snprintf(text, capacity, "%02ld:%02ld", (long)(face_phone_alarm / 60), (long)(face_phone_alarm % 60));
+            break;
+        case CHRONVS_FACE_EVENT: {
+            chronvs_time_t start;
+            if (!face_event_valid || face_event.all_day ||
+                !chronvs_phone_calendar_local(face_event.start, false, &start)) return false;
+            snprintf(text, capacity, "%02u:%02u", start.hour, start.minute);
+            break;
+        }
+        case CHRONVS_FACE_EVENT_TITLE: {
+            if (!face_event_valid || !face_event.title[0]) return false;
+            /* At most EVENT_TITLE_CHARS characters (UTF-8), then "...". */
+            enum { EVENT_TITLE_CHARS = 16 };
+            size_t used = 0;
+            unsigned chars = 0;
+            const char *p = face_event.title;
+            while (*p && chars < EVENT_TITLE_CHARS) {
+                size_t length = 1;
+                while ((p[length] & 0xC0) == 0x80) ++length;
+                if (used + length + 4 > capacity) break;
+                memcpy(text + used, p, length);
+                used += length;
+                p += length;
+                ++chars;
+            }
+            if (*p && used + 4 <= capacity) { memcpy(text + used, "...", 3); used += 3; }
+            text[used] = '\0';
+            break;
+        }
         default: return false;
     }
     return true;
@@ -594,9 +638,10 @@ static void draw_face_element(lv_draw_ctx_t *ctx, const lv_area_t *coords, const
                               float hour_angle, float minute_angle) {
     const float x = coords->x1 + e->x * WATCH_SCALE, y = coords->y1 + e->y * WATCH_SCALE;
     if (chronvs_face_kind_is_text(e->kind)) {
-        char text[32];
+        char text[80];
         if (!face_text(e, text, sizeof(text))) return;
-        const lv_font_t *font = face_font(e);
+        /* Event titles may hold accents, which only the Notas font has. */
+        const lv_font_t *font = e->kind == CHRONVS_FACE_EVENT_TITLE ? &chronvs_Notas_font : face_font(e);
         if (chronvs_face_kind_is_numeric(e->kind)) {
             draw_tabular(ctx, x, y, text, font, e->color);
             return;
@@ -640,6 +685,24 @@ static void draw_face_element(lv_draw_ctx_t *ctx, const lv_area_t *coords, const
             lv_area_t visible;
             if (_lv_area_intersect(&visible, &box, ctx->clip_area))
                 chronvs_ui_draw_weather_icon(ctx, &box, chronvs_weather_icon(face_weather.weather_code));
+            break;
+        }
+        case CHRONVS_FACE_PHONE_GAUGE: {
+            /* Track at a quarter opacity, then the battery clockwise from the top. */
+            lv_draw_arc_dsc_t arc;
+            lv_draw_arc_dsc_init(&arc);
+            arc.color = lv_color_hex(e->color);
+            arc.width = LV_MAX(1, CHRONVS_PX(e->extra));
+            arc.rounded = 1;
+            const lv_point_t center = {(lv_coord_t)lroundf(x), (lv_coord_t)lroundf(y)};
+            const uint16_t radius = (uint16_t)lroundf(e->size * WATCH_SCALE);
+            arc.opa = LV_OPA_30;
+            lv_draw_arc(ctx, &arc, &center, radius, 0, 360);
+            if (face_phone_battery > 0) {
+                arc.opa = LV_OPA_COVER;
+                const uint16_t end = (uint16_t)(270 + face_phone_battery * 360 / 100);
+                lv_draw_arc(ctx, &arc, &center, radius, 270, face_phone_battery >= 100 ? 269 : end % 360);
+            }
             break;
         }
         case CHRONVS_FACE_RING: draw_ring(ctx, x, y, e->size, e->color, (int)e->extra); break;
@@ -755,6 +818,31 @@ static void animation_timer_cb(lv_timer_t *timer) {
     chronvs_watch_app_refresh();
 }
 
+/* Phone battery, next Android alarm and next calendar event, for the faces. */
+static void update_complications(void) {
+    chronvs_phone_status_t status;
+    const bool known = chronvs_phone_status_get(&status);
+    face_phone_battery = known ? status.battery : -1;
+    face_phone_alarm = -1;
+    const int64_t local = chronvs_weather_local_epoch(&displayed_time);
+    if (known && status.alarm_minute > 0 && local >= 0) {
+        const int64_t now_minute = (local - 946684800LL) / 60; /* Since 2000-01-01, like the phone. */
+        const int64_t ahead = status.alarm_minute - now_minute;
+        if (ahead >= 0 && ahead < 24 * 60) face_phone_alarm = status.alarm_minute % (24 * 60);
+    }
+    face_event_valid = false;
+    const time_t now = time(NULL);
+    chronvs_phone_event_t event;
+    for (unsigned i = 0; now > 0 && chronvs_phone_calendar_get(i, &event); ++i) {
+        const int64_t end = (int64_t)event.start + (event.duration ? event.duration : 60);
+        if (end <= now) continue;
+        if ((int64_t)event.start > (int64_t)now + 24 * 3600) break;
+        face_event = event;
+        face_event_valid = true;
+        break;
+    }
+}
+
 void chronvs_watch_app_refresh(void) {
     if (!clock_face) return;
     if (chronvs_system_ui_display_is_off() || !lv_obj_is_visible(clock_face)) return;
@@ -766,6 +854,7 @@ void chronvs_watch_app_refresh(void) {
     face_weather = weather;
     face_unread = chronvs_phone_notifications_unread();
     face_next_event = chronvs_Relogio_next_event();
+    update_complications();
     lv_obj_invalidate(clock_face);
 }
 

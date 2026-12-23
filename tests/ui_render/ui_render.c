@@ -10,6 +10,8 @@
 #include <string.h>
 
 #include "ui/system_ui.h"
+#include "services/phone_calendar.h"
+#include <time.h>
 #include "lvgl.h"
 #include "apps/app_catalog.h"
 #include "apps/watch_app.h"
@@ -241,9 +243,16 @@ int main(int argc, char **argv) {
                                   "wday,206,128,1,A8B5A2;date,206,290,2,F2B84B;hands,206,206,150,F2F2E9,E47470"},
         {"face_minimal", 0x000000, "hour,206,160,5,F2B84B;min,206,264,5,F2F2E9;date,206,352,1,8A968A"},
         {"face_photo", 0x0B1510, "photo,206,206,206,0B1510,7;time,206,196,5,FFFFFF;date,206,280,2,FFFFFF"},
+        {"face_complications", 0x0B1510, "pbatarc,206,206,196,F2B84B,8;palarm,206,96,1,B7C0B5;"
+                                         "time,206,180,4,F2F2E9;event,206,262,2,F2B84B;etitle,206,300,1,F2F2E9;"
+                                         "pbat,206,346,1,B7C0B5"},
         {"face_weather", 0x0E1A24, "wicon,206,118,84,F2F2E9;temp,206,206,4,F2F2E9;range,206,262,1,A8C0D0;"
                                    "time,206,320,3,F2B84B"},
     };
+    /* A phone calendar event two hours from now, for the event complications. */
+    chronvs_phone_calendar_put(&(chronvs_phone_event_t){.id = 1, .start = (uint32_t)time(NULL) + 7200,
+                                                       .duration = 3600, .title = "Reunião de equipe do projeto"});
+    chronvs_phone_calendar_poll();
     for (size_t i = 0; i < sizeof(faces) / sizeof(faces[0]); ++i) {
         chronvs_watch_face_receive(faces[i].file, faces[i].background, faces[i].spec);
         chronvs_watch_face_poll();

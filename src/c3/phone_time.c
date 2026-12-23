@@ -11,6 +11,7 @@
 #include "esp_attr.h"
 #include "c3/board.h"
 #include "apps/watch_app.h"
+#include "services/phone_calendar.h"
 #include "c3/sleep_schedule.h"
 #include "services/watch_face.h"
 
@@ -538,12 +539,14 @@ void chronvs_c3_phone_time_poll(void) {
     }
     const int64_t now = esp_timer_get_time();
     chronvs_phone_features_poll();
-    static uint32_t face_revision, photo_revision;
+    static uint32_t face_revision, photo_revision, calendar_revision;
     chronvs_watch_face_poll();
-    /* A new face, or a newly decoded photo it may show. */
-    if (face_revision != chronvs_watch_face_revision() || photo_revision != chronvs_phone_photo_revision()) {
+    /* A new face, a newly decoded photo or a calendar change it may show. */
+    if (face_revision != chronvs_watch_face_revision() || photo_revision != chronvs_phone_photo_revision() ||
+        calendar_revision != chronvs_phone_calendar_revision()) {
         face_revision = chronvs_watch_face_revision();
         photo_revision = chronvs_phone_photo_revision();
+        calendar_revision = chronvs_phone_calendar_revision();
         chronvs_watch_app_refresh();
     }
     chronvs_phone_sync_poll();

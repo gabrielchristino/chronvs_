@@ -70,6 +70,19 @@ int main(void) {
     CHECK(chronvs_face_parse("photo,206,206,206,0B1510", 0, &face) == 0);
     CHECK(chronvs_face_parse("photo,206,206,206,0B1510,0", 0, &face) == 0);
     CHECK(!chronvs_face_kind_is_text(CHRONVS_FACE_PHOTO));
+    /* Complications from the phone (v0.5.14). */
+    CHECK(chronvs_face_parse("pbat,206,346,1,B7C0B5;pbatarc,206,206,196,F2B84B;palarm,206,96,2,FFFFFF;"
+                             "event,206,262,4,F2B84B;etitle,206,300,1,FFFFFF", 0, &face) == 5);
+    CHECK(face.elements[0].kind == CHRONVS_FACE_PHONE_BATTERY && chronvs_face_kind_is_text(CHRONVS_FACE_PHONE_BATTERY));
+    CHECK(!chronvs_face_kind_is_numeric(CHRONVS_FACE_PHONE_BATTERY)); /* The big digits have no "%". */
+    CHECK(face.elements[1].kind == CHRONVS_FACE_PHONE_GAUGE && face.elements[1].extra == 6 &&
+          !chronvs_face_kind_is_text(CHRONVS_FACE_PHONE_GAUGE));
+    CHECK(face.elements[2].kind == CHRONVS_FACE_PHONE_ALARM && chronvs_face_kind_is_numeric(CHRONVS_FACE_PHONE_ALARM));
+    CHECK(face.elements[3].kind == CHRONVS_FACE_EVENT && face.elements[3].size == 4);
+    CHECK(face.elements[4].kind == CHRONVS_FACE_EVENT_TITLE && !chronvs_face_kind_is_numeric(CHRONVS_FACE_EVENT_TITLE));
+    CHECK(chronvs_face_parse("pbatarc,206,206,196,F2B84B,12", 0, &face) == 1 && face.elements[0].extra == 12);
+    CHECK(chronvs_face_parse("pbatarc,206,206,196,F2B84B,0", 0, &face) == 0);
+    CHECK(chronvs_face_parse("pbat,206,346,6,B7C0B5", 0, &face) == 0); /* Text sizes are 1 to 5. */
     if (failures) return 1;
     puts("Watch face spec tests passed");
     return 0;

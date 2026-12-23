@@ -162,8 +162,12 @@ void chronvs_phone_features_poll(void) {
         camera_shots += pending.shots;
     }
     if (pending.flags & STATUS) {
+        /* The faces show the phone battery and alarm: redraw on a change. */
+        const bool changed = !phone_status_known || phone_status.battery != pending.status.battery ||
+                             phone_status.alarm_minute != pending.status.alarm_minute;
         phone_status = pending.status;
         phone_status_known = true;
+        if (changed) chronvs_watch_app_refresh();
     }
     if (pending.flags & TRACK) current_track = pending.track;
     if (pending.flags & PLAYING) playing = pending.playing;

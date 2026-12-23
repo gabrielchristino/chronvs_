@@ -16,7 +16,8 @@ bool chronvs_phone_status_get(chronvs_phone_status_t *out) {
     /* CHRONVS_RINGER=1 or 2 renders the vibrate or silent symbol. */
     const char *ringer = getenv("CHRONVS_RINGER");
     *out = (chronvs_phone_status_t){.battery = 82, .charging = false,
-                                    .ringer = ringer ? (chronvs_ringer_t)atoi(ringer) : CHRONVS_RINGER_NORMAL};
+                                    .ringer = ringer ? (chronvs_ringer_t)atoi(ringer) : CHRONVS_RINGER_NORMAL,
+                                    .alarm_minute = 14187990 /* 22/12/2026 18:30 */};
     return true;
 }
 

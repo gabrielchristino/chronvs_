@@ -6,10 +6,12 @@
 static const char *const kinds[CHRONVS_FACE_KINDS] = {
     "time", "hour", "min", "sec", "date", "wday", "day", "month", "year", "temp",
     "range", "wicon", "alarm", "unread", "text", "ring", "disk", "ticks", "hands",
-    "hhand", "mhand", "shand", "photo",
+    "hhand", "mhand", "shand", "photo", "pbat", "pbatarc", "palarm", "event", "etitle",
 };
 
 bool chronvs_face_kind_is_text(uint8_t kind) {
+    if (kind == CHRONVS_FACE_PHONE_BATTERY || kind == CHRONVS_FACE_PHONE_ALARM ||
+        kind == CHRONVS_FACE_EVENT || kind == CHRONVS_FACE_EVENT_TITLE) return true;
     return kind <= CHRONVS_FACE_LABEL && kind != CHRONVS_FACE_WICON;
 }
 
@@ -18,6 +20,7 @@ bool chronvs_face_kind_is_numeric(uint8_t kind) {
         case CHRONVS_FACE_TIME: case CHRONVS_FACE_HOUR: case CHRONVS_FACE_MINUTE:
         case CHRONVS_FACE_SECOND: case CHRONVS_FACE_DAY: case CHRONVS_FACE_YEAR:
         case CHRONVS_FACE_TEMP: case CHRONVS_FACE_ALARM: case CHRONVS_FACE_UNREAD:
+        case CHRONVS_FACE_PHONE_ALARM: case CHRONVS_FACE_EVENT: /* pbat: the big digits lack "%". */
             return true;
         default:
             return false;
@@ -77,6 +80,11 @@ static bool parse_element(char *item, chronvs_face_element_t *element) {
         case CHRONVS_FACE_LABEL:
             if (!extra || !*extra || strlen(extra) >= CHRONVS_FACE_TEXT) return false;
             strcpy(element->text, extra);
+            break;
+        case CHRONVS_FACE_PHONE_GAUGE:
+            element->extra = 6;
+            if (extra && !parse_number(extra, 1, 40, &number)) return false;
+            if (extra) element->extra = (int32_t)number;
             break;
         case CHRONVS_FACE_RING:
             element->extra = 2;

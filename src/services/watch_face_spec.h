@@ -47,6 +47,12 @@ typedef enum {
     CHRONVS_FACE_MINUTE_HAND,
     CHRONVS_FACE_SECOND_HAND,
     CHRONVS_FACE_PHOTO,  /* The whole screen from the watch-face photo; color fills it while missing */
+    /* Complications, from the phone (since v0.5.14). */
+    CHRONVS_FACE_PHONE_BATTERY, /* "pbat": 82%; empty when unknown */
+    CHRONVS_FACE_PHONE_GAUGE,   /* "pbatarc": arc of the phone battery, size = radius, extra = width */
+    CHRONVS_FACE_PHONE_ALARM,   /* "palarm": next Android alarm in 24 h, 07:00; empty when none */
+    CHRONVS_FACE_EVENT,         /* "event": start of the next phone calendar event in 24 h, 14:30 */
+    CHRONVS_FACE_EVENT_TITLE,   /* "etitle": its title, shortened */
     CHRONVS_FACE_KINDS,
 } chronvs_face_kind_t;
 

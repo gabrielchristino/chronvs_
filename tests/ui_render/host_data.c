@@ -1,6 +1,8 @@
 /* Data the screens read on the PC, where the generated stubs would return 0:
  * functions that fill structures or return text. ui_render.c sets the clock
  * (Tuesday, 22/12/2026 10:09) through the real Relogio service. */
+#include <stdlib.h>
+
 #include "c3/phone_features.h"
 #include "c3/phone_ota.h"
 #include "services/Relogio_service.h"
@@ -11,7 +13,10 @@ void chronvs_phone_ota_about(chronvs_phone_ota_about_t *out) {
 
 
 bool chronvs_phone_status_get(chronvs_phone_status_t *out) {
-    *out = (chronvs_phone_status_t){.battery = 82, .charging = false, .ringer = CHRONVS_RINGER_NORMAL};
+    /* CHRONVS_RINGER=1 or 2 renders the vibrate or silent symbol. */
+    const char *ringer = getenv("CHRONVS_RINGER");
+    *out = (chronvs_phone_status_t){.battery = 82, .charging = false,
+                                    .ringer = ringer ? (chronvs_ringer_t)atoi(ringer) : CHRONVS_RINGER_NORMAL};
     return true;
 }
 

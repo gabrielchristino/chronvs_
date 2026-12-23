@@ -141,12 +141,22 @@ embaixo e, nos lados, os apps mais usados (`ring_apps` em
 Notificações e Câmera. Tocar abre o app e fecha o painel; um app ausente
 deixa o círculo vazio, só com o contorno.
 
+Desde 23/12/2026 os símbolos do painel seguem o estilo dos ícones do
+launcher (`ui/icon_draw.h`): a forma em amarelo e um detalhe em branco.
+Desligar tem o arco amarelo e o traço branco; a lanterna, o corpo amarelo e
+os raios brancos; Localizar celular, o contorno amarelo com alto-falante e
+botão brancos; Ajustes usa o ícone do próprio app. O modo de toque do
+celular é um alto-falante amarelo: com som, ondas brancas; silencioso, um
+traço branco o corta; vibrar, um celular amarelo com tracinhos brancos dos
+lados. O sino fica só com as Notificações. `CHRONVS_RINGER=1` ou `2` no
+renderizador do PC mostra o vibrar ou o silencioso.
+
 - **Perfil** (superior esquerdo) alterna `15s`, `30s`, `ON` e `5s`.
 - **ECO** (superior direito) liga e desliga a economia: entrar fixa 35%;
   sair mantém 35%, sem restaurar o brilho anterior.
 - **Desligar** (à esquerda do celular) abre a confirmação de desligamento.
-- **Celular** (centro) mostra o modo de toque do celular (sino, `VIB` ou
-  mudo) sobre a bateria dele (`82%`, `+` carregando; `--` antes da primeira
+- **Celular** (centro) mostra o modo de toque do celular (alto-falante com
+  ondas, celular vibrando ou alto-falante cortado) sobre a bateria dele (`82%`, `+` carregando; `--` antes da primeira
   leitura). Tocar alterna normal → vibrar → silencioso. Os dados vêm do
   Gadgetbridge Chronvs a cada conexão (`chronvs-phone`); o launcher continua
   no arraste para cima do mostrador. Silenciar exige que o app tenha acesso

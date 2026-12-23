@@ -28,6 +28,7 @@
 #include "ui/control_style.h"
 #include "services/weather_service.h"
 #include "ui/weather_icon.h"
+#include "ui/icon_draw.h"
 
 
 #define COLOR_PANEL       0x26302B
@@ -456,6 +457,8 @@ void chronvs_system_ui_apply_settings(int light, int power) {
     if (changed) ESP_LOGI(TAG, "Settings changed from the phone");
 }
 
+static uint8_t ringer_shown; /* chronvs_ringer_t drawn by draw_ringer. */
+
 /* Phone circle: ringer symbol over the phone's battery, from the fork's
  * chronvs-phone line; "--" before the first one. */
 static void update_phone_circle(void) {
@@ -467,10 +470,8 @@ static void update_phone_circle(void) {
     phone_drawn = true;
     phone_shown = status;
     phone_shown_known = known;
-    static const char *const symbols[] = {LV_SYMBOL_BELL, "VIB", LV_SYMBOL_MUTE};
-    const unsigned ringer = known && status.ringer <= CHRONVS_RINGER_SILENT ? status.ringer : 0;
-    lv_label_set_text(phone_symbol, symbols[ringer]);
-    lv_obj_set_style_text_font(phone_symbol, ringer == CHRONVS_RINGER_VIBRATE ? SHORTCUT_FONT : CHRONVS_FONT_24, 0);
+    ringer_shown = known && status.ringer <= CHRONVS_RINGER_SILENT ? (uint8_t)status.ringer : 0;
+    lv_obj_invalidate(phone_symbol);
     char text[12] = "--";
     if (known && status.battery >= 0)
         snprintf(text, sizeof(text), "%d%%%s", status.battery, status.charging ? "+" : "");
@@ -533,54 +534,61 @@ static void find_phone_event(lv_event_t *event) {
     if (chronvs_app_open("find_phone")) animate_menu(false);
 }
 
-/* Outer-ring symbols, drawn: a flashlight with its beam, and a phone. */
-static void ring_symbol_draw(lv_event_t *event) {
-    lv_obj_t *symbol = lv_event_get_target(event);
-    lv_area_t b;
-    lv_obj_get_coords(symbol, &b);
-    lv_draw_ctx_t *ctx = lv_event_get_draw_ctx(event);
-    const lv_color_t color = lv_color_hex(COLOR_TEXT);
-    lv_draw_rect_dsc_t rect;
-    lv_draw_rect_dsc_init(&rect);
-    lv_draw_line_dsc_t line;
-    lv_draw_line_dsc_init(&line);
-    line.color = color;
-    line.width = CHRONVS_PX(3);
-    line.round_start = line.round_end = true;
-    if (lv_event_get_user_data(event)) { /* Phone: outline, speaker and button. */
-        rect.bg_opa = LV_OPA_TRANSP;
-        rect.border_color = color;
-        rect.border_width = CHRONVS_PX(3);
-        rect.radius = CHRONVS_PX(5);
-        lv_area_t body = {b.x1 + CHRONVS_PX(6), b.y1 + CHRONVS_PX(1), b.x2 - CHRONVS_PX(6), b.y2 - CHRONVS_PX(1)};
-        lv_draw_rect(ctx, &rect, &body);
-        const lv_coord_t cx = (b.x1 + b.x2) / 2;
-        line.width = CHRONVS_PX(2);
-        lv_point_t a = {cx - CHRONVS_PX(3), b.y1 + CHRONVS_PX(6)}, z = {cx + CHRONVS_PX(3), b.y1 + CHRONVS_PX(6)};
-        lv_draw_line(ctx, &line, &a, &z);
-        rect.bg_color = color;
-        rect.bg_opa = LV_OPA_COVER;
-        rect.border_width = 0;
-        rect.radius = LV_RADIUS_CIRCLE;
-        lv_area_t dot = {cx - CHRONVS_PX(2), b.y2 - CHRONVS_PX(8), cx + CHRONVS_PX(2), b.y2 - CHRONVS_PX(4)};
-        lv_draw_rect(ctx, &rect, &dot);
+/* Panel symbols in the launcher icons' style (icon_draw.h, 44 px box):
+ * the shape in the accent, one detail in the text colour (23/12/2026). */
+static void draw_torch(const chronvs_icon_t *icon) {
+    chronvs_icon_block(icon, 14, 15, 30, 21, 2, CHRONVS_UI_ACCENT);
+    chronvs_icon_block(icon, 18, 21, 26, 38, 2, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 22, 10, 22, 5, CHRONVS_UI_TEXT);
+    chronvs_icon_line(icon, 15, 11, 11, 7, CHRONVS_UI_TEXT);
+    chronvs_icon_line(icon, 29, 11, 33, 7, CHRONVS_UI_TEXT);
+}
+
+static void draw_find_phone(const chronvs_icon_t *icon) {
+    chronvs_icon_frame(icon, 14, 5, 30, 39, 4, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 19, 10, 25, 10, CHRONVS_UI_TEXT);
+    chronvs_icon_dot(icon, 22, 33, 2, CHRONVS_UI_TEXT);
+}
+
+static void draw_power(const chronvs_icon_t *icon) {
+    chronvs_icon_arc(icon, 22, 24, 13, 300, 240, CHRONVS_UI_ACCENT);
+    chronvs_icon_line(icon, 22, 7, 22, 22, CHRONVS_UI_TEXT);
+}
+
+/* The phone's ringer: a speaker with sound waves, a vibrating phone, or the
+ * speaker struck through (the bell stays with Notificações). */
+static void draw_ringer(const chronvs_icon_t *icon) {
+    if (ringer_shown == CHRONVS_RINGER_VIBRATE) {
+        chronvs_icon_frame(icon, 15, 8, 29, 36, 3, CHRONVS_UI_ACCENT);
+        chronvs_icon_line(icon, 9, 16, 9, 28, CHRONVS_UI_TEXT);
+        chronvs_icon_line(icon, 35, 16, 35, 28, CHRONVS_UI_TEXT);
         return;
     }
-    /* Flashlight pointing up: handle, wider head, three rays. */
-    rect.bg_color = color;
-    rect.radius = CHRONVS_PX(2);
-    const lv_coord_t cx = (b.x1 + b.x2) / 2;
-    lv_area_t handle = {cx - CHRONVS_PX(4), b.y1 + CHRONVS_PX(17), cx + CHRONVS_PX(4), b.y2};
-    lv_draw_rect(ctx, &rect, &handle);
-    lv_area_t head = {cx - CHRONVS_PX(8), b.y1 + CHRONVS_PX(10), cx + CHRONVS_PX(8), b.y1 + CHRONVS_PX(16)};
-    lv_draw_rect(ctx, &rect, &head);
-    static const int8_t rays[3][4] = {{0, 6, 0, 1}, {-6, 7, -10, 3}, {6, 7, 10, 3}};
-    line.width = CHRONVS_PX(2);
-    for (unsigned i = 0; i < 3; ++i) {
-        lv_point_t p = {cx + CHRONVS_PX(rays[i][0]), b.y1 + CHRONVS_PX(rays[i][1])};
-        lv_point_t q = {cx + CHRONVS_PX(rays[i][2]), b.y1 + CHRONVS_PX(rays[i][3])};
-        lv_draw_line(ctx, &line, &p, &q);
+    static const float cone[] = {14, 17, 24, 9, 24, 35, 14, 27};
+    chronvs_icon_block(icon, 7, 17, 15, 27, 1, CHRONVS_UI_ACCENT);
+    chronvs_icon_fill(icon, cone, 4, CHRONVS_UI_ACCENT);
+    if (ringer_shown == CHRONVS_RINGER_SILENT) {
+        chronvs_icon_line(icon, 7, 7, 37, 37, CHRONVS_UI_TEXT);
+        return;
     }
+    chronvs_icon_arc(icon, 25, 22, 6, 315, 45, CHRONVS_UI_TEXT);
+    chronvs_icon_arc(icon, 25, 22, 12, 315, 45, CHRONVS_UI_TEXT);
+}
+
+/* An icon box of side reference px, centred dy below the middle of parent. */
+static lv_obj_t *panel_icon(lv_obj_t *parent, int side, int dy) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, CHRONVS_PX(side), CHRONVS_PX(side));
+    lv_obj_align(box, LV_ALIGN_CENTER, 0, CHRONVS_PX(dy));
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    return box;
+}
+
+static const chronvs_app_t *find_app(const char *id) {
+    for (size_t j = 0; j < chronvs_app_count(); ++j)
+        if (!strcmp(chronvs_app_at(j)->id, id)) return chronvs_app_at(j);
+    return NULL;
 }
 
 static void settings_event(lv_event_t *event) {
@@ -812,9 +820,8 @@ static void create_quick_settings(void) {
                                      chronvs_ui_hex_offsets[3].y - 72, true);
     lv_obj_add_flag(phone_button, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(phone_button, phone_event, LV_EVENT_CLICKED, NULL);
-    phone_symbol = lv_label_create(phone_button);
-    lv_obj_set_style_text_color(phone_symbol, lv_color_hex(COLOR_TEXT), 0);
-    lv_obj_align(phone_symbol, LV_ALIGN_CENTER, 0, CHRONVS_PX(-13));
+    phone_symbol = panel_icon(phone_button, 30, -13);
+    chronvs_icon_bind(phone_symbol, draw_ringer);
     phone_value = lv_label_create(phone_button);
     lv_obj_set_style_text_font(phone_value, SHORTCUT_FONT, 0);
     lv_obj_set_style_text_color(phone_value, lv_color_hex(COLOR_TEXT), 0);
@@ -825,11 +832,7 @@ static void create_quick_settings(void) {
                                      chronvs_ui_hex_offsets[2].y - 72, true);
     lv_obj_add_flag(power_button, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(power_button, power_event, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *power_icon = lv_label_create(power_button);
-    lv_label_set_text(power_icon, LV_SYMBOL_POWER);
-    lv_obj_set_style_text_font(power_icon, CHRONVS_FONT_24, 0);
-    lv_obj_set_style_text_color(power_icon, lv_color_hex(COLOR_TEXT), 0);
-    lv_obj_center(power_icon);
+    chronvs_icon_bind(panel_icon(power_button, 44, 0), draw_power);
 
     weather_button = create_round_slot(settings_panel, chronvs_ui_hex_offsets[4].x,
                                                chronvs_ui_hex_offsets[4].y - 72, true);
@@ -851,42 +854,27 @@ static void create_quick_settings(void) {
                                         chronvs_ui_hex_offsets[6].y - 72, true);
     lv_obj_add_flag(settings_button, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_add_event_cb(settings_button, settings_event, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *settings_glyph = lv_label_create(settings_button);
-    lv_label_set_text(settings_glyph, LV_SYMBOL_SETTINGS);
-    lv_obj_set_style_text_font(settings_glyph, CHRONVS_FONT_24, 0);
-    lv_obj_set_style_text_color(settings_glyph, lv_color_hex(COLOR_TEXT), 0);
-    lv_obj_center(settings_glyph);
+    /* The Ajustes app's own icon. */
+    const chronvs_app_t *settings_app = find_app("settings");
+    if (settings_app && settings_app->create_icon) settings_app->create_icon(panel_icon(settings_button, 44, 0));
 
     /* Outer ring of the honeycomb (control_style.h): flashlight above,
      * Localizar celular below, the most used apps on the sides. */
     for (unsigned i = 0; i < sizeof(ring_apps) / sizeof(ring_apps[0]); ++i) {
         const lv_point_t at = chronvs_ui_hex_ring_offsets[ring_apps[i].slot];
-        const chronvs_app_t *app = NULL;
-        for (size_t j = 0; j < chronvs_app_count() && !app; ++j)
-            if (!strcmp(chronvs_app_at(j)->id, ring_apps[i].app)) app = chronvs_app_at(j);
+        const chronvs_app_t *app = find_app(ring_apps[i].app);
         lv_obj_t *button = create_round_slot(settings_panel, at.x, at.y, app != NULL);
         if (!app) continue; /* Left outlined if the app is missing. */
         lv_obj_add_flag(button, LV_OBJ_FLAG_EVENT_BUBBLE);
         lv_obj_add_event_cb(button, ring_app_event, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
-        if (!app->create_icon) continue;
-        lv_obj_t *icon = lv_obj_create(button);
-        lv_obj_remove_style_all(icon);
-        lv_obj_set_size(icon, CHRONVS_PX(44), CHRONVS_PX(44));
-        lv_obj_center(icon);
-        lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        app->create_icon(icon);
+        if (app->create_icon) app->create_icon(panel_icon(button, 44, 0));
     }
     for (unsigned i = 0; i < 2; ++i) {
         const lv_point_t at = chronvs_ui_hex_ring_offsets[i == 0 ? CHRONVS_UI_RING_TOP : CHRONVS_UI_RING_BOTTOM];
         lv_obj_t *button = create_round_slot(settings_panel, at.x, at.y, true);
         lv_obj_add_flag(button, LV_OBJ_FLAG_EVENT_BUBBLE);
         lv_obj_add_event_cb(button, i == 0 ? torch_button_event : find_phone_event, LV_EVENT_CLICKED, NULL);
-        lv_obj_t *symbol = lv_obj_create(button);
-        lv_obj_remove_style_all(symbol);
-        lv_obj_set_size(symbol, CHRONVS_PX(30), CHRONVS_PX(30));
-        lv_obj_center(symbol);
-        lv_obj_clear_flag(symbol, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_event_cb(symbol, ring_symbol_draw, LV_EVENT_DRAW_MAIN, (void *)(uintptr_t)i);
+        chronvs_icon_bind(panel_icon(button, 44, 0), i == 0 ? draw_torch : draw_find_phone);
     }
 
     lv_obj_add_flag(settings_panel, LV_OBJ_FLAG_HIDDEN);

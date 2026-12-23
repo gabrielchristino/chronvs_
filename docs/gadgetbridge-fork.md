@@ -46,6 +46,8 @@ acompanhando o upstream sem conflitos.
 | `main/.../devices/chronvs/ChronvsNotes.java`, `ChronvsNotesActivity.java` | Novos. Cópia das notas do relógio no celular e a tela para lê-las e editá-las. |
 | `test/.../chronvs/ChronvsPhoneStatusTest.java`, `ChronvsScreenshotTest.java`, `devices/chronvs/ChronvsNotesTest.kt` | Novos. |
 | `chronvs/res/values/strings.xml` | Novo sabor: nome do app e authority própria do provider. |
+| `main/.../devices/chronvs/ChronvsHomeActivity.java` | Novo. Tela inicial do app no sabor Chronvs: cards nas cores do relógio, alguns com valor ao vivo (mostrador com prévia, brilho, tela acesa, sono, as duas primeiras notas e firmware com **Atualizar**) e atalhos para contatos, notificações, diagnóstico e o Gadgetbridge completo. |
+| `main/.../activities/ControlCenterv2.java` | `openChronvsHome()`: no sabor `chronvs`, com um Tempus pareado e fora da primeira execução, abre a tela de cards. O extra `chronvs_full` (o card **Gadgetbridge**) e o atalho de conectar mantêm a tela original. |
 | `../build.gradle.kts` (módulo `app`) | Sabor `chronvs`: `applicationIdSuffix ".chronvs"`, `versionNameSuffix "-chronvs"`. |
 
 ### ChronvsCoordinator

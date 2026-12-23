@@ -102,7 +102,9 @@ cópia** e **Excluir** (os seus). No editor (`ChronvsFaceEditorActivity`):
 - **Cor** e **Fundo** abrem o mesmo seletor: as paletas **Tempus** (16)
   e **Padrão** (32 cores comuns), **Minhas cores** (as 16 últimas
   aplicadas fora das paletas, em `chronvs_face_colors`), o código
-  `#RRGGBB` editável e controles de matiz, saturação e brilho. Tocar numa
+  `#RRGGBB` editável e um seletor visual: um quadrado de saturação (na
+  horizontal) e brilho (na vertical) com uma faixa de matiz embaixo,
+  tocados ou arrastados. Tocar numa
   cor a seleciona; **Aplicar** a usa. **Copiar código** e **Colar código**
   levam uma cor de um elemento a outro pela área de transferência. O
   relógio mostra 16 bits de cor, então tons muito próximos podem coincidir.

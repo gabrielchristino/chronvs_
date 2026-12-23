@@ -1,8 +1,8 @@
 /* Palm over the display: the CST816D has no palm report, but a hand over the
  * glass reads as one long contact whose point stays still in one axis and
- * wobbles 20-30 px in the other, with the chip's "slide" gesture. A finger
- * held still reads 0 x 0 with the chip's long-press gesture (measured on
- * 22/12/2026, docs/interface.md). A slow drag can stay inside those
+ * wobbles 20-40 px in the other: y on 22/12/2026, x on 23/12/2026, so either
+ * axis counts. A finger held still reads 0 x 0 (docs/interface.md); the chip
+ * may call either a long press, so that gesture does not decide. A slow drag can stay inside those
  * spreads, and direction reversals do not tell them apart (palms on
  * 23/12/2026 had 0-1), so board.c acts on a palm only on the watch face,
  * where nobody drags slowly. The reversals stay in the log. Pure, so the PC
@@ -13,10 +13,10 @@
 #include <stdint.h>
 
 enum {
-    CHRONVS_PALM_MIN_MS = 1000,   /* Longer than any tap or swipe. */
-    CHRONVS_PALM_MAX_STILL = 8,   /* Raw x spread of a palm (0-5 measured). */
-    CHRONVS_PALM_MIN_WOBBLE = 15, /* Raw y spread: 21-30 measured for a palm, */
-    CHRONVS_PALM_MAX_WOBBLE = 45, /* 0 for a held finger; a slow scroll goes further. */
+    CHRONVS_PALM_MIN_MS = 600,    /* Taps and swipes take 100-400 ms (700 ms palms seen). */
+    CHRONVS_PALM_MAX_STILL = 10,  /* Spread of the still axis (0-9 measured). */
+    CHRONVS_PALM_MIN_WOBBLE = 15, /* Spread of the other: 21-38 measured for a palm, */
+    CHRONVS_PALM_MAX_WOBBLE = 45, /* 0 for a held finger; a swipe goes further. */
     CHRONVS_PALM_TURN_PX = 4,     /* Hysteresis of a direction reversal. */
     CHRONVS_PALM_LONG_PRESS = 0x0C, /* CST816 gesture id. */
 };

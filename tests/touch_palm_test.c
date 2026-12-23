@@ -29,8 +29,12 @@ int main(void) {
     /* Fingers held still: 3180-3680 ms, 0 x 0, long-press gesture. */
     CHECK(!contact(3180, 0, 0, CHRONVS_PALM_LONG_PRESS));
     CHECK(!contact(3680, 0, 0, CHRONVS_PALM_LONG_PRESS));
-    /* Even with a wobble, a long press is a finger. */
-    CHECK(!contact(2000, 0, 25, CHRONVS_PALM_LONG_PRESS));
+    /* The chip called a palm (9 x 30, 860 ms) a long press on 23/12/2026. */
+    CHECK(contact(860, 9, 30, CHRONVS_PALM_LONG_PRESS));
+    /* Palms of 23/12/2026 wobbled in x: 38 x 0 (1360 ms), 25 x 0 (700 ms). */
+    CHECK(contact(1360, 38, 0, 1));
+    CHECK(contact(700, 25, 0, 1));
+    CHECK(!contact(500, 25, 0, 1));
     /* Taps and swipes: short. */
     CHECK(!contact(200, 1, 56, 1));
     CHECK(!contact(610, 149, 1, 4));
@@ -38,6 +42,8 @@ int main(void) {
     /* A long drag moves too far, a sideways one in x. */
     CHECK(!contact(1500, 2, 120, 1));
     CHECK(!contact(1500, 60, 20, 3));
+    CHECK(!contact(1280, 31, 45, 2)); /* Rolling hand, both axes: not caught. */
+    CHECK(!contact(320, 92, 5, 3));   /* Swipes on the watch face. */
     /* A slow drag inside the spreads reads as a palm (30 px in 1.5 s): the
      * watch acts on palms only on the watch face (board.c). */
     {

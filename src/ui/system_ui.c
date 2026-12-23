@@ -165,6 +165,7 @@ static bool menu_open;
 static bool menu_dragging;
 static bool menu_suppress_click;
 static bool clock_swipe_candidate;
+static bool clock_side_swipe; /* Sideways on the face: a quick screen on release. */
 static bool app_swipe_dragging;
 static bool clock_hold_candidate;
 static bool clock_hold_active;
@@ -995,6 +996,7 @@ static void clock_touch_event(lv_event_t *event) {
         gesture_start_x = point.x;
         gesture_start_y = point.y;
         clock_swipe_candidate = !wake_only_contact;
+        clock_side_swipe = false;
         clock_hold_candidate = !wake_only_contact && !menu_open;
         clock_hold_active = false;
         clock_press_tick = lv_tick_get();
@@ -1040,6 +1042,7 @@ static void clock_touch_event(lv_event_t *event) {
         }
         else if (dx > CHRONVS_PX(45) || dx < -CHRONVS_PX(45)) {
             clock_swipe_candidate = false;
+            clock_side_swipe = !menu_open && LV_ABS(dx) > LV_ABS(dy) + CHRONVS_PX(20);
         }
     }
     else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
@@ -1069,9 +1072,23 @@ static void clock_touch_event(lv_event_t *event) {
                 animate_menu(false);
             }
         }
+        else if (clock_side_swipe) {
+            /* Quick screens, as on other watches: notifications from the
+             * right (finger to the left), music from the left. Their back
+             * gesture returns here. */
+            lv_indev_get_point(lv_indev_get_act(), &point);
+            const int dx = point.x - gesture_start_x, dy = point.y - gesture_start_y;
+            const char *active = chronvs_app_active_id();
+            if (!menu_open && active && !strcmp(active, "watch") &&
+                LV_ABS(dx) > CHRONVS_PX(80) && LV_ABS(dx) > LV_ABS(dy) + CHRONVS_PX(20)) {
+                chronvs_app_open_from(dx < 0 ? "notifications" : "music", "watch");
+            }
+            mark_activity();
+        }
         else if (!wake_only_contact) {
             mark_activity();
         }
+        clock_side_swipe = false;
         touch_contact_active = false;
         wake_only_contact = false;
         clock_swipe_candidate = false;

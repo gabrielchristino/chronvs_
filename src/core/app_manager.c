@@ -77,6 +77,18 @@ bool chronvs_app_register(const chronvs_app_t *app) {
     return true;
 }
 
+static const char *back_target; /* Set by chronvs_app_open_from. */
+
+bool chronvs_app_open_from(const char *id, const char *back_id) {
+    if (!chronvs_app_open(id)) return false;
+    back_target = back_id;
+    return true;
+}
+
+void chronvs_app_back(void) {
+    chronvs_app_open(back_target ? back_target : "apps");
+}
+
 bool chronvs_app_open(const char *id) {
     app_entry_t *next = find_app(id);
     if (next == NULL) {
@@ -117,6 +129,7 @@ bool chronvs_app_open(const char *id) {
     lv_obj_set_y(next->root, 0);
     active_app = next;
     preview_app = NULL;
+    back_target = NULL;
     if (next->definition->on_show != NULL) next->definition->on_show();
     ESP_LOGI(TAG, "Opened app: %s", next->definition->id);
     return true;

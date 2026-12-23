@@ -7,7 +7,7 @@
 
 static lv_obj_t *root;
 
-static void back(void) { chronvs_app_open("apps"); }
+static void back(void) { chronvs_app_back(); }
 
 static void show(void) { chronvs_notification_view_open(root, false, -1, back); }
 

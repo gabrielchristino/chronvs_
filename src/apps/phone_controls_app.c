@@ -22,7 +22,7 @@ static void set_label(lv_obj_t *label, const char *text) {
     if (strcmp(lv_label_get_text(label), text)) lv_label_set_text(label, text);
 }
 
-static void music_back(void) { chronvs_app_open("apps"); }
+static void music_back(void) { chronvs_app_back(); }
 static void find_back(void) { chronvs_app_open("settings"); }
 
 static void send(lv_event_t *event) {

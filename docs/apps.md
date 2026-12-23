@@ -31,7 +31,7 @@ recebido e usados somente na tarefa que executa o loop LVGL.
 #include "apps/app_catalog.h"
 #include "ui/app_input.h"
 
-static void return_to_apps(void) { chronvs_app_open("apps"); }
+static void return_to_apps(void) { chronvs_app_back(); }
 static chronvs_ui_app_input_t input = {.back = return_to_apps};
 
 static void create_timer_icon(lv_obj_t *parent) {
@@ -66,7 +66,10 @@ Inclua o arquivo em `src/CMakeLists.txt`. O catálogo descobre os
 descritores registrados, sem vetor central, e comporta `CHRONVS_MAX_APPS`
 (16) registros, incluindo os internos; hoje são 14. Se faltar espaço, o boot
 registra na serial quantos apps ficaram de fora. IDs repetidos são
-rejeitados. Abra um app com `chronvs_app_open("timer")`.
+rejeitados. Abra um app com `chronvs_app_open("timer")`. `chronvs_app_open_from(id, "watch")`
+abre um app cuja primeira página volta ao mostrador (telas rápidas do arraste
+lateral); `chronvs_app_back()` volta para onde o app foi aberto, por padrão o
+launcher. Qualquer outro `chronvs_app_open` esquece essa origem.
 
 ## Ciclo de vida
 

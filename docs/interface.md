@@ -63,6 +63,7 @@ em `...`.
 | --- | --- | --- |
 | Mostrador | Arrastar da borda superior para baixo | Abre os acessos rápidos acompanhando o dedo; menos de 120 px cancela. |
 | Mostrador | Arrastar para cima | Revela o launcher desde a borda inferior. |
+| Mostrador | Arrastar para o lado | Telas rápidas, ao soltar: dedo para a esquerda abre Notificações, para a direita abre Música. Mais de 80 px, com o horizontal maior que o vertical mais 20 px (a partir de 45 px o gesto deixa de ser candidato a launcher ou acessos rápidos). O arraste para a direita dessas telas volta ao mostrador, não ao launcher (`chronvs_app_open_from`). |
 | Mostrador | Pressionar 600 ms | Atualiza a hora a cada segundo até soltar ou mover mais de 12 px. |
 | Acessos rápidos | Arrastar para cima, inclusive nos controles | Fecha depois de 5 px e consome o clique. |
 | Launcher | Tocar uma linha | Abre o app. |

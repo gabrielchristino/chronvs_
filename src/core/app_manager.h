@@ -41,6 +41,12 @@ bool chronvs_app_register(const chronvs_app_t *app);
  * (on_hide, then on_show of the new app). Opening the active app only
  * cancels a preview. False for an unknown ID or if create() fails. */
 bool chronvs_app_open(const char *id);
+/* Opens an app whose back gesture returns to back_id (the watch face for
+ * its quick screens) instead of the launcher; any other open forgets it. */
+bool chronvs_app_open_from(const char *id, const char *back_id);
+/* Leaves the active app's first page: back where it was opened from, by
+ * default the launcher ("apps"). */
+void chronvs_app_back(void);
 
 /* Drag transitions (watch <-> launcher): shows a second app at a y offset,
  * creating it if needed, without on_show/on_hide. False for an unknown ID,

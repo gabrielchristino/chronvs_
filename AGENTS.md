@@ -66,7 +66,8 @@ conflitos com conteúdo rolável e documente exceções e mapeamentos por app.
 Preserve estes contratos, salvo pedido explícito do usuário:
 
 - Mostrador: arrastar da borda superior para baixo abre acessos rápidos;
-  arrastar para cima abre a lista de apps.
+  arrastar para cima abre a lista de apps; arrastar para o lado abre telas
+  rápidas (esquerda: Notificações; direita: Música), que voltam ao mostrador.
 - Painel rápido: arrastar para cima fecha, inclusive a partir dos controles,
   consumindo o clique ao reconhecer o gesto. O círculo inferior esquerdo alterna
   `10% → 35% → 50% → 75% → 100%`, desativando ECO. O círculo ECO: entrar fixa 35%;

@@ -99,6 +99,13 @@ cópia** e **Excluir** (os seus). No editor (`ChronvsFaceEditorActivity`):
   horizontal**, **Centralizar na vertical**, **Na frente** (desenhado por
   último) e **Fundo**. Sem elemento selecionado, os que dependem dele
   ficam apagados.
+- **Cor** e **Fundo** abrem o mesmo seletor: as paletas **Tempus** (16)
+  e **Padrão** (32 cores comuns), **Minhas cores** (as 16 últimas
+  aplicadas fora das paletas, em `chronvs_face_colors`), o código
+  `#RRGGBB` editável e controles de matiz, saturação e brilho. Tocar numa
+  cor a seleciona; **Aplicar** a usa. **Copiar código** e **Colar código**
+  levam uma cor de um elemento a outro pela área de transferência. O
+  relógio mostra 16 bits de cor, então tons muito próximos podem coincidir.
 - **Detalhe** muda o texto de `text`, a espessura do aro e dos ponteiros
   separados, o comprimento das marcações ou liga o segundos dos ponteiros
   juntos.

@@ -17,6 +17,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "services/Relogio_service.h"
 #include "services/watch_face.h"
 #include "ui/system_ui.h"
 
@@ -35,6 +36,7 @@ static struct {
 
 static struct {
     char *note;          /* chronvs-note answer, or NULL. */
+    char *reminders;     /* chronvs-reminders, or NULL when sent. */
     char notes[112];     /* chronvs-notes revisions, "" when sent. */
     char config[112];    /* chronvs-cfg, "" when sent. */
 } outbox;
@@ -42,6 +44,8 @@ static struct {
 static atomic_bool announce; /* Hello seen: send revisions and settings. */
 static bool fork_known;
 static uint32_t sent_revision;
+static uint32_t sent_reminders;
+static bool reminders_sent_once;
 static uint32_t sent_settings, sent_sleep;
 static uint16_t note_gets;
 static char *deferred_put; /* Waits while Notas is on screen. */
@@ -146,6 +150,21 @@ bool chronvs_phone_sync_send(uint16_t connection, chronvs_phone_sync_write_t wri
             return false;
         }
     }
+    portENTER_CRITICAL(&lock);
+    char *reminders = outbox.reminders;
+    outbox.reminders = NULL;
+    portEXIT_CRITICAL(&lock);
+    if (reminders) {
+        if (write(connection, reminders)) free(reminders);
+        else {
+            portENTER_CRITICAL(&lock);
+            const bool keep = !outbox.reminders;
+            if (keep) outbox.reminders = reminders;
+            portEXIT_CRITICAL(&lock);
+            if (!keep) free(reminders);
+            return false;
+        }
+    }
     char *const fields[] = {outbox.notes, outbox.config};
     for (unsigned i = 0; i < 2; ++i) {
         portENTER_CRITICAL(&lock);
@@ -160,6 +179,29 @@ bool chronvs_phone_sync_send(uint16_t connection, chronvs_phone_sync_write_t wri
         }
     }
     return chronvs_phone_shot_send(connection, write);
+}
+
+/* The watch's reminders, for the fork's copy in the phone calendar. */
+static void prepare_reminders(void) {
+    chronvs_phone_reminder_t items[CHRONVS_REMINDER_LIMIT];
+    unsigned count = 0;
+    for (unsigned i = 0; i < CHRONVS_REMINDER_LIMIT; ++i) {
+        const chronvs_reminder_t *r = chronvs_reminder_get(i);
+        if (!r) continue;
+        items[count++] = (chronvs_phone_reminder_t){r->year, r->month, r->day, r->hour, r->minute, r->done,
+                                                    r->title};
+    }
+    char *line = take_internal(CHRONVS_PHONE_REMINDERS_LINE_BYTES);
+    if (!line || !chronvs_phone_reminders_text(line, CHRONVS_PHONE_REMINDERS_LINE_BYTES, items, count)) {
+        ESP_LOGW(TAG, "Reminders not prepared for the phone");
+        free(line);
+        return;
+    }
+    portENTER_CRITICAL(&lock);
+    char *old = outbox.reminders;
+    outbox.reminders = line;
+    portEXIT_CRITICAL(&lock);
+    free(old);
 }
 
 static void save_note(unsigned slot, char *text) {
@@ -250,6 +292,11 @@ void chronvs_phone_sync_poll(void) {
             portEXIT_CRITICAL(&lock);
         }
         sent_revision = chronvs_Notas_latest_revision();
+    }
+    if (hello || !reminders_sent_once || chronvs_reminder_revision() != sent_reminders) {
+        sent_reminders = chronvs_reminder_revision();
+        reminders_sent_once = true;
+        prepare_reminders();
     }
     uint8_t light, power;
     const uint32_t settings = chronvs_system_ui_settings(&light, &power);

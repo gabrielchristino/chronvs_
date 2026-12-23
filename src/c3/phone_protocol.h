@@ -26,6 +26,19 @@ size_t chronvs_phone_reply_text(char *out, size_t capacity, int32_t id, const ch
 /* A 1024-byte note of emoji is 3072 bytes once escaped. */
 #define CHRONVS_PHONE_NOTE_LINE_BYTES 3200
 size_t chronvs_phone_note_text(char *out, size_t capacity, unsigned slot, uint32_t revision, const char *text);
+/* Reminders created on the watch, for the fork to mirror in the phone's
+ * calendar: {"t":"chronvs-reminders","r":[{"at":"2026-12-24T09:30",
+ * "done":0,"s":"title"},...]} + CRLF, local time. Each escaped title is cut
+ * at CHRONVS_PHONE_REMINDER_TITLE_BUDGET bytes, so 12 reminders always fit
+ * in CHRONVS_PHONE_REMINDERS_LINE_BYTES. 0 if it does not fit. */
+typedef struct {
+    uint8_t year, month, day, hour, minute, done; /* year 0..99 = 2000..2099 */
+    const char *title;
+} chronvs_phone_reminder_t;
+#define CHRONVS_PHONE_REMINDER_TITLE_BUDGET 160
+#define CHRONVS_PHONE_REMINDERS_LINE_BYTES 2560
+size_t chronvs_phone_reminders_text(char *out, size_t capacity, const chronvs_phone_reminder_t *items,
+                                    unsigned count);
 /* New SMS: {"t":"notify","n":"REPLY","tel":...,"msg":...} + CRLF. Gadgetbridge
  * sends it with SmsManager when it holds the SEND_SMS permission. The number
  * keeps only digits and a leading '+'. Returns 0 if it does not fit or the

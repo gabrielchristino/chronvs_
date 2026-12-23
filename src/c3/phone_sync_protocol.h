@@ -19,6 +19,10 @@
  * Watch -> phone:
  *   {"t":"chronvs-notes","rev":[r0,...,r11]}       revision of each slot, 0 empty;
  *                                                  after the hello and every change
+ *   {"t":"chronvs-reminders","r":[{"at":"YYYY-MM-DDTHH:MM","done":0,"s":"..."}]}
+ *                                                  the watch's reminders (local
+ *                                                  time); after the hello and
+ *                                                  every change
  *   {"t":"chronvs-note","slot":N,"rev":R,"text":"..."}  answer to note-get
  *
  * Screenshot: GB({"t":"chronvs-shot"}) asks for one; the watch answers

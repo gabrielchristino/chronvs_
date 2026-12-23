@@ -2,6 +2,7 @@
 #include "c3/phone_time.h"
 
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 
 bool chronvs_phone_parse_time(const char *line, int64_t *seconds) {
@@ -78,9 +79,12 @@ static unsigned next_code(const unsigned char **text) {
 
 /* Appends message as a JSON string body plus "}CRLF after out[0..length).
  * lines keeps line breaks as \n (notes); otherwise they become spaces. */
-static size_t finish_text(char *out, size_t capacity, int length, const char *message, bool lines) {
-    if (length < 0 || (size_t)length >= capacity) return 0;
-    size_t used = (size_t)length;
+/* Appends message JSON-escaped at out + used, at most budget bytes of it
+ * (whole characters), leaving room for tail bytes. Returns the new length,
+ * or 0 if it does not fit. */
+static size_t append_escaped(char *out, size_t capacity, size_t used, const char *message, bool lines,
+                             size_t budget, size_t tail) {
+    const size_t start = used;
     for (const unsigned char *p = (const unsigned char *)message; *p;) {
         unsigned code = next_code(&p);
         char piece[16];
@@ -94,11 +98,40 @@ static size_t finish_text(char *out, size_t capacity, int length, const char *me
             snprintf(piece, sizeof(piece), "\\u%04x\\u%04x", 0xd800 + (code >> 10), 0xdc00 + (code & 0x3ff));
         }
         const size_t piece_length = strlen(piece);
-        if (used + piece_length + 5 > capacity) return 0;
+        if (used - start + piece_length > budget) break;
+        if (used + piece_length + tail > capacity) return 0;
         memcpy(out + used, piece, piece_length);
         used += piece_length;
     }
+    return used;
+}
+
+static size_t finish_text(char *out, size_t capacity, int length, const char *message, bool lines) {
+    if (length < 0 || (size_t)length >= capacity) return 0;
+    const size_t used = append_escaped(out, capacity, (size_t)length, message, lines, SIZE_MAX, 5);
+    if (!used) return 0;
     memcpy(out + used, "\"}\r\n", 5); /* Four bytes plus the terminator. */
+    return used + 4;
+}
+
+size_t chronvs_phone_reminders_text(char *out, size_t capacity, const chronvs_phone_reminder_t *items,
+                                    unsigned count) {
+    int length = snprintf(out, capacity, "{\"t\":\"chronvs-reminders\",\"r\":[");
+    if (length < 0 || (size_t)length >= capacity) return 0;
+    size_t used = (size_t)length;
+    for (unsigned i = 0; i < count; ++i) {
+        const chronvs_phone_reminder_t *r = &items[i];
+        length = snprintf(out + used, capacity - used, "%s{\"at\":\"20%02u-%02u-%02uT%02u:%02u\",\"done\":%u,\"s\":\"",
+                          i ? "," : "", r->year, r->month, r->day, r->hour, r->minute, r->done ? 1u : 0u);
+        if (length < 0 || used + (size_t)length >= capacity) return 0;
+        used = append_escaped(out, capacity, used + (size_t)length, r->title, false,
+                              CHRONVS_PHONE_REMINDER_TITLE_BUDGET, 8);
+        if (!used) return 0;
+        memcpy(out + used, "\"}", 2);
+        used += 2;
+    }
+    if (used + 5 > capacity) return 0;
+    memcpy(out + used, "]}\r\n", 5);
     return used + 4;
 }
 

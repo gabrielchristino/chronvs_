@@ -394,6 +394,22 @@ static void test_sync(void) {
     CHECK(chronvs_phone_sync_kind("GB({\"t\":\"notify\",\"id\":1})") == CHRONVS_SYNC_LINE_NONE);
 
     char line[CHRONVS_PHONE_NOTE_LINE_BYTES];
+    {
+        char list[CHRONVS_PHONE_REMINDERS_LINE_BYTES];
+        const chronvs_phone_reminder_t items[] = {{26, 12, 24, 9, 30, 0, "Ligar \"já\""}, {26, 12, 25, 18, 5, 1, "Ceia"}};
+        CHECK(chronvs_phone_reminders_text(list, sizeof(list), items, 2) > 0);
+        CHECK(!strcmp(list, "{\"t\":\"chronvs-reminders\",\"r\":[{\"at\":\"2026-12-24T09:30\",\"done\":0,"
+                            "\"s\":\"Ligar \\\"j\\u00e1\\\"\"},{\"at\":\"2026-12-25T18:05\",\"done\":1,\"s\":\"Ceia\"}]}\r\n"));
+        CHECK(chronvs_phone_reminders_text(list, sizeof(list), items, 0) > 0 &&
+              !strcmp(list, "{\"t\":\"chronvs-reminders\",\"r\":[]}\r\n"));
+        /* Twelve titles of 40 emoji still fit: each is cut at whole characters. */
+        char emoji[161] = "";
+        for (int i = 0; i < 40; ++i) strcat(emoji, "\xf0\x9f\x98\x80");
+        chronvs_phone_reminder_t full[12];
+        for (int i = 0; i < 12; ++i) full[i] = (chronvs_phone_reminder_t){26, 12, 24, 9, 30, 0, emoji};
+        const size_t n = chronvs_phone_reminders_text(list, sizeof(list), full, 12);
+        CHECK(n > 0 && n < sizeof(list) && strstr(list, "\\ud83d\\ude00\"}]}"));
+    }
     CHECK(chronvs_phone_note_text(line, sizeof(line), 3, 42, "Lista\nleite \xc3\xa0s 8") > 0);
     CHECK(!strcmp(line, "{\"t\":\"chronvs-note\",\"slot\":3,\"rev\":42,\"text\":\"Lista\\nleite \\u00e0s 8\"}\r\n"));
     const uint32_t revisions[Notas_NOTE_LIMIT] = {5, 0, 0, 42};

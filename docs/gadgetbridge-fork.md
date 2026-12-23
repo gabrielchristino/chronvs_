@@ -51,6 +51,7 @@ acompanhando o upstream sem conflitos.
 | `main/res/values/chronvs_theme.xml`, `main/.../activities/ActivityTheme.kt` | Tema do Tempus: `applyTempus()` aplica, só no sabor `chronvs`, o tema escuro com a paleta do relógio (fundo verde-escuro, cards, texto claro e amarelo de destaque) em todas as telas, inclusive as do Gadgetbridge, qualquer que seja o tema escolhido nos ajustes. |
 | `main/.../devices/chronvs/ChronvsHomeActivity.java` (Sono) | Um horário que já cobre a hora atual pede confirmação ("O relógio vai dormir agora"), porque o relógio dorme e desconecta assim que recebe. Teste em `test/.../devices/chronvs/ChronvsSleepWindowTest.kt`. |
 | `main/.../devices/chronvs/ChronvsHomeActivity.java` (Localizar) | Card **Localizar relógio**: manda `find` pelo `onFindDevice` do Bangle.js e mostra **Parar** por 30 s, o tempo que o relógio fica piscando. |
+| `main/.../devices/chronvs/ChronvsReminderCalendar.java` | Card **Lembretes do relógio** (desligado por padrão, pede acesso à agenda): copia para a agenda principal do celular os lembretes futuros criados no relógio, como eventos de 15 min com "Criado no Tempus" na descrição, e apaga os futuros cujo lembrete saiu do relógio. Eventos passados ou apagados no celular não são mexidos. `ChronvsDeviceSupport.onAddCalendarEvent` não devolve esses eventos ao relógio. |
 | `../build.gradle.kts` (módulo `app`) | Sabor `chronvs`: `applicationIdSuffix ".chronvs"`, `versionNameSuffix "-chronvs"`. |
 
 ### ChronvsCoordinator
@@ -126,6 +127,7 @@ Relógio → celular (JSON + CRLF):
 | `chronvs-cmd` | `n`: `ring-normal`, `ring-vibrate`, `ring-silent`, `camera-open`, `camera-shoot`, `camera-close` | Comandos do relógio. |
 | `chronvs-cfg` | `light`, `power`, `sleep`, `sleep_from`, `sleep_to` | Valores do relógio, depois do hello e de cada mudança nele. O celular grava; se o usuário mudou um valor no app desde o último relato, o do app vence e é reenviado. |
 | `chronvs-notes` | `rev`: 12 revisões (0 vazia) | Depois do hello e de cada mudança. O celular busca as notas com revisão diferente e envia as editadas nele (a do celular vence). |
+| `chronvs-reminders` | `r`: lista de `{at:"AAAA-MM-DDTHH:MM", done, s}` em hora local | Depois do hello e de cada mudança nos lembretes do relógio. O fork guarda a última e, com o card ligado, espelha na agenda. |
 | `chronvs-note` | `slot`, `rev`, `text` | Resposta a `chronvs-note-get`. |
 | `chronvs-shot` | `i`, `d` (Base64) … `end` (bytes) ou `err` | Captura: registros por linha `y, x, runs` + `runs ×` (quantidade, RGB565 big-endian). O relógio redesenha a tela uma vez, guarda tudo comprimido em blocos de 2 KB (até 32 KB) e envia seis linhas por volta da sessão. Com a tela apagada, `err`. |
 

@@ -50,6 +50,7 @@ acompanhando o upstream sem conflitos.
 | `main/.../activities/ControlCenterv2.java` | `openChronvsHome()`: no sabor `chronvs`, com um Tempus pareado e fora da primeira execução, abre a tela de cards. O extra `chronvs_full` (o card **Gadgetbridge**) e o atalho de conectar mantêm a tela original. |
 | `main/res/values/chronvs_theme.xml`, `main/.../activities/ActivityTheme.kt` | Tema do Tempus: `applyTempus()` aplica, só no sabor `chronvs`, o tema escuro com a paleta do relógio (fundo verde-escuro, cards, texto claro e amarelo de destaque) em todas as telas, inclusive as do Gadgetbridge, qualquer que seja o tema escolhido nos ajustes. |
 | `main/.../devices/chronvs/ChronvsHomeActivity.java` (Sono) | Um horário que já cobre a hora atual pede confirmação ("O relógio vai dormir agora"), porque o relógio dorme e desconecta assim que recebe. Teste em `test/.../devices/chronvs/ChronvsSleepWindowTest.kt`. |
+| `main/.../devices/chronvs/ChronvsHomeActivity.java` (Localizar) | Card **Localizar relógio**: manda `find` pelo `onFindDevice` do Bangle.js e mostra **Parar** por 30 s, o tempo que o relógio fica piscando. |
 | `../build.gradle.kts` (módulo `app`) | Sabor `chronvs`: `applicationIdSuffix ".chronvs"`, `versionNameSuffix "-chronvs"`. |
 
 ### ChronvsCoordinator

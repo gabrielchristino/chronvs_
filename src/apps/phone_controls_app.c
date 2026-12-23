@@ -14,7 +14,7 @@
 #include "ui/system_ui.h"
 #include "ui/icon_draw.h"
 
-static lv_obj_t *track_label, *artist_label, *play_icon, *music_status, *find_status, *locator;
+static lv_obj_t *track_label, *artist_label, *play_icon, *music_status, *find_status;
 static lv_timer_t *refresh;
 static bool showing_music, queue_failed;
 
@@ -122,22 +122,14 @@ static void draw_icon(const chronvs_icon_t *icon) {
 
 static void icon(lv_obj_t *parent) { chronvs_icon_bind(parent, draw_icon); }
 
+/* Find my watch: the request from the phone opens the blinking screen in
+ * system_ui.c, waking the display; its end (phone, 30 s or a tap) closes it. */
 void chronvs_phone_locator_poll(void) {
-    if (chronvs_system_ui_display_is_off()) return;
-    const bool visible = chronvs_phone_find_requested();
-    if (visible && !locator) {
-        locator = lv_label_create(lv_layer_top());
-        lv_label_set_text(locator, "Localizando Tempus");
-        lv_obj_set_style_text_font(locator, &chronvs_Notas_font, 0);
-        lv_obj_set_style_text_color(locator, lv_color_hex(CHRONVS_UI_ACCENT), 0);
-        lv_obj_set_style_bg_color(locator, lv_color_hex(CHRONVS_UI_PANEL), 0);
-        lv_obj_set_style_bg_opa(locator, LV_OPA_COVER, 0);
-        lv_obj_set_style_pad_all(locator, CHRONVS_PX(10), 0);
-        lv_obj_align(locator, LV_ALIGN_TOP_MID, 0, CHRONVS_PX(50));
-    } else if (!visible && locator) {
-        lv_obj_del(locator);
-        locator = NULL;
-    }
+    static bool shown;
+    const bool requested = chronvs_phone_find_requested();
+    if (requested && !shown) chronvs_system_ui_beacon(true);
+    else if (!requested && shown) chronvs_system_ui_beacon(false);
+    shown = requested;
 }
 
 static const chronvs_app_t music_app = {

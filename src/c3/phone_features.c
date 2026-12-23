@@ -186,6 +186,10 @@ void chronvs_phone_features_poll(void) {
 }
 
 bool chronvs_phone_find_requested(void) { return find_until_us > esp_timer_get_time(); }
+void chronvs_phone_find_stop(void) {
+    if (find_until_us) ESP_LOGI(TAG, "Find watch stopped on the watch");
+    find_until_us = 0;
+}
 
 void chronvs_phone_music_status(chronvs_phone_track_t *track, bool *is_playing) {
     *track = current_track;

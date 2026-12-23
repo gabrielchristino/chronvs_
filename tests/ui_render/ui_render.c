@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ui/system_ui.h"
 #include "lvgl.h"
 #include "apps/app_catalog.h"
 #include "apps/watch_app.h"
@@ -180,6 +181,11 @@ int main(int argc, char **argv) {
     drag(120, 4, 120, 200, 10);
     save("quick_panel");
     drag(120, 200, 120, 10, 10);
+    chronvs_system_ui_beacon(true);
+    run(50);
+    save("find_watch");
+    chronvs_system_ui_beacon(false);
+    run(50);
 
     chronvs_app_open("apps");
     run(600);

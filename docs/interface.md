@@ -179,6 +179,16 @@ fecha o painel sem acioná-lo; segurar não repete. Modo de iluminação e
 perfil ficam na NVS (`light_mode`: 0 = ECO 35%, 1 = 50%, 2 = 100%, 3 = 75%,
 4 = 35% sem ECO, 5 = 10%).
 
+## Localizar o relógio
+
+Desde 23/12/2026 o pedido de localizar do celular (card **Localizar relógio**
+do Gadgetbridge Chronvs, linha `find`) acende a tela, mesmo apagada, no
+brilho máximo, numa tela cheia que pisca a cada 500 ms entre amarelo e preto,
+com "Tempus" e "Toque para parar". Um toque fecha e encerra o pedido; também
+fecha quando o celular manda parar ou depois de 30 s. Enquanto está aberta,
+a tela não escurece por inatividade. Com o relógio no sono profundo o pedido
+não chega. O relógio responde "Tempus ao alcance" com o sinal em dBm.
+
 ## Energia
 
 **Apagar a tela no mostrador:** segurar o vidro por 3 s (com o dedo ou a

@@ -76,6 +76,8 @@ void chronvs_phone_features_poll(void);
 /* Gadgetbridge asked the watch to signal itself; lasts 30 s or until it
  * sends the stop. */
 bool chronvs_phone_find_requested(void);
+/* A tap on the find screen ends the request before its 30 s. */
+void chronvs_phone_find_stop(void);
 /* Main task: last track and play state reported by the phone. */
 void chronvs_phone_music_status(chronvs_phone_track_t *track, bool *playing);
 /* Main task: last phone status; false before the fork sent one. */

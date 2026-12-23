@@ -201,13 +201,87 @@ static void set_output_brightness(uint8_t brightness) {
     chronvs_c3_backlight(brightness);
 }
 
+static lv_obj_t *beacon;
+
 static uint8_t active_output_brightness(void) {
-    if (torch) return 100;
+    if (torch || beacon) return 100;
     return eco_enabled && selected_brightness > ECO_MAX_BRIGHTNESS
                ? ECO_MAX_BRIGHTNESS : selected_brightness;
 }
 
 static void set_display_state(display_state_t state);
+
+/* Find my watch (GB "find" from the phone): full light, the screen
+ * blinking yellow and dark every BEACON_BLINK_MS, until a tap or the
+ * phone's stop or timeout (phone_features.c). */
+#define BEACON_BLINK_MS 500
+static lv_timer_t *beacon_timer;
+static lv_obj_t *beacon_title, *beacon_hint;
+static bool beacon_lit;
+
+static void beacon_paint(void) {
+    const uint32_t back = beacon_lit ? CHRONVS_UI_ACCENT : 0x000000;
+    const uint32_t front = beacon_lit ? CHRONVS_UI_PANEL : CHRONVS_UI_ACCENT;
+    lv_obj_set_style_bg_color(beacon, lv_color_hex(back), 0);
+    lv_obj_set_style_text_color(beacon_title, lv_color_hex(front), 0);
+    lv_obj_set_style_text_color(beacon_hint, lv_color_hex(beacon_lit ? CHRONVS_UI_PANEL : CHRONVS_UI_TEXT), 0);
+}
+
+static void beacon_blink(lv_timer_t *timer) {
+    (void)timer;
+    beacon_lit = !beacon_lit;
+    beacon_paint();
+}
+
+static void beacon_close(void) {
+    if (!beacon) return;
+    lv_timer_del(beacon_timer);
+    beacon_timer = NULL;
+    lv_obj_del(beacon);
+    beacon = NULL;
+    mark_activity();
+    if (display_state == DISPLAY_ACTIVE) set_output_brightness(active_output_brightness());
+    ESP_LOGI(TAG, "Find watch screen closed");
+}
+
+static void beacon_event(lv_event_t *event) {
+    if (lv_event_get_code(event) != LV_EVENT_CLICKED) return;
+    chronvs_phone_find_stop();
+    beacon_close();
+}
+
+static void beacon_open(void) {
+    if (beacon) return;
+    beacon = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(beacon);
+    lv_obj_set_size(beacon, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_opa(beacon, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(beacon, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(beacon, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(beacon, beacon_event, LV_EVENT_CLICKED, NULL);
+    beacon_title = lv_label_create(beacon);
+    lv_label_set_text(beacon_title, "Tempus");
+    lv_obj_set_style_text_font(beacon_title, CHRONVS_FONT_48, 0);
+    lv_obj_align(beacon_title, LV_ALIGN_CENTER, 0, -CHRONVS_PX(14));
+    beacon_hint = lv_label_create(beacon);
+    lv_label_set_text(beacon_hint, "Toque para parar");
+    lv_obj_set_style_text_font(beacon_hint, CHRONVS_FONT_20, 0);
+    lv_obj_align(beacon_hint, LV_ALIGN_CENTER, 0, CHRONVS_PX(46));
+    beacon_lit = true;
+    beacon_paint();
+    beacon_timer = lv_timer_create(beacon_blink, BEACON_BLINK_MS, NULL);
+    mark_activity();
+    set_display_state(DISPLAY_ACTIVE);
+    set_output_brightness(100);
+    ESP_LOGI(TAG, "Find watch screen open");
+}
+
+void chronvs_system_ui_beacon(bool on) {
+    if (on) beacon_open();
+    else beacon_close();
+}
+
+bool chronvs_system_ui_beacon_active(void) { return beacon != NULL; }
 
 static void torch_close(void) {
     if (!torch) return;
@@ -262,6 +336,7 @@ static void set_display_state(display_state_t state) {
     }
     else { /* DISPLAY_OFF */
         torch_close();
+        beacon_close();
         if (!wake_guard) {
             wake_guard = lv_obj_create(lv_layer_top());
             lv_obj_remove_style_all(wake_guard);
@@ -1018,6 +1093,10 @@ static void power_timer_event(lv_timer_t *timer) {
     if (torch) {
         if (lv_tick_elaps(torch_tick) >= TORCH_MAX_MS) torch_close();
         else mark_activity();
+        return;
+    }
+    if (beacon) {
+        mark_activity(); /* Its end comes from phone_features.c. */
         return;
     }
     if (menu_open || menu_dragging) return;

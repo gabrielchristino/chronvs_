@@ -30,6 +30,9 @@ void chronvs_phone_ota_link_lost(void);
 
 /* An update is being received (keeps the Bluetooth link open). */
 bool chronvs_phone_ota_active(void);
+/* A new image runs but Gadgetbridge has not confirmed it yet. Any reset now,
+ * a deep sleep included, rolls it back, so nothing may sleep meanwhile. */
+bool chronvs_phone_ota_unconfirmed(void);
 
 /* Any task: state for the progress screen. FAILED lasts a few seconds. */
 typedef enum {

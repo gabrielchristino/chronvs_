@@ -131,7 +131,8 @@ void chronvs_sleep_poll(void) {
     chronvs_c3_phone_link_allow_hold(!night && !eco);
     /* Sleep only when nothing would be lost or cut short. */
     if ((!night && !eco) || !chronvs_system_ui_display_is_off() || chronvs_Relogio_busy() ||
-        chronvs_c3_phone_time_active() || chronvs_c3_phone_call_active() || chronvs_phone_ota_active())
+        chronvs_c3_phone_time_active() || chronvs_c3_phone_call_active() || chronvs_phone_ota_active() ||
+        chronvs_phone_ota_unconfirmed())
         return;
     /* At night until the morning (no Bluetooth); in ECO until the next
      * Bluetooth window, which opens right after the timer wake. */

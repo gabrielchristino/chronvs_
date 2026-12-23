@@ -164,6 +164,12 @@ Bluetooth funcionam. Sem isso em 10 min, `Firmware not confirmed by
 Gadgetbridge: rolling back` reinicia na anterior. Um travamento antes da
 confirmação também volta à anterior, no reset seguinte.
 
+O repouso profundo também é um reset. Por isso, enquanto a imagem não é
+confirmada, o ECO e o horário de sono não dormem e a janela Bluetooth abre
+mesmo à noite (`chronvs_phone_ota_unconfirmed`). Na v0.5.0 isso faltava:
+uma atualização às 21:00, no começo da noite, dormiu antes da confirmação
+e voltou à versão anterior.
+
 O ambiente `esp32_2424s012c_ota_rollback_test` gera uma imagem que nunca se
 confirma e desiste após 60 s. Envie-a por OTA para conferir o mecanismo e
 nunca a deixe no relógio.

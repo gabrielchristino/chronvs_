@@ -565,8 +565,10 @@ void chronvs_c3_phone_time_poll(void) {
     const bool queued = chronvs_phone_outbox_discard_expired(now) && now >= next_command_attempt_us;
     bool periodic = now >= next_window_us;
     /* Sleep schedule: no periodic window while the watch waits in the night
-     * with the display off (no notification may wake it). */
-    if (periodic && chronvs_sleep_night() && chronvs_system_ui_display_is_off()) {
+     * with the display off (no notification may wake it). A new image still
+     * needs its window: Gadgetbridge's hello is what confirms it. */
+    if (periodic && chronvs_sleep_night() && chronvs_system_ui_display_is_off() &&
+        !chronvs_phone_ota_unconfirmed()) {
         next_window_us = now + PERIOD_US;
         schedule_next(now, next_window_us);
         periodic = false;

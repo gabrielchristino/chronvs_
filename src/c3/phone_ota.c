@@ -260,6 +260,8 @@ void chronvs_phone_ota_boot_check(void) {
              (int)esp_reset_reason());
 }
 
+bool chronvs_phone_ota_unconfirmed(void) { return atomic_load(&pending_verify); }
+
 void chronvs_phone_ota_poll(void) {
     const int64_t restart_at = atomic_load(&restart_at_us);
     const int64_t now = esp_timer_get_time();

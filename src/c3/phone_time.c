@@ -412,19 +412,20 @@ static bool run_session(unsigned kind) {
                     if (request_weather) weather_requested_us = now;
                     send_pending(connection, &request_weather);
                 }
-                if (keep && slow_link_requested && chronvs_phone_ota_active()) {
-                    /* An update moves 1.3 MB in acknowledged chunks: at the slow
-                     * interval it would take many minutes. Ask for the fast link
-                     * now; the slow one returns once the update ends. */
+                /* An update moves 1.3 MB in acknowledged chunks, a picture 24 KiB:
+                 * at the slow interval they take many minutes, or half a minute.
+                 * Ask for the fast link now; the slow one returns once they end. */
+                const bool bulk = chronvs_phone_ota_active() || chronvs_phone_photo_receiving();
+                if (keep && slow_link_requested && bulk) {
                     const struct ble_gap_upd_params fast = {
                         .itvl_min = 12, .itvl_max = 24, .latency = 0,
                         .supervision_timeout = 500, .min_ce_len = 0, .max_ce_len = 0,
                     };
-                    ESP_LOGI(TAG, "Fast link for the update: %d", ble_gap_update_params(connection, &fast));
+                    ESP_LOGI(TAG, "Fast link for the %s: %d", chronvs_phone_ota_active() ? "update" : "picture",
+                             ble_gap_update_params(connection, &fast));
                     slow_link_requested = false;
                 }
-                if (keep && !slow_link_requested && !chronvs_phone_ota_active() &&
-                    now - subscribed_us >= 5000000) {
+                if (keep && !slow_link_requested && !bulk && now - subscribed_us >= 5000000) {
                     /* 0.75-1 s interval, two skipped events, 10 s supervision. */
                     const struct ble_gap_upd_params slow = {
                         .itvl_min = 600, .itvl_max = 800, .latency = 2,

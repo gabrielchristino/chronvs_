@@ -29,3 +29,6 @@ void chronvs_phone_photo_forget(int32_t id);
  * face and survives reboots; chronvs_phone_photo_revision() changes when a
  * new one is decoded. */
 const void *chronvs_phone_photo_background(uint32_t id);
+/* Any task. A picture is arriving: the link asks for its fast interval
+ * meanwhile (23/12/2026: 24 KiB took 30 s at the slow one). */
+bool chronvs_phone_photo_receiving(void);

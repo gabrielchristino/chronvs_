@@ -332,6 +332,8 @@ void chronvs_phone_photo_receive(chronvs_photo_line_kind_t kind, const chronvs_p
     else if (kind == CHRONVS_PHOTO_LINE_CHUNK) rx_chunk(line);
 }
 
+bool chronvs_phone_photo_receiving(void) { return rx_slot >= 0; }
+
 /* ---- Main task ---------------------------------------------------------- */
 
 uint32_t chronvs_phone_photo_revision(void) { return atomic_load(&revision); }

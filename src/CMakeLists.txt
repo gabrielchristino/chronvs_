@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS c3/main.c c3/board.c c3/power_menu.c c3/settings_app.c c3/time.c c3/sleep_plan.c c3/sleep_schedule.c
+    SRCS c3/main.c c3/board.c c3/power_menu.c c3/settings_app.c c3/time.c c3/sleep_plan.c c3/touch_palm.c c3/sleep_schedule.c
          c3/phone_time.c c3/phone_protocol.c c3/phone_notification_protocol.c
          c3/phone_features.c c3/phone_features_protocol.c c3/phone_call.c c3/phone_outbox.c c3/ota_ui.c
          c3/phone_notification_ui.c c3/text_composer.c c3/emoji_font.c

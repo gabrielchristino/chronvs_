@@ -151,6 +151,13 @@ perfil ficam na NVS (`light_mode`: 0 = ECO 35%, 1 = 50%, 2 = 100%, 3 = 75%,
 
 ## Energia
 
+**Palma sobre a tela** apaga o display na hora, em qualquer tela (exceto
+com o painel rápido aberto). O CST816D não informa a palma: ela aparece
+como um contato de mais de 1 s, parado num eixo (até 8 px) e oscilando
+15–45 px no outro, sem o gesto de pressão longa do chip. Um dedo parado
+mede 0 × 0 com esse gesto e não apaga (medido em 22/12/2026,
+`c3/touch_palm.c`). O resto do contato é ignorado: não clica nem reacende.
+
 | Perfil | Reduz brilho | Apaga |
 | --- | ---: | ---: |
 | `15s` | 15 s | 45 s |

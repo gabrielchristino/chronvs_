@@ -37,6 +37,7 @@ static struct {
 static struct {
     char *note;          /* chronvs-note answer, or NULL. */
     char *reminders;     /* chronvs-reminders, or NULL when sent. */
+    char *alarms;        /* chronvs-alarms, or NULL when sent. */
     char notes[112];     /* chronvs-notes revisions, "" when sent. */
     char config[112];    /* chronvs-cfg, "" when sent. */
 } outbox;
@@ -46,6 +47,7 @@ static bool fork_known;
 static uint32_t sent_revision;
 static uint32_t sent_reminders;
 static bool reminders_sent_once;
+static uint32_t sent_alarms;
 static uint32_t sent_settings, sent_sleep;
 static uint16_t note_gets;
 static char *deferred_put; /* Waits while Notas is on screen. */
@@ -165,6 +167,21 @@ bool chronvs_phone_sync_send(uint16_t connection, chronvs_phone_sync_write_t wri
             return false;
         }
     }
+    portENTER_CRITICAL(&lock);
+    char *alarms = outbox.alarms;
+    outbox.alarms = NULL;
+    portEXIT_CRITICAL(&lock);
+    if (alarms) {
+        if (write(connection, alarms)) free(alarms);
+        else {
+            portENTER_CRITICAL(&lock);
+            const bool keep = !outbox.alarms;
+            if (keep) outbox.alarms = alarms;
+            portEXIT_CRITICAL(&lock);
+            if (!keep) free(alarms);
+            return false;
+        }
+    }
     char *const fields[] = {outbox.notes, outbox.config};
     for (unsigned i = 0; i < 2; ++i) {
         portENTER_CRITICAL(&lock);
@@ -200,6 +217,35 @@ static void prepare_reminders(void) {
     portENTER_CRITICAL(&lock);
     char *old = outbox.reminders;
     outbox.reminders = line;
+    portEXIT_CRITICAL(&lock);
+    free(old);
+}
+
+/* The watch's own alarms (not the ones from the phone), and a signature
+ * of them: there is no revision counter for the local bank. */
+static uint32_t local_alarms(chronvs_phone_watch_alarm_t *items, unsigned *count) {
+    uint32_t hash = 2166136261u;
+    *count = 0;
+    for (unsigned i = 0; i < CHRONVS_LOCAL_ALARM_LIMIT; ++i) {
+        const chronvs_alarm_t *a = chronvs_alarm_get(i);
+        if (!a) continue;
+        items[(*count)++] = (chronvs_phone_watch_alarm_t){a->hour, a->minute, a->days};
+        const uint32_t value = (uint32_t)a->hour << 16 | (uint32_t)a->minute << 8 | a->days;
+        hash = (hash ^ value ^ (i << 24)) * 16777619u;
+    }
+    return hash;
+}
+
+static void prepare_alarms(const chronvs_phone_watch_alarm_t *items, unsigned count) {
+    char *line = take_internal(CHRONVS_PHONE_ALARMS_LINE_BYTES);
+    if (!line || !chronvs_phone_alarms_text(line, CHRONVS_PHONE_ALARMS_LINE_BYTES, items, count)) {
+        ESP_LOGW(TAG, "Alarms not prepared for the phone");
+        free(line);
+        return;
+    }
+    portENTER_CRITICAL(&lock);
+    char *old = outbox.alarms;
+    outbox.alarms = line;
     portEXIT_CRITICAL(&lock);
     free(old);
 }
@@ -297,6 +343,15 @@ void chronvs_phone_sync_poll(void) {
         sent_reminders = chronvs_reminder_revision();
         reminders_sent_once = true;
         prepare_reminders();
+    }
+    {
+        chronvs_phone_watch_alarm_t items[CHRONVS_LOCAL_ALARM_LIMIT];
+        unsigned count;
+        const uint32_t signature = local_alarms(items, &count);
+        if (hello || signature != sent_alarms) {
+            sent_alarms = signature;
+            prepare_alarms(items, count);
+        }
     }
     uint8_t light, power;
     const uint32_t settings = chronvs_system_ui_settings(&light, &power);

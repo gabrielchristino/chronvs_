@@ -114,6 +114,16 @@ static size_t finish_text(char *out, size_t capacity, int length, const char *me
     return used + 4;
 }
 
+size_t chronvs_phone_alarms_text(char *out, size_t capacity, const chronvs_phone_watch_alarm_t *items,
+                                 unsigned count) {
+    int used = snprintf(out, capacity, "{\"t\":\"chronvs-alarms\",\"a\":[");
+    for (unsigned i = 0; used > 0 && (size_t)used < capacity && i < count; ++i)
+        used += snprintf(out + used, capacity - (size_t)used, "%s{\"h\":%u,\"m\":%u,\"d\":%u}", i ? "," : "",
+                         items[i].hour, items[i].minute, items[i].days);
+    if (used > 0 && (size_t)used < capacity) used += snprintf(out + used, capacity - (size_t)used, "]}\r\n");
+    return used > 0 && (size_t)used < capacity ? (size_t)used : 0;
+}
+
 size_t chronvs_phone_reminders_text(char *out, size_t capacity, const chronvs_phone_reminder_t *items,
                                     unsigned count) {
     int length = snprintf(out, capacity, "{\"t\":\"chronvs-reminders\",\"r\":[");

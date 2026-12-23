@@ -39,6 +39,13 @@ typedef struct {
 #define CHRONVS_PHONE_REMINDERS_LINE_BYTES 2560
 size_t chronvs_phone_reminders_text(char *out, size_t capacity, const chronvs_phone_reminder_t *items,
                                     unsigned count);
+/* Alarms created on the watch, for the fork to offer to the phone's clock:
+ * {"t":"chronvs-alarms","a":[{"h":7,"m":0,"d":62},...]} + CRLF, days with
+ * bit 0 = Sunday. 0 if it does not fit. */
+typedef struct { uint8_t hour, minute, days; } chronvs_phone_watch_alarm_t;
+#define CHRONVS_PHONE_ALARMS_LINE_BYTES 384
+size_t chronvs_phone_alarms_text(char *out, size_t capacity, const chronvs_phone_watch_alarm_t *items,
+                                 unsigned count);
 /* New SMS: {"t":"notify","n":"REPLY","tel":...,"msg":...} + CRLF. Gadgetbridge
  * sends it with SmsManager when it holds the SEND_SMS permission. The number
  * keeps only digits and a leading '+'. Returns 0 if it does not fit or the

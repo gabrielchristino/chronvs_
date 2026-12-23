@@ -409,6 +409,12 @@ static void test_sync(void) {
         for (int i = 0; i < 12; ++i) full[i] = (chronvs_phone_reminder_t){26, 12, 24, 9, 30, 0, emoji};
         const size_t n = chronvs_phone_reminders_text(list, sizeof(list), full, 12);
         CHECK(n > 0 && n < sizeof(list) && strstr(list, "\\ud83d\\ude00\"}]}"));
+        const chronvs_phone_watch_alarm_t alarms[] = {{7, 0, 62}, {23, 59, 127}};
+        CHECK(chronvs_phone_alarms_text(list, sizeof(list), alarms, 2) > 0 &&
+              !strcmp(list, "{\"t\":\"chronvs-alarms\",\"a\":[{\"h\":7,\"m\":0,\"d\":62},{\"h\":23,\"m\":59,\"d\":127}]}\r\n"));
+        chronvs_phone_watch_alarm_t twelve[12];
+        for (int i = 0; i < 12; ++i) twelve[i] = (chronvs_phone_watch_alarm_t){23, 59, 127};
+        CHECK(chronvs_phone_alarms_text(list, CHRONVS_PHONE_ALARMS_LINE_BYTES, twelve, 12) > 0);
     }
     CHECK(chronvs_phone_note_text(line, sizeof(line), 3, 42, "Lista\nleite \xc3\xa0s 8") > 0);
     CHECK(!strcmp(line, "{\"t\":\"chronvs-note\",\"slot\":3,\"rev\":42,\"text\":\"Lista\\nleite \\u00e0s 8\"}\r\n"));

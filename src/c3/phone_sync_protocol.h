@@ -23,6 +23,8 @@
  *                                                  the watch's reminders (local
  *                                                  time); after the hello and
  *                                                  every change
+ *   {"t":"chronvs-alarms","a":[{"h":7,"m":0,"d":62}]}  the watch's own alarms;
+ *                                                  after the hello and every change
  *   {"t":"chronvs-note","slot":N,"rev":R,"text":"..."}  answer to note-get
  *
  * Screenshot: GB({"t":"chronvs-shot"}) asks for one; the watch answers

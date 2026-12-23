@@ -127,17 +127,19 @@ repouso e atualização valem para eles; veja
 ## Acessos rápidos
 
 ```text
-          lanterna
- (   )  perfil    ECO   (   )
+            lanterna
+ música   perfil    ECO   relógio
    desligar celular clima
- (   )  brilho  ajustes (   )
-          localizar
+ notific.  brilho  ajustes  câmera
+            localizar
 ```
 
 A colmeia 2–3–2 ganhou em 23/12/2026 um anel de seis círculos em volta
 (`chronvs_ui_hex_ring_offsets`): lanterna em cima, Localizar celular
-embaixo e quatro laterais vazios, só com o contorno, reservados para
-atalhos futuros.
+embaixo e, nos lados, os apps mais usados (`ring_apps` em
+`ui/system_ui.c`), com os ícones do launcher: Música, Relógio,
+Notificações e Câmera. Tocar abre o app e fecha o painel; um app ausente
+deixa o círculo vazio, só com o contorno.
 
 - **Perfil** (superior esquerdo) alterna `15s`, `30s`, `ON` e `5s`.
 - **ECO** (superior direito) liga e desliga a economia: entrar fixa 35%;

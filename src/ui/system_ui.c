@@ -511,6 +511,22 @@ static void torch_button_event(lv_event_t *event) {
     torch_open();
 }
 
+/* Side slots of the outer ring: the most used apps (23/12/2026), with their
+ * launcher icons. */
+static const struct { uint8_t slot; const char *app; } ring_apps[] = {
+    {CHRONVS_UI_RING_UPPER_LEFT, "music"},
+    {CHRONVS_UI_RING_UPPER_RIGHT, "Relogio"},
+    {CHRONVS_UI_RING_LOWER_LEFT, "notifications"},
+    {CHRONVS_UI_RING_LOWER_RIGHT, "camera"},
+};
+
+static void ring_app_event(lv_event_t *event) {
+    if (lv_event_get_code(event) != LV_EVENT_CLICKED || menu_suppress_click ||
+        wake_only_contact || display_state != DISPLAY_ACTIVE) return;
+    const unsigned index = (unsigned)(uintptr_t)lv_event_get_user_data(event);
+    if (chronvs_app_open(ring_apps[index].app)) animate_menu(false);
+}
+
 static void find_phone_event(lv_event_t *event) {
     if (lv_event_get_code(event) != LV_EVENT_CLICKED || menu_suppress_click ||
         wake_only_contact || display_state != DISPLAY_ACTIVE) return;
@@ -842,13 +858,24 @@ static void create_quick_settings(void) {
     lv_obj_center(settings_glyph);
 
     /* Outer ring of the honeycomb (control_style.h): flashlight above,
-     * Localizar celular below; the four side slots wait, outlined, for
-     * future shortcuts. */
-    static const uint8_t empty[] = {CHRONVS_UI_RING_UPPER_RIGHT, CHRONVS_UI_RING_LOWER_RIGHT,
-                                    CHRONVS_UI_RING_LOWER_LEFT, CHRONVS_UI_RING_UPPER_LEFT};
-    for (unsigned i = 0; i < sizeof(empty); ++i)
-        create_round_slot(settings_panel, chronvs_ui_hex_ring_offsets[empty[i]].x,
-                          chronvs_ui_hex_ring_offsets[empty[i]].y, false);
+     * Localizar celular below, the most used apps on the sides. */
+    for (unsigned i = 0; i < sizeof(ring_apps) / sizeof(ring_apps[0]); ++i) {
+        const lv_point_t at = chronvs_ui_hex_ring_offsets[ring_apps[i].slot];
+        const chronvs_app_t *app = NULL;
+        for (size_t j = 0; j < chronvs_app_count() && !app; ++j)
+            if (!strcmp(chronvs_app_at(j)->id, ring_apps[i].app)) app = chronvs_app_at(j);
+        lv_obj_t *button = create_round_slot(settings_panel, at.x, at.y, app != NULL);
+        if (!app) continue; /* Left outlined if the app is missing. */
+        lv_obj_add_flag(button, LV_OBJ_FLAG_EVENT_BUBBLE);
+        lv_obj_add_event_cb(button, ring_app_event, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
+        if (!app->create_icon) continue;
+        lv_obj_t *icon = lv_obj_create(button);
+        lv_obj_remove_style_all(icon);
+        lv_obj_set_size(icon, CHRONVS_PX(44), CHRONVS_PX(44));
+        lv_obj_center(icon);
+        lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        app->create_icon(icon);
+    }
     for (unsigned i = 0; i < 2; ++i) {
         const lv_point_t at = chronvs_ui_hex_ring_offsets[i == 0 ? CHRONVS_UI_RING_TOP : CHRONVS_UI_RING_BOTTOM];
         lv_obj_t *button = create_round_slot(settings_panel, at.x, at.y, true);

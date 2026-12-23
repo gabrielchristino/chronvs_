@@ -32,11 +32,19 @@ int main(void) {
     CHECK(face.elements[3].extra == -1);
     CHECK(chronvs_face_parse("hands,206,206,150,F2F2E9", 0, &face) == 1 && face.elements[0].extra == -1);
     CHECK(chronvs_face_parse("ring,206,206,200,637461,6", 0, &face) == 1 && face.elements[0].extra == 6);
+    /* Separate hands: default and given widths, anywhere on the face. */
+    CHECK(chronvs_face_parse("hhand,206,206,90,F2F2E9;mhand,206,206,150,F2F2E9,4;shand,120,206,40,E47470", 0,
+                             &face) == 3);
+    CHECK(face.elements[0].kind == CHRONVS_FACE_HOUR_HAND && face.elements[0].extra == 10);
+    CHECK(face.elements[1].kind == CHRONVS_FACE_MINUTE_HAND && face.elements[1].extra == 4);
+    CHECK(face.elements[2].kind == CHRONVS_FACE_SECOND_HAND && face.elements[2].extra == 2 && face.elements[2].x == 120);
+    CHECK(chronvs_face_parse("shand,206,206,150,E47470,25", 0, &face) == 0);
 
     /* Unknown kinds and bad items are skipped; the rest stays. */
     CHECK(chronvs_face_parse("steps,10,10,2,FFFFFF;time,206,206,4,FFFFFF", 0, &face) == 1);
     CHECK(chronvs_face_parse("time,413,206,4,FFFFFF", 0, &face) == 0);      /* x out of range */
-    CHECK(chronvs_face_parse("time,206,206,5,FFFFFF", 0, &face) == 0);      /* text size 1-4 */
+    CHECK(chronvs_face_parse("time,206,206,5,FFFFFF", 0, &face) == 1);      /* 80 px digits */
+    CHECK(chronvs_face_parse("time,206,206,6,FFFFFF", 0, &face) == 0);      /* text size 1-5 */
     CHECK(chronvs_face_parse("time,206,206,4,FFFFF", 0, &face) == 0);       /* colour */
     CHECK(chronvs_face_parse("time,206,206", 0, &face) == 0);               /* fields */
     CHECK(chronvs_face_parse("text,206,206,2,FFFFFF", 0, &face) == 0);      /* text needs text */
@@ -53,7 +61,7 @@ int main(void) {
     CHECK(chronvs_face_parse(many, 0, &face) == CHRONVS_FACE_MAX);
 
     CHECK(chronvs_face_kind_is_text(CHRONVS_FACE_TIME) && !chronvs_face_kind_is_text(CHRONVS_FACE_WICON));
-    CHECK(!chronvs_face_kind_is_text(CHRONVS_FACE_RING));
+    CHECK(!chronvs_face_kind_is_text(CHRONVS_FACE_RING) && !chronvs_face_kind_is_text(CHRONVS_FACE_SECOND_HAND));
     CHECK(chronvs_face_kind_is_numeric(CHRONVS_FACE_TEMP) && !chronvs_face_kind_is_numeric(CHRONVS_FACE_DATE));
     if (failures) return 1;
     puts("Watch face spec tests passed");

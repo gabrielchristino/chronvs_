@@ -482,8 +482,10 @@ static const lv_font_t *face_font(const chronvs_face_element_t *element) {
     switch (element->size) {
         case 1: return &lv_font_montserrat_14;
         case 2: return &lv_font_montserrat_20;
-        case 4: /* The big font has digits only. */
+        case 4: /* The big fonts have digits only. */
             return chronvs_face_kind_is_numeric(element->kind) ? &face_digits_60 : &lv_font_montserrat_28;
+        case 5:
+            return chronvs_face_kind_is_numeric(element->kind) ? &face_digits_80 : &lv_font_montserrat_28;
         default: return &lv_font_montserrat_28;
     }
 }
@@ -579,6 +581,15 @@ static void draw_face_element(lv_draw_ctx_t *ctx, const lv_area_t *coords, const
             if (e->extra >= 0)
                 draw_hand(ctx, x, y, e->size * 0.15f, e->size, displayed_time.second * 6.0f, (uint32_t)e->extra, 2);
             draw_circle(ctx, x, y, 7, e->color, e->color, 0);
+            break;
+        case CHRONVS_FACE_HOUR_HAND:
+            draw_hand(ctx, x, y, 0, e->size, hour_angle, e->color, (int)e->extra);
+            break;
+        case CHRONVS_FACE_MINUTE_HAND:
+            draw_hand(ctx, x, y, 0, e->size, minute_angle, e->color, (int)e->extra);
+            break;
+        case CHRONVS_FACE_SECOND_HAND:
+            draw_hand(ctx, x, y, e->size * 0.15f, e->size, displayed_time.second * 6.0f, e->color, (int)e->extra);
             break;
         default:
             break;

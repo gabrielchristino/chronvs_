@@ -17,7 +17,7 @@ idf_component_register(
          services/phone_calendar.c services/phone_contacts.c
          services/watch_face.c services/watch_face_spec.c
          ui/app_input.c ui/control_style.c ui/Notas_font.c ui/system_ui.c
-         ui/Relogio_alert.c ui/Relogio_widgets.c ui/weather_icon.c ui/arc_list.c ui/icon_draw.c ui/top_clock.c ui/time_picker.c ui/face_font.c
+         ui/Relogio_alert.c ui/Relogio_widgets.c ui/weather_icon.c ui/arc_list.c ui/icon_draw.c ui/top_clock.c ui/time_picker.c ui/face_font.c ui/face_font_80.c
     INCLUDE_DIRS "."
     PRIV_REQUIRES driver esp_lcd esp_timer nvs_flash esp_partition app_update esp_app_format
                   bt

@@ -20,8 +20,8 @@ analógico original ([interface](interface.md#mostrador)).
   clássico: nenhum objeto LVGL por elemento. Continua estático em repouso e
   atualiza ao acordar, ao voltar e uma vez por segundo enquanto o dedo
   segura a tela.
-- Custo medido no build de 23/12/2026: 12 KB de flash (a fonte de números)
-  e cerca de 2 KB de RAM estática (o mostrador lido e a fila vinda do
+- Custo medido no build de 23/12/2026: cerca de 26 KB de flash (as fontes de
+  números de 60 e 80 px) e cerca de 2 KB de RAM estática (o mostrador lido e a fila vinda do
   Bluetooth).
 
 ## Formato dos elementos
@@ -31,8 +31,8 @@ analógico original ([interface](interface.md#mostrador)).
 
 - `x`, `y`: centro do elemento na referência de 412 px (0–412), a mesma de
   `CHRONVS_PX()`.
-- `tamanho`: para texto, 1–4 = 14, 20, 28 px ou 60 px; para formas, o raio
-  (1–206) ou o lado do ícone.
+- `tamanho`: para texto, 1–5 = 14, 20, 28, 60 ou 80 px; para formas, o raio
+  (1–206), o comprimento do ponteiro ou o lado do ícone.
 - `cor`: `RRGGBB`. `bg` usa o mesmo formato.
 
 | Tipo | Mostra | `extra` |
@@ -51,11 +51,15 @@ analógico original ([interface](interface.md#mostrador)).
 | `ring` | contorno de círculo | espessura (padrão 2) |
 | `disk` | círculo cheio | — |
 | `ticks` | 12 marcações de hora, mais grossas em 12, 3, 6 e 9 | comprimento (padrão 12) |
-| `hands` | ponteiros de hora e minuto, `tamanho` = minuto | cor do ponteiro de segundos (opcional) |
+| `hands` | ponteiros de hora e minuto juntos, `tamanho` = minuto | cor do ponteiro de segundos (opcional) |
+| `hhand`, `mhand`, `shand` | um ponteiro só (hora, minutos ou segundos), com cor, comprimento e centro próprios | espessura (padrão 10, 6 e 2) |
 
-- O tamanho 4 (60 px) só tem números, `:`, `-` e `°`; textos com letras
-  nesse tamanho usam 28 px. A fonte vem de
+- Os tamanhos 4 e 5 (60 e 80 px) só têm números, `:`, `-` e `°`; textos com
+  letras nesses tamanhos usam 28 px. As fontes vêm de
   `scripts/generate_face_font.ps1`.
+- Ponteiros separados permitem, por exemplo, segundos de outra cor ou um
+  submostrador fora do centro. O de segundos só anda enquanto o dedo segura
+  a tela, como todo o mostrador.
 - Itens inválidos ou de tipos desconhecidos são ignorados, e o resto do
   mostrador continua. Um app mais novo pode criar tipos sem quebrar um
   relógio antigo.
@@ -70,7 +74,7 @@ desenha no PC (`face_*.png`) com o código do relógio:
 
 - **Digital**: dia da semana, hora grande, data, clima e não lidas.
 - **Analógico**: aro, marcações, ponteiros com segundos, dia e data.
-- **Minimal**: hora e minuto empilhados e a data.
+- **Minimal**: hora e minuto empilhados em 80 px e a data.
 - **Clima**: símbolo, temperatura grande, mínima e máxima, e a hora.
 
 A prévia do app é desenhada em Android (`ChronvsFaceView`) com dados de
@@ -86,12 +90,15 @@ cópia** e **Excluir** (os seus). No editor (`ChronvsFaceEditorActivity`):
 - Tocar na prévia seleciona o menor elemento sob o dedo, para que um aro
   não esconda o que está sobre ele. Arrastar move o selecionado, que
   encaixa nas linhas do centro a até 6 px de referência.
-- **Adicionar** lista os tipos acima, até 16 elementos. **Menor** e
-  **Maior** mudam o tamanho (1–4 nos textos, 4 px nas formas).
-  **Centralizar**, **Cor**, **Fundo** e **Na frente** (desenhado por último)
-  completam a edição.
-- **Detalhe** muda o texto de `text`, a espessura do aro, o comprimento das
-  marcações ou liga o ponteiro de segundos.
+- As ações são ícones, com o nome no toque longo: **Adicionar** (os tipos
+  acima, até 16 elementos), **Remover**, **Diminuir** e **Aumentar** (1–5
+  nos textos, 4 px nas formas), **Cor**, **Detalhe**, **Centralizar na
+  horizontal**, **Centralizar na vertical**, **Na frente** (desenhado por
+  último) e **Fundo**. Sem elemento selecionado, os que dependem dele
+  ficam apagados.
+- **Detalhe** muda o texto de `text`, a espessura do aro e dos ponteiros
+  separados, o comprimento das marcações ou liga o segundos dos ponteiros
+  juntos.
 - O texto perde acentos, vírgulas e pontos e vírgulas, e fica em até
   23 bytes, como o relógio guarda.
 - **Salvar** guarda nas preferências do dispositivo

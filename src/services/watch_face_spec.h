@@ -4,10 +4,11 @@
  * colour and up to CHRONVS_FACE_MAX elements, one per ";"-separated item of
  * "kind,x,y,size,color[,extra]":
  *   x, y   centre in the 412 px reference (0-412), as CHRONVS_PX;
- *   size   1-4 for text (14, 20, 28 px, or 60 px digits), a radius for shapes;
+ *   size   1-5 for text (14, 20, 28 px, or 60 and 80 px digits), a radius for shapes;
  *   color  RRGGBB;
  *   extra  text for "text", a stroke width for "ring", a tick length for
- *          "ticks", the seconds-hand colour (RRGGBB) for "hands" (optional).
+ *          "ticks", the seconds-hand colour (RRGGBB) for "hands", a width
+ *          for "hhand", "mhand" and "shand" (all optional).
  * Unknown kinds and malformed items are skipped, so a newer app can add
  * kinds without breaking an older watch. Pure, so the PC tests cover it. */
 
@@ -41,6 +42,9 @@ typedef enum {
     CHRONVS_FACE_DISK,   /* Filled circle */
     CHRONVS_FACE_TICKS,  /* 12 hour marks */
     CHRONVS_FACE_HANDS,  /* Hour and minute hands, size = minute length */
+    CHRONVS_FACE_HOUR_HAND,   /* One hand each, size = its length */
+    CHRONVS_FACE_MINUTE_HAND,
+    CHRONVS_FACE_SECOND_HAND,
     CHRONVS_FACE_KINDS,
 } chronvs_face_kind_t;
 
@@ -62,7 +66,7 @@ typedef struct {
 unsigned chronvs_face_parse(const char *spec, uint32_t background, chronvs_face_t *face);
 /* RRGGBB, no prefix; false otherwise. */
 bool chronvs_face_parse_color(const char *text, uint32_t *color);
-/* Size 1-4 of a text element is a font; kinds drawn as text say true. */
+/* Size 1-5 of a text element is a font; kinds drawn as text say true. */
 bool chronvs_face_kind_is_text(uint8_t kind);
-/* The 60 px font holds only digits, ":", "-" and "°". */
+/* The 60 and 80 px fonts hold only digits, ":", "-" and "°". */
 bool chronvs_face_kind_is_numeric(uint8_t kind);

@@ -392,7 +392,7 @@ static bool run_session(unsigned kind) {
     if (started) {
         const unsigned duration_ms = kind == SESSION_MANUAL ? MANUAL_WINDOW_MS : PERIODIC_WINDOW_MS;
         int64_t expiry = esp_timer_get_time() + (int64_t)duration_ms * 1000;
-        int64_t subscribed_us = 0, weather_requested_us = 0;
+        int64_t subscribed_us = 0, weather_requested_us = 0, link_retry_us = 0;
         bool request_weather = true, slow_link_requested = false;
         while (!stop_requested && status != CHRONVS_PHONE_ERROR) {
             const uint16_t connection = connection_handle;
@@ -415,18 +415,25 @@ static bool run_session(unsigned kind) {
                 }
                 /* An update moves 1.3 MB in acknowledged chunks, a picture 24 KiB:
                  * at the slow interval they take many minutes, or half a minute.
-                 * Ask for the fast link now; the slow one returns once they end. */
+                 * Ask for the fast link now; the slow one returns once they end.
+                 * NimBLE refuses a request while the previous one is under way
+                 * (Android took 13 s on 24/12/2026, longer than the picture):
+                 * a refused one is repeated every second, or the link would
+                 * stay fast, and the radio awake, until it dropped. */
                 const bool bulk = chronvs_phone_ota_active() || chronvs_phone_photo_receiving();
-                if (keep && slow_link_requested && bulk) {
+                if (keep && slow_link_requested && bulk && now >= link_retry_us) {
                     const struct ble_gap_upd_params fast = {
                         .itvl_min = 12, .itvl_max = 24, .latency = 0,
                         .supervision_timeout = 500, .min_ce_len = 0, .max_ce_len = 0,
                     };
+                    const int result = ble_gap_update_params(connection, &fast);
                     ESP_LOGI(TAG, "Fast link for the %s: %d", chronvs_phone_ota_active() ? "update" : "picture",
-                             ble_gap_update_params(connection, &fast));
-                    slow_link_requested = false;
+                             result);
+                    if (result == 0) slow_link_requested = false;
+                    else link_retry_us = now + 1000000;
                 }
-                if (keep && !slow_link_requested && !bulk && now - subscribed_us >= 5000000) {
+                if (keep && !slow_link_requested && !bulk && now - subscribed_us >= 5000000 &&
+                    now >= link_retry_us) {
                     /* 0.75-1 s interval, two skipped events, 10 s supervision. */
                     const struct ble_gap_upd_params slow = {
                         .itvl_min = 600, .itvl_max = 800, .latency = 2,
@@ -434,7 +441,8 @@ static bool run_session(unsigned kind) {
                     };
                     const int result = ble_gap_update_params(connection, &slow);
                     ESP_LOGD(TAG, "Slow link requested: %d", result);
-                    slow_link_requested = true;
+                    if (result == 0) slow_link_requested = true;
+                    else link_retry_us = now + 1000000;
                 }
                 if (keep && weather_requested_us && now - weather_requested_us >= 1800000000LL)
                     request_weather = true;
@@ -442,6 +450,7 @@ static bool run_session(unsigned kind) {
                 subscribed_us = 0;
                 request_weather = true;
                 slow_link_requested = false;
+                link_retry_us = 0;
             }
             /* Acknowledge update chunks promptly; otherwise poll slowly. */
             vTaskDelay(pdMS_TO_TICKS(chronvs_phone_ota_active() ? 10 : 100));

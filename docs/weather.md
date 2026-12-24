@@ -15,7 +15,8 @@ o firmware não tem Wi-Fi.
    Open-Meteo; o nome da cidade vem do geocodificador do Android. Com o app
    fechado, precisa da localização **o tempo todo**. A posição não vai para
    o log. A leitura guardada segue na hora e a nova vai assim que chegar.
-   Compilado e testado no PC; falta o teste no celular.
+   Em 24/12/2026 funcionou no celular e no relógio (`Phone weather applied`);
+   falta confirmar a atualização com o app fechado.
    Sem a permissão de localização, vale um app provedor, que envia a leitura
    ao Gadgetbridge: em
    19/12/2026 funcionou o Breezy Weather do F-Droid (IzzyOnDroid), com a

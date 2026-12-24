@@ -380,6 +380,10 @@ static void test_sync(void) {
           config.light == -1 && config.sleep == 1 && config.sleep_from == 1380 && config.sleep_to == 420);
     CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"sleep_to\":1440})", &config));
     CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"sleep\":2})", &config));
+    CHECK(config.link == -1);
+    CHECK(chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"light\":35,\"power\":3,\"sleep\":1,"
+          "\"sleep_from\":1260,\"sleep_to\":360,\"link\":2})", &config) && config.link == 2 && config.sleep_to == 360);
+    CHECK(!chronvs_phone_sync_parse_config("GB({\"t\":\"chronvs-cfg\",\"link\":3})", &config));
 
     unsigned slot;
     char text[Notas_TEXT_BYTES];

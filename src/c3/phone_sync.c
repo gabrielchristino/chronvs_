@@ -39,7 +39,7 @@ static struct {
     char *reminders;     /* chronvs-reminders, or NULL when sent. */
     char *alarms;        /* chronvs-alarms, or NULL when sent. */
     char notes[112];     /* chronvs-notes revisions, "" when sent. */
-    char config[112];    /* chronvs-cfg, "" when sent. */
+    char config[128];    /* chronvs-cfg, "" when sent. */
 } outbox;
 
 static atomic_bool announce; /* Hello seen: send revisions and settings. */
@@ -307,6 +307,7 @@ void chronvs_phone_sync_poll(void) {
         if (config.sleep_to >= 0) sleep.end = (uint16_t)config.sleep_to;
         if (sleep.enabled && sleep.start == sleep.end) sleep.enabled = false;
         if (!chronvs_sleep_set(&sleep)) ESP_LOGW(TAG, "Sleep schedule from the phone not saved");
+        if (config.link >= 0) chronvs_link_mode_set((chronvs_link_mode_t)config.link);
         uint8_t light, power;
         sent_settings = chronvs_system_ui_settings(&light, &power);
         sent_sleep = chronvs_sleep_serial();
@@ -359,8 +360,9 @@ void chronvs_phone_sync_poll(void) {
         const chronvs_sleep_plan_t sleep = chronvs_sleep_get();
         char line[sizeof(outbox.config)];
         snprintf(line, sizeof(line),
-                 "{\"t\":\"chronvs-cfg\",\"light\":%u,\"power\":%u,\"sleep\":%u,\"sleep_from\":%u,\"sleep_to\":%u}\r\n",
-                 light, power, sleep.enabled, sleep.start, sleep.end);
+                 "{\"t\":\"chronvs-cfg\",\"light\":%u,\"power\":%u,\"sleep\":%u,\"sleep_from\":%u,\"sleep_to\":%u,"
+                 "\"link\":%u}\r\n",
+                 light, power, sleep.enabled, sleep.start, sleep.end, (unsigned)chronvs_link_mode());
         sent_sleep = chronvs_sleep_serial();
         portENTER_CRITICAL(&lock);
         strcpy(outbox.config, line);

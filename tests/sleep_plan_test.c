@@ -28,23 +28,23 @@ int main(void) {
     assert(chronvs_sleep_duration(20000, 200) == 0);
     assert(chronvs_sleep_duration(100, -1) == 0);
 
-    /* ECO: the next Bluetooth window, or 90 s before a closer event. */
-    assert(chronvs_sleep_eco_duration(180, -1) == CHRONVS_ECO_PERIOD_S);
-    assert(chronvs_sleep_eco_duration(180, 3600) == CHRONVS_ECO_PERIOD_S);
-    assert(chronvs_sleep_eco_duration(180, 200) == 200 - CHRONVS_SLEEP_EARLY_S);
-    assert(chronvs_sleep_eco_duration(180, 100) == 0);
+    /* PERIODIC: the next Bluetooth window, or 90 s before a closer event. */
+    assert(chronvs_sleep_periodic_duration(120, -1) == CHRONVS_LINK_PERIOD_S);
+    assert(chronvs_sleep_periodic_duration(120, 3600) == CHRONVS_LINK_PERIOD_S);
+    assert(chronvs_sleep_periodic_duration(120, 200) == 200 - CHRONVS_SLEEP_EARLY_S);
+    assert(chronvs_sleep_periodic_duration(120, 100) == 0);
     /* After a touch only the time left to the window: touches never postpone it. */
-    assert(chronvs_sleep_eco_duration(130, -1) == 130);
-    assert(chronvs_sleep_eco_duration(20, -1) == 0); /* The window is near: wait awake. */
-    assert(chronvs_sleep_eco_duration(900, -1) == CHRONVS_ECO_PERIOD_S);
+    assert(chronvs_sleep_periodic_duration(80, -1) == 80);
+    assert(chronvs_sleep_periodic_duration(20, -1) == 0); /* The window is near: wait awake. */
+    assert(chronvs_sleep_periodic_duration(900, -1) == CHRONVS_LINK_PERIOD_S);
 
     /* First window after a deep-sleep wake. */
     assert(chronvs_sleep_window_delay(185, 0, true, false) == 2);
     assert(chronvs_sleep_window_delay(90, 90, false, true) == 2);   /* Glance, stale: connect. */
-    assert(chronvs_sleep_window_delay(40, 140, false, true) == 140); /* Glance, fresh: keep plan. */
-    assert(chronvs_sleep_window_delay(40, 140, false, false) == 140);
+    assert(chronvs_sleep_window_delay(40, 80, false, true) == 80); /* Glance, fresh: keep plan. */
+    assert(chronvs_sleep_window_delay(40, 80, false, false) == 80);
     assert(chronvs_sleep_window_delay(400, -220, false, false) == 5); /* Overdue. */
-    assert(chronvs_sleep_window_delay(0, 5000, false, false) == CHRONVS_ECO_PERIOD_S);
+    assert(chronvs_sleep_window_delay(0, 5000, false, false) == CHRONVS_LINK_PERIOD_S);
 
     /* Only with the display on: no timer without an event; early by 2%, 90 s at least. */
     assert(chronvs_sleep_screen_duration(-1) == 0);

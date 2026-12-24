@@ -118,7 +118,7 @@ Celular → relógio (`GB({...})`):
 | `chronvs-cam` | `s`: `open`, `shot`, `closed`, `error` | Estado da câmera para o app Câmera. |
 | `chronvs-nav` | `instr`, `dist`, `act` (0..18, `NavigationInfoSpec.ACTION_*`), `eta` | Passo da navegação. |
 | `chronvs-contacts` | `c`: `[{"n":NOME,"p":NÚMERO}]` | Substitui os contatos do SMS (até 10). Enviado ao salvar a tela de contatos com o relógio conectado e, a cada conexão, se a lista mudou desde o último envio (uma lista vazia nunca enviada não vai: apagaria os contatos do relógio). |
-| `chronvs-cfg` | `light` (0 ECO, 35, 50, 75, 100), `power` (0 15 s, 1 30 s, 2 sempre, 3 5 s), `sleep` (0/1), `sleep_from`, `sleep_to` (minutos do dia) | Ajustes da tela Tempus, horário de sono incluído. Campos ausentes ficam como estão. |
+| `chronvs-cfg` | `light` (10, 35, 50, 75, 100; 0, o antigo ECO, vale 35), `power` (0 15 s, 1 30 s, 2 sempre, 3 5 s), `sleep` (0/1), `sleep_from`, `sleep_to` (minutos do dia), `link` (0 sempre, 1 a cada 2 min, 2 ao ligar a tela; desde a v0.5.21) | Ajustes da tela Tempus, horário de sono incluído. Campos ausentes ficam como estão. |
 | `chronvs-face` | `name`, `bg` (`RRGGBB`), `els` (elementos) | Mostrador escolhido em **Mostradores**; `els` vazio volta ao clássico. Formato em [watch-faces.md](watch-faces.md). |
 | `chronvs-note-get` | `slot` | Pede uma nota. |
 | `chronvs-note` | `slot`, `text` (`""` apaga) | Grava uma nota. Uma de cada vez: a próxima vai depois das revisões que confirmam esta, ou em 10 s. |
@@ -129,7 +129,7 @@ Relógio → celular (JSON + CRLF):
 | Tipo | Campos | Uso |
 |---|---|---|
 | `chronvs-cmd` | `n`: `ring-normal`, `ring-vibrate`, `ring-silent`, `camera-open`, `camera-shoot`, `camera-close` | Comandos do relógio. |
-| `chronvs-cfg` | `light`, `power`, `sleep`, `sleep_from`, `sleep_to` | Valores do relógio, depois do hello e de cada mudança nele. O celular grava; se o usuário mudou um valor no app desde o último relato, o do app vence e é reenviado. |
+| `chronvs-cfg` | `light`, `power`, `sleep`, `sleep_from`, `sleep_to`, `link` | Valores do relógio, depois do hello e de cada mudança nele. O celular grava; se o usuário mudou um valor no app desde o último relato, o do app vence e é reenviado. |
 | `chronvs-notes` | `rev`: 12 revisões (0 vazia) | Depois do hello e de cada mudança. O celular busca as notas com revisão diferente e envia as editadas nele (a do celular vence). |
 | `chronvs-reminders` | `r`: lista de `{at:"AAAA-MM-DDTHH:MM", done, s}` em hora local | Depois do hello e de cada mudança nos lembretes do relógio. O fork guarda a última e espelha na agenda. |
 | `chronvs-alarms` | `a`: lista de `{h, m, d}` dos alarmes criados no relógio (`d`: bit 0 = domingo) | Depois do hello e de cada mudança. O fork cria no app Relógio os que nunca viu. |

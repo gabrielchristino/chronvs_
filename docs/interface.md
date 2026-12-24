@@ -155,8 +155,7 @@ renderizador do PC mostra o vibrar ou o silencioso.
 - **Perfil** (superior esquerdo) alterna `15s`, `30s`, `ON` e `5s`.
 - **Conexão** (superior direito) alterna `ON → 2 min → Tela`, os modos de
   Ajustes > Conexão (`ON` é o **Sempre**), e salva na hora ([Energia](#energia)). Entrou em
-  24/12/2026 no lugar do **ECO**, que agora só se liga pelo Gadgetbridge
-  Chronvs.
+  24/12/2026 no lugar do **ECO**, que deixou de existir na v0.5.21.
 - À esquerda do celular, um círculo vazio, só com o contorno: o **Desligar**
   foi para o fim de Ajustes em 24/12/2026 e a vaga espera um atalho novo.
 - **Celular** (centro) mostra o modo de toque do celular (alto-falante com
@@ -168,10 +167,8 @@ renderizador do PC mostra o vibrar ou o silencioso.
 - **Clima** (à direita do celular), cheio como os demais, mostra o ícone e a
   temperatura do cache salvo; sem leitura, sol com nuvem e `--°`. Tocar abre
   o app.
-- **Brilho** (inferior esquerdo) alterna `10% → 35% → 50% → 75% → 100%` e
-  desativa ECO. Mostra um sol vetorial e o nível sem `%`, ou `ECO` se o
-  celular o ligou. O 10% é para
-  quarto escuro; ao esmaecer, ele desce ao nível do ECO (5%).
+- **Brilho** (inferior esquerdo) alterna `10% → 35% → 50% → 75% → 100%`. Mostra um sol vetorial e o nível sem `%`. O 10% é para
+  quarto escuro; ao esmaecer, ele desce a 5%.
 - **Ajustes** (inferior direito, engrenagem) abre o app Ajustes.
 - **Lanterna** (topo do anel) fecha o painel e acende a tela inteira em
   branco com a luz de fundo em 100%, sem esmaecer nem apagar. Um toque
@@ -181,8 +178,8 @@ renderizador do PC mostra o vibrar ou o silencioso.
 
 Os controles respondem ao soltar. Arrastar para cima a partir de qualquer um
 fecha o painel sem acioná-lo; segurar não repete. Modo de iluminação e
-perfil ficam na NVS (`light_mode`: 0 = ECO 35%, 1 = 50%, 2 = 100%, 3 = 75%,
-4 = 35% sem ECO, 5 = 10%).
+perfil ficam na NVS (`light_mode`: 0 = antigo ECO, lido como 35%, 1 = 50%, 2 = 100%, 3 = 75%,
+4 = 35%, 5 = 10%).
 
 ## Localizar o relógio
 
@@ -212,34 +209,23 @@ ou parada como um dedo. Segurar cobre os dois casos.
 | `30s` | 30 s | 2 min |
 | `ON` | nunca | nunca |
 | `5s` | 5 s | 10 s |
-| `ECO` | 5 s | 15 s |
 
 Com a tela apagada, o PWM da iluminação vai a 0%, o painel GC9A01 entra em
 repouso (`SLPIN`), o refresh do LVGL pausa e o C3 continua consultando a entrada e os avisos. Timer, alarme, lembrete,
 evento, chamada ou notificação acendem a tela; o aviso pendente a mantém
-acesa, respeitando o limite do ECO.
+acesa.
 
 **Desligar** (no fim de Ajustes) pede confirmação (**Cancelar** ou arrastar para a direita
 volta a Ajustes). Confirmar põe a tela e o C3 em repouso profundo; o toque
 o acorda enquanto o IP5306 mantiver a alimentação. Alarmes, timers e
 janelas Bluetooth ficam inativos durante o repouso.
 
-**ECO** também dorme: quando a tela apaga (15 s) e nada está em andamento,
-o relógio entra no repouso profundo por 3 min, ou até 90 s antes de um
-alarme ou lembrete mais próximo. Ao acordar pelo temporizador, a tela segue
-apagada e a janela Bluetooth abre em 2 s; notificações acendem a tela como de
-costume, e sem novidades ele volta a dormir. Um toque acorda na hora (o boot
-leva cerca de 0,7 s) e, se a última conexão tiver mais de 1 min, conecta em
-2 s para trazer o que estiver no celular; senão, mantém a agenda. Toques nunca
-adiam a próxima conexão: a agenda fica na memória do RTC. As notificações ficam na
-memória do RTC e sobrevivem ao repouso; chamadas podem chegar com até 3 min
-de atraso. As mesmas condições do horário de sono impedem o repouso.
-
 **Conexão** (Ajustes > Conexão, desde 24/12/2026) escolhe como o relógio
-fala com o celular:
+fala com o celular. O app Gadgetbridge Chronvs também troca o modo; com o
+relógio dormindo, a troca chega na próxima conexão:
 
 - **Sempre** (padrão): conexão mantida, com sono leve de tela apagada. Avisos
-  chegam na hora. Com ECO, vale o ciclo de 3 min acima.
+  chegam na hora.
 - **A cada 2 min**: ao apagar a tela, repouso profundo, com uma conexão curta
   a cada 2 min. Avisos e chamadas atrasam até cerca de 2 min.
 - **Ao ligar a tela**: conecta só com a tela acesa; apagada, repouso profundo
@@ -247,7 +233,11 @@ fala com o celular:
   lembrete ou evento do calendário o acorda, e se o IP5306 cortar a
   alimentação antes, **o alarme não toca** e é preciso ligar pelo botão.
 
-Nos dois últimos, a conexão fica aberta enquanto a tela estiver acesa, e o
+Nos dois últimos, um despertar pelo temporizador mantém a tela apagada e abre
+a janela Bluetooth em 2 s; uma notificação acende a tela, e sem novidades ele
+volta a dormir. Em **A cada 2 min**, um toque conecta em 2 s se a última
+conexão tiver mais de 1 min; senão, mantém a agenda, que fica na memória do
+RTC. As notificações também sobrevivem ao repouso. A conexão fica aberta enquanto a tela estiver acesa, e o
 toque com a tela apagada leva cerca de 0,7 s (boot). O horário de sono vale em
 todos, mas em **Ao ligar a tela** os despertares de hora em hora só começam
 se o relógio for tocado dentro do horário. Timer, cronômetro, soneca e

@@ -32,8 +32,8 @@ o firmware não tem Wi-Fi.
    largura fixa com versão). A leitura sobrevive ao reinício.
 
 Com o app Clima na tela e o visor aceso, a conexão Bluetooth fica mantida.
-Fora dele, a leitura chega pela conexão mantida (desde a v0.5.0) ou, no ECO
-e no horário de sono, nas janelas de 15 s a cada 3 min. O
+Fora dele, a leitura chega pela conexão mantida (desde a v0.5.0) ou, nos
+outros modos e no horário de sono, nas janelas curtas. O
 passo a passo do Android está em
 [`esp32-2424s012c.md`](esp32-2424s012c.md#alarmes-clima-música-e-localização).
 

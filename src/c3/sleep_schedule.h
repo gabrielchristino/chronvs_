@@ -14,7 +14,7 @@ void chronvs_sleep_poll(void);
 chronvs_sleep_plan_t chronvs_sleep_get(void);
 /* Saves and applies; false if invalid or the NVS write fails. */
 bool chronvs_sleep_set(const chronvs_sleep_plan_t *plan);
-/* Increments on every change, for the phone app sync. */
+/* Increments on every change, link mode included, for the phone app sync. */
 uint32_t chronvs_sleep_serial(void);
 /* Ajustes > Conexao: saved in NVS, applied at once; false if not saved. */
 chronvs_link_mode_t chronvs_link_mode(void);

@@ -17,7 +17,7 @@ typedef struct {
     uint8_t replied;   /* A reply already used this notification's phone action. */
 } chronvs_phone_notification_t;
 
-/* Entries live in RTC memory, newest first. They survive deep sleep (ECO and
+/* Entries live in RTC memory, newest first. They survive deep sleep (the link modes and
  * the sleep schedule) and are lost on any other restart. Call init once at
  * boot, before Bluetooth, and keep just before deep sleep. */
 void chronvs_phone_notifications_init(void);

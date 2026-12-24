@@ -62,10 +62,10 @@ void chronvs_c3_phone_time_poll(void);
 /* A window is requested or open, or a message waits for one. While true,
  * the watch does not enter deep sleep. */
 bool chronvs_c3_phone_time_active(void);
-/* Seconds until the next periodic Bluetooth window (ECO sleeps until it). */
+/* Seconds until the next periodic Bluetooth window (PERIODIC sleeps until it). */
 int32_t chronvs_c3_phone_time_seconds_to_window(void);
 /* Keep link mode (CHRONVS_PHONE_LINK_MODE 2): false makes a held link end
- * like a normal window (ECO, the sleep schedule). Main task. */
+ * like a normal window (the other link modes, the sleep schedule). Main task. */
 void chronvs_c3_phone_link_allow_hold(bool allow);
 /* Manual sync state; IDLE outside a manual window. */
 chronvs_phone_time_status_t chronvs_c3_phone_time_status(void);

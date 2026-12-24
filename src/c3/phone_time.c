@@ -83,7 +83,7 @@ static uint8_t addr_type;
 #endif
 enum { MANUAL_WINDOW_MS = 60000, PERIODIC_WINDOW_MS = CHRONVS_PHONE_WINDOW_MS };
 static const bool KEEP_LINK_MODE = CHRONVS_PHONE_LINK_MODE == 2;
-/* Keep mode yields to ECO and the sleep schedule, which close the link to
+/* Keep mode yields to the other link modes and the sleep schedule, which close the link to
  * deep-sleep: the window then ends like a normal one. */
 static atomic_bool hold_allowed = true;
 /* Display off: a window that is not held ends once the phone has been silent
@@ -109,7 +109,7 @@ static int64_t period_us(void) {
 }
 
 /* The window schedule in wall-clock seconds, in RTC memory: a deep-sleep
- * wake (ECO, a touch at night) restarts the firmware, and without it every
+ * wake (PERIODIC, a touch at night) restarts the firmware, and without it every
  * touch would push the next window three minutes away. */
 #define SCHEDULE_MAGIC 0x57494E31u /* "WIN1" */
 static RTC_NOINIT_ATTR struct { uint32_t magic, last, next; } schedule;
@@ -593,13 +593,11 @@ void chronvs_c3_phone_time_poll(void) {
             /* A new image waits for the hello that confirms it: no 3 min wait. */
             next_window_us = now + 5000000LL;
         } else if (slept && schedule.magic == SCHEDULE_MAGIC) {
-            uint8_t light, power;
-            chronvs_system_ui_settings(&light, &power);
             const int64_t wall = time(NULL);
             const bool night = chronvs_sleep_night(), touch = cause == ESP_SLEEP_WAKEUP_GPIO;
             uint32_t delay = chronvs_sleep_window_delay(
                 wall - schedule.last, (int64_t)schedule.next - wall, cause == ESP_SLEEP_WAKEUP_TIMER,
-                touch && !night && (light == 0 || mode != CHRONVS_LINK_ALWAYS));
+                touch && !night && mode != CHRONVS_LINK_ALWAYS);
             if (touch && !night && mode == CHRONVS_LINK_SCREEN) delay = 2; /* Every time the display lights. */
             next_window_us = now + delay * 1000000LL;
             wake_window = !touch && (night || mode == CHRONVS_LINK_SCREEN);

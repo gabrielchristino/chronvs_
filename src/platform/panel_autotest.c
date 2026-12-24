@@ -187,7 +187,7 @@ void chronvs_panel_autotest_poll(void) {
         begin(&gestures[0]); return;
     }
     const bool same_preferences=probe.brightness==preferences.brightness &&
-        probe.profile==preferences.profile && probe.eco==preferences.eco && current_volume()==volume;
+        probe.profile==preferences.profile && current_volume()==volume;
     const bool correct_panel=gesture->quick ? (gesture->expect_open ? !probe.hidden && probe.y==0 : probe.hidden && probe.y == -CHRONVS_SCREEN_SIZE) :
         probe.hidden && (gesture->expect_open ? apps && !lv_obj_has_flag(apps,LV_OBJ_FLAG_HIDDEN) && y==0 : !apps || lv_obj_has_flag(apps,LV_OBJ_FLAG_HIDDEN));
     const char *active=chronvs_app_active_id();

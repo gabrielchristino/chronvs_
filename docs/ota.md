@@ -165,7 +165,7 @@ Gadgetbridge: rolling back` reinicia na anterior. Um travamento antes da
 confirmação também volta à anterior, no reset seguinte.
 
 O repouso profundo também é um reset. Por isso, enquanto a imagem não é
-confirmada, o ECO e o horário de sono não dormem e a janela Bluetooth abre
+confirmada, os modos de conexão e o horário de sono não dormem e a janela Bluetooth abre
 mesmo à noite (`chronvs_phone_ota_unconfirmed`). Na v0.5.0 isso faltava:
 uma atualização às 21:00, no começo da noite, dormiu antes da confirmação
 e voltou à versão anterior.

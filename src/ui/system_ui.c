@@ -2,7 +2,7 @@
  * circles: profile, link mode, a free slot, phone, weather, brightness, Ajustes, and the
  * outer ring around them: flashlight above, Localizar celular below), the
  * watch-face gestures that open it or the launcher, and the display power
- * policy (active -> dimmed -> off after inactivity, brightness and ECO
+ * policy (active -> dimmed -> off after inactivity, brightness and profile
  * saved in NVS, first touch on a dark screen only wakes it). Gesture and
  * timing limits are in docs/interface.md. LVGL task only. */
 #include "ui/system_ui.h"
@@ -39,10 +39,7 @@
 
 #define DEFAULT_BRIGHTNESS 70
 #define DIM_BRIGHTNESS 12
-#define ECO_MAX_BRIGHTNESS 35
-#define ECO_DIM_BRIGHTNESS 5
-#define ECO_DIM_AFTER_MS 5000
-#define ECO_OFF_AFTER_MS 15000
+#define LOW_DIM_BRIGHTNESS 5
 #define POWER_TIMER_PERIOD_MS 500
 #define CLOCK_REDRAW_PERIOD_MS 1000
 #define CLOCK_HOLD_MS 600
@@ -137,21 +134,20 @@ static nvs_handle_t settings_storage;
 static uint8_t selected_brightness = DEFAULT_BRIGHTNESS;
 static uint8_t selected_profile;
 static uint32_t settings_serial = 1; /* Grows on every change made on the watch. */
-static bool eco_enabled;
-/* Keep persisted IDs: 100% was already stored as 2; 10% (for a dark room)
- * came last, on 23/12/2026. */
-enum { LIGHT_ECO, LIGHT_50, LIGHT_100, LIGHT_75, LIGHT_35, LIGHT_10, LIGHT_MODE_COUNT };
+/* Keep persisted IDs: 0 was ECO until 24/12/2026 and loads as 35%; 100% was
+ * already stored as 2; 10% (for a dark room) came last, on 23/12/2026. */
+enum { LIGHT_WAS_ECO, LIGHT_50, LIGHT_100, LIGHT_75, LIGHT_35, LIGHT_10, LIGHT_MODE_COUNT };
 static const uint8_t lighting_next_mode[LIGHT_MODE_COUNT] = {
-    [LIGHT_ECO] = LIGHT_50, [LIGHT_50] = LIGHT_75, [LIGHT_75] = LIGHT_100,
+    [LIGHT_50] = LIGHT_75, [LIGHT_75] = LIGHT_100,
     [LIGHT_100] = LIGHT_10, [LIGHT_10] = LIGHT_35, [LIGHT_35] = LIGHT_50,
 };
 static uint8_t lighting_mode = LIGHT_50;
 static bool lighting_mode_saved;
 
 static void select_lighting_mode(uint8_t mode) {
+    if (mode == LIGHT_WAS_ECO) mode = LIGHT_35;
     lighting_mode = mode;
-    eco_enabled = mode == LIGHT_ECO;
-    selected_brightness = (eco_enabled || mode == LIGHT_35) ? ECO_MAX_BRIGHTNESS : mode == LIGHT_10 ? 10 :
+    selected_brightness = mode == LIGHT_35 ? 35 : mode == LIGHT_10 ? 10 :
                           mode == LIGHT_50 ? 50 : mode == LIGHT_75 ? 75 : 100;
 }
 static uint8_t output_brightness = UINT8_MAX;
@@ -204,8 +200,7 @@ static lv_obj_t *beacon;
 
 static uint8_t active_output_brightness(void) {
     if (torch || beacon) return 100;
-    return eco_enabled && selected_brightness > ECO_MAX_BRIGHTNESS
-               ? ECO_MAX_BRIGHTNESS : selected_brightness;
+    return selected_brightness;
 }
 
 static void set_display_state(display_state_t state);
@@ -326,8 +321,8 @@ static void set_display_state(display_state_t state) {
     }
     else if (state == DISPLAY_DIMMED) {
         const uint8_t active = active_output_brightness();
-        /* At 10% the usual dim level would be as bright: dim to the ECO one. */
-        const uint8_t dim_limit = eco_enabled || active <= DIM_BRIGHTNESS ? ECO_DIM_BRIGHTNESS : DIM_BRIGHTNESS;
+        /* At 10% the usual dim level would be as bright: dim lower. */
+        const uint8_t dim_limit = active <= DIM_BRIGHTNESS ? LOW_DIM_BRIGHTNESS : DIM_BRIGHTNESS;
         const uint8_t dimmed = active < dim_limit ? active : dim_limit;
         set_output_brightness(dimmed);
         lv_timer_set_period(clock_animation_timer, CLOCK_REDRAW_PERIOD_MS);
@@ -384,9 +379,6 @@ static void load_settings(void) {
         value < sizeof(power_profiles) / sizeof(power_profiles[0])) {
         selected_profile = value;
     }
-    if (nvs_get_u8(settings_storage, "eco", &value) == ESP_OK) {
-        eco_enabled = value != 0;
-    }
     if (nvs_get_u8(settings_storage, "light_mode", &value) == ESP_OK && value < LIGHT_MODE_COUNT) {
         lighting_mode = value;
         lighting_mode_saved = true;
@@ -397,7 +389,7 @@ static void load_settings(void) {
         if (nvs_get_u8(compact_storage, "display", &compact) == ESP_OK) {
             const uint8_t modes[] = {LIGHT_35, LIGHT_50, LIGHT_75, LIGHT_100};
             if (!lighting_mode_saved) {
-                lighting_mode = compact & 0x10 ? LIGHT_ECO : modes[compact & 3];
+                lighting_mode = compact & 0x10 ? LIGHT_WAS_ECO : modes[compact & 3];
                 lighting_mode_saved = true;
             }
             uint8_t profile = (compact >> 2) & 3;
@@ -436,8 +428,7 @@ static void update_weather_cache(void) {
 
 static void update_brightness_label(void) {
     if (brightness_label == NULL) return;
-    if (eco_enabled) lv_label_set_text(brightness_label, "ECO"); /* From the phone app. */
-    else lv_label_set_text_fmt(brightness_label, "%u", selected_brightness);
+    lv_label_set_text_fmt(brightness_label, "%u", selected_brightness);
 }
 
 
@@ -488,9 +479,9 @@ static void profile_event(lv_event_t *event) {
     mark_activity();
 }
 
-/* Light as the phone app shows it: 0 ECO, else the percentage. */
+/* Light as the phone app shows it: the percentage. */
 static uint8_t light_percent(void) {
-    return lighting_mode == LIGHT_ECO ? 0 : lighting_mode == LIGHT_10 ? 10 : lighting_mode == LIGHT_35 ? 35 :
+    return lighting_mode == LIGHT_10 ? 10 : lighting_mode == LIGHT_35 ? 35 :
            lighting_mode == LIGHT_50 ? 50 : lighting_mode == LIGHT_75 ? 75 : 100;
 }
 
@@ -502,8 +493,9 @@ uint32_t chronvs_system_ui_settings(uint8_t *light, uint8_t *power) {
 
 void chronvs_system_ui_apply_settings(int light, int power) {
     bool changed = false;
+    if (light == 0) light = 35; /* ECO, from an app older than 24/12/2026. */
     if (light >= 0 && light != light_percent()) {
-        const uint8_t mode = light == 0 ? LIGHT_ECO : light == 10 ? LIGHT_10 : light == 35 ? LIGHT_35 :
+        const uint8_t mode = light == 10 ? LIGHT_10 : light == 35 ? LIGHT_35 :
                              light == 50 ? LIGHT_50 :
                              light == 75 ? LIGHT_75 : LIGHT_100;
         select_lighting_mode(mode);
@@ -1100,8 +1092,8 @@ static void power_timer_event(lv_timer_t *timer) {
 
     const uint32_t inactive_ms = lv_tick_elaps(last_activity_tick);
     const power_profile_t *profile = &power_profiles[selected_profile];
-    uint32_t dim_after_ms = eco_enabled ? ECO_DIM_AFTER_MS : profile->dim_after_ms;
-    uint32_t off_after_ms = eco_enabled ? ECO_OFF_AFTER_MS : profile->off_after_ms;
+    uint32_t dim_after_ms = profile->dim_after_ms;
+    uint32_t off_after_ms = profile->off_after_ms;
     if (night_mode) {
         if (dim_after_ms > NIGHT_DIM_AFTER_MS) dim_after_ms = NIGHT_DIM_AFTER_MS;
         if (off_after_ms > NIGHT_OFF_AFTER_MS) off_after_ms = NIGHT_OFF_AFTER_MS;
@@ -1122,7 +1114,7 @@ void chronvs_system_ui_init(lv_obj_t *touch_surface,
     clock_animation_timer = animation_timer;
     load_settings();
     if (!lighting_mode_saved)
-        lighting_mode = eco_enabled ? LIGHT_ECO : selected_brightness < 75 ? LIGHT_50 : LIGHT_100;
+        lighting_mode = selected_brightness < 75 ? LIGHT_50 : LIGHT_100;
     select_lighting_mode(lighting_mode);
     last_activity_tick = lv_tick_get();
     create_quick_settings();
@@ -1151,7 +1143,7 @@ void chronvs_system_ui_display_sleep(void) {
 #ifdef CHRONVS_PANEL_AUTOTEST
 chronvs_ui_panel_probe_t chronvs_system_ui_panel_probe(void) {
     return (chronvs_ui_panel_probe_t){.y=lv_obj_get_y(settings_panel),
-        .hidden=lv_obj_has_flag(settings_panel,LV_OBJ_FLAG_HIDDEN),.eco=eco_enabled,
+        .hidden=lv_obj_has_flag(settings_panel,LV_OBJ_FLAG_HIDDEN),
         .brightness=selected_brightness,.profile=selected_profile};
 }
 #endif

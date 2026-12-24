@@ -54,7 +54,7 @@ static void report_history(void) {
     }
     if (!history.count) return;
     sleep_record_t *last = &history.records[(history.count - 1) % HISTORY];
-    /* Only the boot that ends a night sleep writes the history (not ECO naps). */
+    /* Only the boot that ends a night sleep writes the history (not PERIODIC naps). */
     if (last->cause) return;
     const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
     last->cause = cause == ESP_SLEEP_WAKEUP_TIMER ? 1 : cause == ESP_SLEEP_WAKEUP_GPIO ? 2 : 3;
@@ -149,6 +149,7 @@ bool chronvs_link_mode_set(chronvs_link_mode_t mode) {
         return false;
     }
     link_mode = mode;
+    ++serial;
     ESP_LOGI(TAG, "Phone link: %s", link_names[mode]);
     return true;
 }
@@ -162,19 +163,16 @@ void chronvs_sleep_poll(void) {
         chronvs_system_ui_set_night(night);
         ESP_LOGI(TAG, "Night %s", night ? "started" : "ended");
     }
-    uint8_t light, power;
-    chronvs_system_ui_settings(&light, &power);
-    const bool eco = light == 0;
     const bool display_off = chronvs_system_ui_display_is_off();
-    chronvs_c3_phone_link_allow_hold(!night && (link_mode == CHRONVS_LINK_ALWAYS ? !eco : !display_off));
+    chronvs_c3_phone_link_allow_hold(!night && (link_mode == CHRONVS_LINK_ALWAYS || !display_off));
     /* Sleep only when nothing would be lost or cut short. */
-    if ((!night && !eco && link_mode == CHRONVS_LINK_ALWAYS) || !display_off || chronvs_Relogio_busy() ||
+    if ((!night && link_mode == CHRONVS_LINK_ALWAYS) || !display_off || chronvs_Relogio_busy() ||
         chronvs_c3_phone_time_active() || chronvs_c3_phone_call_active() || chronvs_phone_ota_active() ||
         chronvs_phone_ota_unconfirmed())
         return;
     /* At night for up to an hour (sleep_plan.h: the IP5306 cut a whole
      * night's sleep), then a short Bluetooth window and back to sleep; in
-     * ECO and PERIODIC until the next Bluetooth window; in SCREEN until a
+     * PERIODIC until the next Bluetooth window; in SCREEN until a
      * touch or the next alarm. All open a window right after the timer wake. */
     if (!night && link_mode == CHRONVS_LINK_SCREEN) {
         int64_t event = chronvs_Relogio_next_event();
@@ -188,8 +186,8 @@ void chronvs_sleep_poll(void) {
     const uint32_t seconds = night
         ? chronvs_sleep_duration(chronvs_sleep_seconds_to_end(&plan, now.hour * 60u + now.minute, now.second),
                                  chronvs_Relogio_next_event())
-        : chronvs_sleep_eco_duration(chronvs_c3_phone_time_seconds_to_window(), chronvs_Relogio_next_event());
+        : chronvs_sleep_periodic_duration(chronvs_c3_phone_time_seconds_to_window(), chronvs_Relogio_next_event());
     if (!seconds) return; /* An alarm or the morning is minutes away: wait awake, display off. */
-    if (night) record_sleep(seconds); /* ECO naps would push the night out of the history. */
-    enter_sleep(seconds, night ? "night" : link_mode == CHRONVS_LINK_PERIODIC ? "every 2 min" : "ECO");
+    if (night) record_sleep(seconds); /* PERIODIC naps would push the night out of the history. */
+    enter_sleep(seconds, night ? "night" : "every 2 min");
 }

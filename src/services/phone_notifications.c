@@ -11,7 +11,7 @@
 #define RTC_NOINIT_ATTR /* PC tests. */
 #endif
 
-/* In RTC memory, which deep sleep keeps (ECO and the sleep schedule): sealed
+/* In RTC memory, which deep sleep keeps (the link modes and the sleep schedule): sealed
  * with a checksum just before sleeping and checked once at boot, so any
  * other start (power, crash, update) still begins empty. */
 #define KEPT_MAGIC 0x4E4F5431u /* "NOT1" */

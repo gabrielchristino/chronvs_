@@ -6,8 +6,10 @@
  *
  * Phone -> watch:
  *   GB({"t":"chronvs-contacts","c":[{"n":"NAME","p":"+5511..."},...]})  replaces the list
- *   GB({"t":"chronvs-cfg","light":50,"power":1,"sleep":1,"sleep_from":1380,"sleep_to":420})
- *       light 0 (ECO), 35, 50, 75 or 100; power 0 (15 s), 1 (30 s), 2 (always on);
+ *   GB({"t":"chronvs-cfg","light":50,"power":1,"sleep":1,"sleep_from":1380,"sleep_to":420,"link":0})
+ *       light 10, 35, 50, 75 or 100; power 0 (15 s), 1 (30 s), 2 (always on);
+ *       link 0 (always), 1 (every 2 min), 2 (with the display on); 0 in light was
+ *       ECO until 24/12/2026 and means 35;
  *       sleep schedule on (1) or off (0), bedtime and wake-up in minutes of the
  *       day. Every field is optional; the watch sends the same message with all
  *       of them after the hello and on every change made on it.
@@ -50,10 +52,11 @@ typedef enum {
 } chronvs_sync_line_kind_t;
 
 typedef struct {
-    int8_t light; /* -1 unchanged, 0 ECO, 35, 50, 75, 100. */
+    int8_t light; /* -1 unchanged, 10, 35, 50, 75, 100 (0, the old ECO, is 35). */
     int8_t power; /* -1 unchanged, 0..2. */
     int8_t sleep; /* -1 unchanged, 0 off, 1 on. */
     int16_t sleep_from, sleep_to; /* -1 unchanged, 0..1439. */
+    int8_t link; /* -1 unchanged, 0..2 (chronvs_link_mode_t). */
 } chronvs_sync_config_t;
 
 /* Kind of a GB({...}) line, without copying anything. */

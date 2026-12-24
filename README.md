@@ -10,7 +10,7 @@ protocolo Bangle.js.
 
 - **Mostrador** analógico com aro de data e submostradores de hora, dia da
   semana e temperatura.
-- **Acessos rápidos** (brilho, ECO, perfil de tela, clima, desligar, Ajustes)
+- **Acessos rápidos** (brilho, conexão, perfil de tela, clima, Ajustes)
   e **launcher** em arco com rolagem circular.
 - **Relogio** (cronômetro, timer e alarmes), **Calendario** (mês, lembretes e
   eventos do celular), **Notas**, **Calculadora**, **Clima**, **Música**,

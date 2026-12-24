@@ -112,6 +112,20 @@ void chronvs_phone_calendar_remove(int32_t id) {
     portEXIT_CRITICAL(&lock);
 }
 
+int64_t chronvs_phone_calendar_next_alert(void) {
+    const uint32_t now = now_utc();
+    if (!now) return -1;
+    int64_t best = -1;
+    portENTER_CRITICAL(&lock);
+    for (unsigned i = 0; i < bank.count; ++i) {
+        const chronvs_phone_event_t *e = &bank.events[i];
+        if (e->alerted || e->all_day || e->start <= now) continue;
+        if (best < 0 || e->start - now < best) best = e->start - now;
+    }
+    portEXIT_CRITICAL(&lock);
+    return best;
+}
+
 void chronvs_phone_calendar_poll(void) {
     const uint32_t now = now_utc();
     const int64_t now_us = esp_timer_get_time();

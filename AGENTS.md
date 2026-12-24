@@ -70,8 +70,8 @@ Preserve estes contratos, salvo pedido explícito do usuário:
   rápidas (esquerda: Notificações; direita: Música), que voltam ao mostrador.
 - Painel rápido: arrastar para cima fecha, inclusive a partir dos controles,
   consumindo o clique ao reconhecer o gesto. O círculo inferior esquerdo alterna
-  `10% → 35% → 50% → 75% → 100%`, desativando ECO. O círculo ECO: entrar fixa 35%;
-  sair mantém 35%, sem restaurar o brilho anterior.
+  `10% → 35% → 50% → 75% → 100%`, desativando ECO. O círculo Conexão alterna
+  `ON → 2 min → Tela`. O ECO só se liga pelo celular (pedido de 24/12/2026).
 - Lista de apps: tocar abre um item; arrastar para baixo a partir dos 60 px
   superiores volta ao relógio após 120 px de movimento.
 - As duas bandejas concluem abertura, fechamento e cancelamento em 220 ms

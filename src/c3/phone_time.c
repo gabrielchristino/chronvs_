@@ -86,6 +86,11 @@ static const bool KEEP_LINK_MODE = CHRONVS_PHONE_LINK_MODE == 2;
 /* Keep mode yields to ECO and the sleep schedule, which close the link to
  * deep-sleep: the window then ends like a normal one. */
 static atomic_bool hold_allowed = true;
+/* Display off: a window that is not held ends once the phone has been silent
+ * for QUIET_US, instead of keeping the radio on for the full 15 s. */
+static atomic_bool display_off;
+static _Atomic int64_t traffic_us;
+enum { WINDOW_MIN_READY_US = 6000000, QUIET_US = 4000000 };
 
 void chronvs_c3_phone_link_allow_hold(bool allow) { hold_allowed = allow; }
 /* Window statistics for the serial log (session task writes, BLE task stamps). */
@@ -97,7 +102,11 @@ static int64_t connect_delay_total_ms;
 /* 3 min since 19/12/2026 (was 5 min); chosen by the user after bench tests. */
 #define CHRONVS_PHONE_PERIOD_MS 180000
 #endif
-static const int64_t PERIOD_US = CHRONVS_PHONE_PERIOD_MS * 1000LL;
+/* The period in use: 2 min in the PERIODIC link mode (Ajustes > Conexao). */
+static int64_t period_us(void) {
+    const int64_t normal = CHRONVS_PHONE_PERIOD_MS * 1000LL, periodic = CHRONVS_LINK_PERIOD_S * 1000000LL;
+    return chronvs_link_mode() == CHRONVS_LINK_PERIODIC && periodic < normal ? periodic : normal;
+}
 
 /* The window schedule in wall-clock seconds, in RTC memory: a deep-sleep
  * wake (ECO, a touch at night) restarts the firmware, and without it every
@@ -115,12 +124,12 @@ static void schedule_next(int64_t now_us, int64_t at_us) {
 static void schedule_opened(void) {
     if (!chronvs_c3_time_valid()) return;
     schedule.last = (uint32_t)time(NULL);
-    schedule.next = schedule.last + CHRONVS_PHONE_PERIOD_MS / 1000;
+    schedule.next = schedule.last + (uint32_t)(period_us() / 1000000);
     schedule.magic = SCHEDULE_MAGIC;
 }
 
 int32_t chronvs_c3_phone_time_seconds_to_window(void) {
-    if (!next_window_us) return CHRONVS_PHONE_PERIOD_MS / 1000;
+    if (!next_window_us) return (int32_t)(period_us() / 1000000);
     const int64_t left = (next_window_us - esp_timer_get_time()) / 1000000LL;
     return left < 0 ? 0 : (int32_t)left;
 }
@@ -194,6 +203,7 @@ static int uart_access(uint16_t connection, uint16_t attribute,
     (void)attribute;
     (void)arg;
     if (context->op != BLE_GATT_ACCESS_OP_WRITE_CHR || stop_requested) return 0;
+    traffic_us = esp_timer_get_time();
     for (const struct os_mbuf *part = context->om; part; part = SLIST_NEXT(part, om_next)) {
         for (uint16_t i = 0; i < part->om_len; ++i) {
             const unsigned dropped = receiver.dropped;
@@ -319,6 +329,7 @@ static bool send_line(uint16_t connection, const char *line) {
             continue;
         }
         started = true;
+        traffic_us = esp_timer_get_time();
         line += chunk;
         remaining -= chunk;
     }
@@ -408,6 +419,10 @@ static bool run_session(unsigned kind) {
             if (kind == SESSION_CONTROLS && !foreground && !keep && !chronvs_phone_outbox_waiting()) break;
             if (ready) {
                 if (!subscribed_us) subscribed_us = now;
+                if (display_off && !keep && !foreground && kind != SESSION_MANUAL &&
+                    now - subscribed_us >= WINDOW_MIN_READY_US && now - traffic_us >= QUIET_US &&
+                    !chronvs_phone_outbox_waiting() && !chronvs_phone_photo_receiving())
+                    break;
                 /* Android subscribes before its initialization transaction ends. */
                 if (now - subscribed_us >= 1500000) {
                     if (request_weather) weather_requested_us = now;
@@ -535,8 +550,9 @@ static bool phone_app_visible(void) {
     return false;
 }
 
-/* The Bluetooth window after a timer wake in the night (sleep_plan.h). */
-static bool night_wake_window;
+/* The Bluetooth window after a timer wake in the night or in the SCREEN link
+ * mode (sleep_plan.h), where no periodic window opens with the display off. */
+static bool wake_window;
 
 void chronvs_c3_phone_time_poll(void) {
     int64_t seconds;
@@ -571,26 +587,45 @@ void chronvs_c3_phone_time_poll(void) {
     if (!next_window_us) {
         const bool clock_valid = chronvs_c3_time_valid();
         const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+        const chronvs_link_mode_t mode = chronvs_link_mode();
         const bool slept = cause == ESP_SLEEP_WAKEUP_TIMER || cause == ESP_SLEEP_WAKEUP_GPIO;
-        if (!clock_valid || chronvs_phone_ota_unconfirmed()) {
+        if (!clock_valid || chronvs_phone_ota_unconfirmed() || (mode == CHRONVS_LINK_SCREEN && !slept)) {
             /* A new image waits for the hello that confirms it: no 3 min wait. */
             next_window_us = now + 5000000LL;
         } else if (slept && schedule.magic == SCHEDULE_MAGIC) {
             uint8_t light, power;
             chronvs_system_ui_settings(&light, &power);
             const int64_t wall = time(NULL);
-            const uint32_t delay = chronvs_sleep_window_delay(
+            const bool night = chronvs_sleep_night(), touch = cause == ESP_SLEEP_WAKEUP_GPIO;
+            uint32_t delay = chronvs_sleep_window_delay(
                 wall - schedule.last, (int64_t)schedule.next - wall, cause == ESP_SLEEP_WAKEUP_TIMER,
-                cause == ESP_SLEEP_WAKEUP_GPIO && light == 0 && !chronvs_sleep_night());
+                touch && !night && (light == 0 || mode != CHRONVS_LINK_ALWAYS));
+            if (touch && !night && mode == CHRONVS_LINK_SCREEN) delay = 2; /* Every time the display lights. */
             next_window_us = now + delay * 1000000LL;
-            night_wake_window = cause == ESP_SLEEP_WAKEUP_TIMER && chronvs_sleep_night();
+            wake_window = !touch && (night || mode == CHRONVS_LINK_SCREEN);
             ESP_LOGI(TAG, "Woke from deep sleep: Bluetooth window in %u s", (unsigned)delay);
         } else {
-            next_window_us = now + PERIOD_US;
+            next_window_us = now + period_us();
         }
         schedule_next(now, next_window_us);
         if (!clock_valid) ESP_LOGI(TAG, "Clock not set: first Bluetooth window in 5 s");
     }
+    /* In the modes that sleep between windows the period counts from the end of
+     * a session, which may have been held for minutes with the display on; and
+     * lighting the display connects, when nothing was running. */
+    static bool was_running, was_off;
+    const bool off = chronvs_system_ui_display_is_off();
+    display_off = off;
+    const chronvs_link_mode_t mode = chronvs_link_mode();
+    if (mode != CHRONVS_LINK_ALWAYS && !chronvs_sleep_night() && !running) {
+        if (was_running) {
+            next_window_us = now + period_us();
+            schedule_opened();
+        }
+        if (was_off && !off && !wake_window) next_window_us = now;
+    }
+    was_running = running;
+    was_off = off;
     if (running) return;
     const bool queued = chronvs_phone_outbox_discard_expired(now) && now >= next_command_attempt_us;
     bool periodic = now >= next_window_us;
@@ -598,11 +633,11 @@ void chronvs_c3_phone_time_poll(void) {
      * night with the display off, except the one after each hourly timer wake
      * (sleep_plan.h), which syncs the clock and the night's notifications
      * (they do not light the display, phone_notification_ui.c) before the
-     * watch sleeps again. A new image still needs its window: Gadgetbridge's
-     * hello is what confirms it. */
-    if (periodic && !night_wake_window && chronvs_sleep_night() && chronvs_system_ui_display_is_off() &&
+     * watch sleeps again. The SCREEN link mode does the same by day. A new
+     * image still needs its window: Gadgetbridge's hello is what confirms it. */
+    if (periodic && !wake_window && (chronvs_sleep_night() || mode == CHRONVS_LINK_SCREEN) && off &&
         !chronvs_phone_ota_unconfirmed()) {
-        next_window_us = now + PERIOD_US;
+        next_window_us = now + period_us();
         schedule_next(now, next_window_us);
         periodic = false;
     }
@@ -620,10 +655,10 @@ void chronvs_c3_phone_time_poll(void) {
         memory_retry_us = now + 2000000LL;
         return;
     }
-    night_wake_window = false; /* Only one window per night wake. */
+    wake_window = false; /* Only one window per wake. */
     const unsigned kind = requested ? SESSION_MANUAL : periodic ? SESSION_PERIODIC :
         foreground ? SESSION_CONTROLS : SESSION_COMMAND;
-    next_window_us = now + PERIOD_US;
+    next_window_us = now + period_us();
     schedule_opened();
     /* A lost link may retry promptly; a phone that cannot connect gets a
      * pause between its bounded discovery windows. */
@@ -656,10 +691,10 @@ void chronvs_c3_phone_time_poll(void) {
     }
 }
 
-/* A night wake's window still to open counts: the watch must not go back
- * to sleep in the 5 s before it (sleep_schedule.c). */
+/* The window of a timer wake still to open counts: the watch must not go back
+ * to sleep in the 2 s before it (sleep_schedule.c). */
 bool chronvs_c3_phone_time_active(void) {
-    return requested || running || night_wake_window || chronvs_phone_outbox_waiting();
+    return requested || running || wake_window || chronvs_phone_outbox_waiting();
 }
 chronvs_phone_time_status_t chronvs_c3_phone_time_status(void) {
     if (requested) return CHRONVS_PHONE_WAITING;

@@ -16,5 +16,8 @@ chronvs_sleep_plan_t chronvs_sleep_get(void);
 bool chronvs_sleep_set(const chronvs_sleep_plan_t *plan);
 /* Increments on every change, for the phone app sync. */
 uint32_t chronvs_sleep_serial(void);
+/* Ajustes > Conexao: saved in NVS, applied at once; false if not saved. */
+chronvs_link_mode_t chronvs_link_mode(void);
+bool chronvs_link_mode_set(chronvs_link_mode_t mode);
 /* True inside the window with a valid clock. */
 bool chronvs_sleep_night(void);

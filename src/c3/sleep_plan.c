@@ -24,9 +24,9 @@ uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event) {
     return target > CHRONVS_SLEEP_NIGHT_MAX_S ? CHRONVS_SLEEP_NIGHT_MAX_S : (uint32_t)target;
 }
 
-uint32_t chronvs_sleep_window_delay(int64_t since_last, int64_t to_next, bool timer_wake, bool touch_in_eco) {
-    if (timer_wake) return 5;
-    if (touch_in_eco && since_last >= CHRONVS_ECO_FRESH_S) return 2;
+uint32_t chronvs_sleep_window_delay(int64_t since_last, int64_t to_next, bool timer_wake, bool glance) {
+    if (timer_wake) return 2;
+    if (glance && since_last >= CHRONVS_ECO_FRESH_S) return 2;
     if (to_next < 5) return 5;
     return to_next > CHRONVS_ECO_PERIOD_S ? CHRONVS_ECO_PERIOD_S : (uint32_t)to_next;
 }
@@ -35,6 +35,14 @@ uint32_t chronvs_sleep_eco_duration(int64_t to_window, int64_t next_event) {
     int64_t target = to_window > CHRONVS_ECO_PERIOD_S ? CHRONVS_ECO_PERIOD_S : to_window;
     if (next_event >= 0 && next_event - CHRONVS_SLEEP_EARLY_S < target) target = next_event - CHRONVS_SLEEP_EARLY_S;
     return target >= CHRONVS_ECO_MIN_S ? (uint32_t)target : 0;
+}
+
+int32_t chronvs_sleep_screen_duration(int64_t next_event) {
+    if (next_event < 0) return 0;
+    const int64_t drift = next_event / 50;
+    const int64_t target = next_event - (drift > CHRONVS_SLEEP_EARLY_S ? drift : CHRONVS_SLEEP_EARLY_S);
+    if (target < CHRONVS_ECO_MIN_S) return -1;
+    return target > CHRONVS_LINK_MAX_SLEEP_S ? CHRONVS_LINK_MAX_SLEEP_S : (int32_t)target;
 }
 
 uint32_t chronvs_sleep_plan_pack(const chronvs_sleep_plan_t *plan) {

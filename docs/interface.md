@@ -129,8 +129,8 @@ repouso e atualização valem para eles; veja
 
 ```text
             lanterna
- música   perfil    ECO   relógio
-   desligar celular clima
+ música   perfil  conexão relógio
+    (vazio) celular clima
  notific.  brilho  ajustes  câmera
             localizar
 ```
@@ -144,7 +144,7 @@ deixa o círculo vazio, só com o contorno.
 
 Desde 23/12/2026 os símbolos do painel seguem o estilo dos ícones do
 launcher (`ui/icon_draw.h`): a forma em amarelo e um detalhe em branco.
-Desligar tem o arco amarelo e o traço branco; a lanterna, o corpo amarelo e
+A lanterna tem o corpo amarelo e
 os raios brancos; Localizar celular, o contorno amarelo com alto-falante e
 botão brancos; Ajustes usa o ícone do próprio app. O modo de toque do
 celular é um alto-falante amarelo: com som, ondas brancas; silencioso, um
@@ -153,9 +153,12 @@ lados. O sino fica só com as Notificações. `CHRONVS_RINGER=1` ou `2` no
 renderizador do PC mostra o vibrar ou o silencioso.
 
 - **Perfil** (superior esquerdo) alterna `15s`, `30s`, `ON` e `5s`.
-- **ECO** (superior direito) liga e desliga a economia: entrar fixa 35%;
-  sair mantém 35%, sem restaurar o brilho anterior.
-- **Desligar** (à esquerda do celular) abre a confirmação de desligamento.
+- **Conexão** (superior direito) alterna `ON → 2 min → Tela`, os modos de
+  Ajustes > Conexão (`ON` é o **Sempre**), e salva na hora ([Energia](#energia)). Entrou em
+  24/12/2026 no lugar do **ECO**, que agora só se liga pelo Gadgetbridge
+  Chronvs.
+- À esquerda do celular, um círculo vazio, só com o contorno: o **Desligar**
+  foi para o fim de Ajustes em 24/12/2026 e a vaga espera um atalho novo.
 - **Celular** (centro) mostra o modo de toque do celular (alto-falante com
   ondas, celular vibrando ou alto-falante cortado) sobre a bateria dele (`82%`, `+` carregando; `--` antes da primeira
   leitura). Tocar alterna normal → vibrar → silencioso. Os dados vêm do
@@ -166,7 +169,8 @@ renderizador do PC mostra o vibrar ou o silencioso.
   temperatura do cache salvo; sem leitura, sol com nuvem e `--°`. Tocar abre
   o app.
 - **Brilho** (inferior esquerdo) alterna `10% → 35% → 50% → 75% → 100%` e
-  desativa ECO. Mostra um sol vetorial e o nível sem `%`. O 10% é para
+  desativa ECO. Mostra um sol vetorial e o nível sem `%`, ou `ECO` se o
+  celular o ligou. O 10% é para
   quarto escuro; ao esmaecer, ele desce ao nível do ECO (5%).
 - **Ajustes** (inferior direito, engrenagem) abre o app Ajustes.
 - **Lanterna** (topo do anel) fecha o painel e acende a tela inteira em
@@ -215,21 +219,40 @@ repouso (`SLPIN`), o refresh do LVGL pausa e o C3 continua consultando a entrada
 evento, chamada ou notificação acendem a tela; o aviso pendente a mantém
 acesa, respeitando o limite do ECO.
 
-**Desligar** pede confirmação (**Cancelar** ou arrastar para a direita
-volta ao painel). Confirmar põe a tela e o C3 em repouso profundo; o toque
+**Desligar** (no fim de Ajustes) pede confirmação (**Cancelar** ou arrastar para a direita
+volta a Ajustes). Confirmar põe a tela e o C3 em repouso profundo; o toque
 o acorda enquanto o IP5306 mantiver a alimentação. Alarmes, timers e
 janelas Bluetooth ficam inativos durante o repouso.
 
 **ECO** também dorme: quando a tela apaga (15 s) e nada está em andamento,
 o relógio entra no repouso profundo por 3 min, ou até 90 s antes de um
 alarme ou lembrete mais próximo. Ao acordar pelo temporizador, a tela segue
-apagada e a janela Bluetooth abre em 5 s; notificações acendem a tela como de
+apagada e a janela Bluetooth abre em 2 s; notificações acendem a tela como de
 costume, e sem novidades ele volta a dormir. Um toque acorda na hora (o boot
 leva cerca de 0,7 s) e, se a última conexão tiver mais de 1 min, conecta em
 2 s para trazer o que estiver no celular; senão, mantém a agenda. Toques nunca
 adiam a próxima conexão: a agenda fica na memória do RTC. As notificações ficam na
 memória do RTC e sobrevivem ao repouso; chamadas podem chegar com até 3 min
 de atraso. As mesmas condições do horário de sono impedem o repouso.
+
+**Conexão** (Ajustes > Conexão, desde 24/12/2026) escolhe como o relógio
+fala com o celular:
+
+- **Sempre** (padrão): conexão mantida, com sono leve de tela apagada. Avisos
+  chegam na hora. Com ECO, vale o ciclo de 3 min acima.
+- **A cada 2 min**: ao apagar a tela, repouso profundo, com uma conexão curta
+  a cada 2 min. Avisos e chamadas atrasam até cerca de 2 min.
+- **Ao ligar a tela**: conecta só com a tela acesa; apagada, repouso profundo
+  sem despertar periódico. Avisos aparecem depois do toque. Só um alarme,
+  lembrete ou evento do calendário o acorda, e se o IP5306 cortar a
+  alimentação antes, **o alarme não toca** e é preciso ligar pelo botão.
+
+Nos dois últimos, a conexão fica aberta enquanto a tela estiver acesa, e o
+toque com a tela apagada leva cerca de 0,7 s (boot). O horário de sono vale em
+todos, mas em **Ao ligar a tela** os despertares de hora em hora só começam
+se o relógio for tocado dentro do horário. Timer, cronômetro, soneca e
+chamada impedem o repouso, e no perfil **SEMPRE LIGADA** a tela não apaga,
+então nenhum modo economiza.
 
 **Horário de sono** (Ajustes > Sono ou o app Gadgetbridge Chronvs): dentro
 da janela, por exemplo 23:00 às 07:00, a tela reduz o brilho após 8 s e apaga
@@ -345,6 +368,9 @@ linhas:
 - **Sono** (`23:00 às 07:00` ou **Desligado**): hora e minuto de dormir e de
   acordar, depois um resumo com **Ativar** ou, se já ativo, **Desligar** e
   **Salvar**. Comportamento em [Energia](#energia).
+- **Conexão** (**Sempre**, **A cada 2 min** ou **Ao ligar a tela**): uma
+  pílula por modo, a em uso preenchida, e abaixo o que muda nos avisos. Tocar
+  salva e aplica na hora. Comportamento em [Energia](#energia).
 - **Hora pelo celular** (**Toque para sincronizar** ou o estado da
   conexão): conexão de até 1 min com o Gadgetbridge.
 - **Localizar celular**: **Tocar no celular** e **Parar toque**.
@@ -354,6 +380,7 @@ linhas:
   **Celular sem internet**, **Baixando a versão nova...** etc.; veja
   `docs/ota.md`). Enquanto procura, o Bluetooth fica aberto; arrastar para a
   direita cancela.
+- **Desligar** (última linha): confirmação e repouso profundo até um toque.
 
 Arrastar para a direita volta um nível.
 

@@ -32,6 +32,8 @@ void chronvs_phone_calendar_poll(void);
 uint32_t chronvs_phone_calendar_revision(void);
 /* Copies the event at index, ordered by start time. */
 bool chronvs_phone_calendar_get(unsigned index, chronvs_phone_event_t *event);
+/* Seconds until the next start alert, -1 when none. */
+int64_t chronvs_phone_calendar_next_alert(void);
 /* Returns true and the event whose start alert is pending. */
 bool chronvs_phone_calendar_alert(chronvs_phone_event_t *event);
 void chronvs_phone_calendar_dismiss(int32_t id);

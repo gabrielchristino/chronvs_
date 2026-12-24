@@ -182,6 +182,9 @@ int main(int argc, char **argv) {
     save("watch");
     drag(120, 4, 120, 200, 10);
     save("quick_panel");
+    drag(142, 63, 142, 63, 1); /* The link mode circle. */
+    run(100);
+    save("quick_panel_link");
     drag(120, 200, 120, 10, 10);
     chronvs_system_ui_beacon(true);
     run(50);
@@ -223,6 +226,25 @@ int main(int argc, char **argv) {
     drag(140, 120, 140, 120, 1);
     run(100);
     save("settings_time");
+    chronvs_app_open("watch");
+    chronvs_app_open("settings");
+    run(100);
+    drag(140, 216, 140, 216, 1); /* The third row. */
+    run(100);
+    save("settings_link");
+    drag(120, 143, 120, 143, 1);
+    run(100);
+    save("settings_link_screen");
+    drag(20, 120, 120, 120, 8);
+    run(100);
+    save("settings_link_back");
+    for (int i = 0; i < 4; ++i) { drag(120, 180, 120, 80, 8); run(400); }
+    save("settings_list_end");
+    chronvs_app_open("watch");
+    chronvs_app_open("settings");
+    run(100);
+    drag(140, 120, 140, 120, 1);
+    run(100);
     for (int i = 0; i < 5; ++i) { drag(20, 200, 20, 90, 8); run(100); }
     save("settings_time_review");
     /* Relógio: stopwatch -> timer -> alarms, swiping up. */

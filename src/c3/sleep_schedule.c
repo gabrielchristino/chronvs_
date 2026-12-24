@@ -13,6 +13,7 @@
 #include "esp_sleep.h"
 #include "nvs.h"
 #include "services/Relogio_service.h"
+#include "services/phone_calendar.h"
 #include "services/phone_notifications.h"
 #include "ui/system_ui.h"
 
@@ -20,6 +21,8 @@ static const char *TAG = "chronvs_sleep";
 static chronvs_sleep_plan_t plan = {false, 23 * 60, 7 * 60};
 static uint32_t serial;
 static bool night;
+static chronvs_link_mode_t link_mode;
+static const char *const link_names[] = {"always", "every 2 min", "display on"};
 
 /* The log ring lives in RAM and the Bluetooth is off at night, so a short
  * history of the last sleeps stays in RTC memory, which deep sleep keeps,
@@ -81,7 +84,10 @@ void chronvs_sleep_init(void) {
     uint32_t value;
     if (nvs_open("chronvs_sleep", NVS_READONLY, &storage) != ESP_OK) return;
     if (nvs_get_u32(storage, "plan", &value) == ESP_OK) chronvs_sleep_plan_unpack(value, &plan);
+    if (nvs_get_u32(storage, "link", &value) == ESP_OK && value < CHRONVS_LINK_COUNT)
+        link_mode = (chronvs_link_mode_t)value;
     nvs_close(storage);
+    ESP_LOGI(TAG, "Phone link: %s", link_names[link_mode]);
     ESP_LOGI(TAG, "Sleep %s %02u:%02u-%02u:%02u", plan.enabled ? "on" : "off",
              plan.start / 60, plan.start % 60, plan.end / 60, plan.end % 60);
 }
@@ -116,6 +122,37 @@ bool chronvs_sleep_set(const chronvs_sleep_plan_t *value) {
     return true;
 }
 
+/* 0 seconds: only a touch wakes the watch. */
+static void enter_sleep(uint32_t seconds, const char *why) {
+    ESP_LOGI(TAG, "Deep sleep for %u s (%s)", (unsigned)seconds, why);
+    /* Leave apps through on_hide so edits are saved, as "Desligar" does. */
+    const char *active = chronvs_app_active_id();
+    if (active && strcmp(active, "watch")) chronvs_app_open("watch");
+    chronvs_phone_notifications_keep();
+    chronvs_c3_board_sleep_for(seconds);
+}
+
+chronvs_link_mode_t chronvs_link_mode(void) { return link_mode; }
+
+bool chronvs_link_mode_set(chronvs_link_mode_t mode) {
+    if (mode >= CHRONVS_LINK_COUNT) return false;
+    if (mode == link_mode) return true;
+    nvs_handle_t storage;
+    esp_err_t result = nvs_open("chronvs_sleep", NVS_READWRITE, &storage);
+    if (result == ESP_OK) {
+        result = nvs_set_u32(storage, "link", mode);
+        if (result == ESP_OK) result = nvs_commit(storage);
+        nvs_close(storage);
+    }
+    if (result != ESP_OK) {
+        ESP_LOGE(TAG, "Phone link mode not saved: %s", esp_err_to_name(result));
+        return false;
+    }
+    link_mode = mode;
+    ESP_LOGI(TAG, "Phone link: %s", link_names[mode]);
+    return true;
+}
+
 void chronvs_sleep_poll(void) {
     chronvs_time_t now;
     const bool valid = chronvs_Relogio_time(&now);
@@ -128,26 +165,31 @@ void chronvs_sleep_poll(void) {
     uint8_t light, power;
     chronvs_system_ui_settings(&light, &power);
     const bool eco = light == 0;
-    chronvs_c3_phone_link_allow_hold(!night && !eco);
+    const bool display_off = chronvs_system_ui_display_is_off();
+    chronvs_c3_phone_link_allow_hold(!night && (link_mode == CHRONVS_LINK_ALWAYS ? !eco : !display_off));
     /* Sleep only when nothing would be lost or cut short. */
-    if ((!night && !eco) || !chronvs_system_ui_display_is_off() || chronvs_Relogio_busy() ||
+    if ((!night && !eco && link_mode == CHRONVS_LINK_ALWAYS) || !display_off || chronvs_Relogio_busy() ||
         chronvs_c3_phone_time_active() || chronvs_c3_phone_call_active() || chronvs_phone_ota_active() ||
         chronvs_phone_ota_unconfirmed())
         return;
     /* At night for up to an hour (sleep_plan.h: the IP5306 cut a whole
      * night's sleep), then a short Bluetooth window and back to sleep; in
-     * ECO until the next Bluetooth window. Both open it right after the
-     * timer wake. */
+     * ECO and PERIODIC until the next Bluetooth window; in SCREEN until a
+     * touch or the next alarm. All open a window right after the timer wake. */
+    if (!night && link_mode == CHRONVS_LINK_SCREEN) {
+        int64_t event = chronvs_Relogio_next_event();
+        const int64_t calendar = chronvs_phone_calendar_next_alert();
+        if (calendar >= 0 && (event < 0 || calendar < event)) event = calendar;
+        const int32_t wait = chronvs_sleep_screen_duration(event);
+        if (wait < 0) return; /* Almost time: wait awake, display off. */
+        enter_sleep((uint32_t)wait, wait ? "until the next alarm" : "until a touch");
+        return;
+    }
     const uint32_t seconds = night
         ? chronvs_sleep_duration(chronvs_sleep_seconds_to_end(&plan, now.hour * 60u + now.minute, now.second),
                                  chronvs_Relogio_next_event())
         : chronvs_sleep_eco_duration(chronvs_c3_phone_time_seconds_to_window(), chronvs_Relogio_next_event());
     if (!seconds) return; /* An alarm or the morning is minutes away: wait awake, display off. */
-    ESP_LOGI(TAG, "Deep sleep for %u s (%s)", (unsigned)seconds, night ? "night" : "ECO");
-    /* Leave apps through on_hide so edits are saved, as "Desligar" does. */
-    const char *active = chronvs_app_active_id();
-    if (active && strcmp(active, "watch")) chronvs_app_open("watch");
     if (night) record_sleep(seconds); /* ECO naps would push the night out of the history. */
-    chronvs_phone_notifications_keep();
-    chronvs_c3_board_sleep_for(seconds);
+    enter_sleep(seconds, night ? "night" : link_mode == CHRONVS_LINK_PERIODIC ? "every 2 min" : "ECO");
 }

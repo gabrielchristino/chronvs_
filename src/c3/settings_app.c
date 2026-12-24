@@ -3,13 +3,14 @@
  * per step on the shared "-"/"+" picker, ui/time_picker.h, swipe up for the next
  * step and down for the previous one, then a review with the action),
  * "Hora pelo celular" with its sync status, Localizar celular and
- * the running firmware. New settings are new rows. */
+ * the running firmware, and Desligar. New settings are new rows. */
 #include <stdio.h>
 #include <string.h>
 
 #include "apps/app_catalog.h"
 #include "c3/phone_ota.h"
 #include "c3/phone_time.h"
+#include "c3/power_menu.h"
 #include "c3/sleep_schedule.h"
 #include "c3/time.h"
 #include "core/calendar.h"
@@ -22,7 +23,7 @@
 #include "ui/time_picker.h"
 #include <math.h>
 
-enum { ROW_TIME, ROW_SLEEP, ROW_PHONE, ROW_FIND, ROW_FIRMWARE };
+enum { ROW_TIME, ROW_SLEEP, ROW_LINK, ROW_PHONE, ROW_FIND, ROW_FIRMWARE, ROW_POWER };
 
 static chronvs_time_t setting;
 /* The editor: date and time (steps hour, minute, day, month, year, review) or
@@ -33,10 +34,16 @@ static int step;
 static chronvs_sleep_plan_t sleep_setting;
 static chronvs_time_picker_t picker;
 static lv_obj_t *sleep_row, *edit_status;
-static lv_obj_t *menu_page, *time_page, *about_page;
-static lv_obj_t *time_row, *phone_row, *check_status;
+static lv_obj_t *menu_page, *time_page, *about_page, *link_page;
+static lv_obj_t *link_row, *time_row, *phone_row, *check_status;
 static chronvs_arc_list_t arc;
 static lv_timer_t *refresh_timer;
+
+/* Ajustes > Conexao: one pill per mode, the one in use filled, and what it
+ * means below (sleep_plan.h). */
+static const char *const link_titles[] = {"Sempre", "A cada 2 min", "Ao ligar a tela"};
+static const char *const link_notes[] = {"Avisos na hora", "Avisos com atraso de até 2 min",
+                                         "Avisos só ao tocar; pode exigir o botão para ligar"};
 
 /* Row details follow the clock and the Bluetooth sync; cheap when unchanged. */
 static void refresh(lv_timer_t *timer) {
@@ -54,6 +61,7 @@ static void refresh(lv_timer_t *timer) {
                  sleep.end / 60, sleep.end % 60);
     else snprintf(text, sizeof(text), "Desligado");
     chronvs_arc_list_set_detail(sleep_row, text);
+    chronvs_arc_list_set_detail(link_row, link_titles[chronvs_link_mode()]);
     /* At most 17 characters: longer details end in "..." on the arc list. */
     static const char *const messages[] = {
         [CHRONVS_PHONE_IDLE] = "Sincronizar agora",
@@ -82,7 +90,7 @@ static void refresh(lv_timer_t *timer) {
 }
 
 static void show_page(lv_obj_t *page) {
-    lv_obj_t *const pages[] = {menu_page, time_page, about_page};
+    lv_obj_t *const pages[] = {menu_page, time_page, about_page, link_page};
     for (unsigned i = 0; i < sizeof(pages) / sizeof(pages[0]); ++i) {
         if (pages[i] == page) lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
@@ -104,6 +112,7 @@ static void hide_settings(void) {
 static void settings_back(void) { chronvs_app_open("apps"); }
 
 static void rebuild_editor(void);
+static void rebuild_link(const char *error);
 
 static void show_editor(bool sleep) {
     editing_sleep = sleep;
@@ -127,11 +136,17 @@ static void row_clicked(lv_event_t *event) {
     switch ((intptr_t)lv_event_get_user_data(event)) {
         case ROW_TIME: show_time(); break;
         case ROW_SLEEP: hide_settings(); show_editor(true); break;
+        case ROW_LINK:
+            hide_settings();
+            rebuild_link(NULL);
+            show_page(link_page);
+            break;
         case ROW_PHONE:
             chronvs_c3_phone_time_start();
             refresh(NULL);
             break;
         case ROW_FIND: chronvs_app_open("find_phone"); break;
+        case ROW_POWER: chronvs_c3_power_menu_request(); break;
         case ROW_FIRMWARE:
             chronvs_c3_phone_time_cancel();
             show_page(about_page); /* The timer keeps the check status current. */
@@ -203,6 +218,31 @@ static void about_back(void) {
 
 static chronvs_ui_app_input_t about_input = {.back = about_back};
 
+static chronvs_ui_app_input_t link_input = {.back = show_settings};
+
+static void link_rebuild_async(void *error) { rebuild_link(error); }
+
+static void link_clicked(lv_event_t *event) {
+    if (link_input.consumed) return;
+    const bool saved = chronvs_link_mode_set((chronvs_link_mode_t)(intptr_t)lv_event_get_user_data(event));
+    /* Not from the event of a pill the rebuild deletes. */
+    lv_async_call(link_rebuild_async, saved ? NULL : "Falha ao salvar");
+}
+
+static void rebuild_link(const char *error) {
+    lv_obj_clean(link_page);
+    const chronvs_link_mode_t mode = chronvs_link_mode();
+    lv_obj_t *title = chronvs_Relogio_label(link_page, "Conexão", 50, &chronvs_Notas_font);
+    lv_obj_set_style_text_color(title, lv_color_hex(CHRONVS_UI_ACCENT), 0);
+    for (int i = 0; i < CHRONVS_LINK_COUNT; ++i)
+        chronvs_Relogio_action(link_page, link_titles[i], 0, 92 + 64 * i, 250, i != (int)mode, link_clicked, i);
+    lv_obj_t *note = chronvs_Relogio_text(link_page, error ? error : link_notes[mode], 292, 260,
+                                          &chronvs_Notas_font, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(note, lv_color_hex(CHRONVS_UI_TEXT_DIM), 0);
+    for (unsigned i = 0; i < lv_obj_get_child_cnt(link_page); ++i)
+        chronvs_ui_app_input_bind(lv_obj_get_child(link_page, i), &link_input);
+}
+
 static void check_update(lv_event_t *event) {
     (void)event;
     chronvs_phone_ota_check_start();
@@ -264,6 +304,14 @@ static void rebuild_editor(void) {
     }
 }
 
+static lv_obj_t *create_link(lv_obj_t *parent) {
+    lv_obj_t *page = lv_obj_create(parent);
+    chronvs_Relogio_surface(page);
+    lv_obj_add_flag(page, LV_OBJ_FLAG_CLICKABLE);
+    chronvs_ui_app_input_bind(page, &link_input);
+    return page;
+}
+
 static lv_obj_t *create_time(lv_obj_t *parent) {
     lv_obj_t *page = lv_obj_create(parent);
     chronvs_Relogio_surface(page);
@@ -313,17 +361,20 @@ static lv_obj_t *create_settings(lv_obj_t *parent) {
     chronvs_phone_ota_about(&about);
     time_row = chronvs_arc_list_add(&arc, LV_SYMBOL_EDIT, "Data e hora", "", false, row_clicked, ROW_TIME);
     sleep_row = chronvs_arc_list_add(&arc, LV_SYMBOL_EYE_CLOSE, "Sono", "", false, row_clicked, ROW_SLEEP);
+    link_row = chronvs_arc_list_add(&arc, LV_SYMBOL_BLUETOOTH, "Conexão", "", false, row_clicked, ROW_LINK);
     phone_row = chronvs_arc_list_add(&arc, LV_SYMBOL_REFRESH, "Hora pelo celular", "", false, row_clicked,
                                      ROW_PHONE);
     chronvs_arc_list_add(&arc, LV_SYMBOL_BELL, "Localizar celular", "Tocar no celular", false, row_clicked,
                          ROW_FIND);
     chronvs_arc_list_add(&arc, LV_SYMBOL_DOWNLOAD, "Firmware", about.version, false, row_clicked, ROW_FIRMWARE);
+    chronvs_arc_list_add(&arc, LV_SYMBOL_POWER, "Desligar", "Até tocar na tela", false, row_clicked, ROW_POWER);
     chronvs_arc_list_finish(&arc);
     chronvs_ui_app_input_bind(list, &menu_input);
     refresh_timer = lv_timer_create(refresh, 250, NULL);
     lv_timer_pause(refresh_timer);
     time_page = create_time(root);
     about_page = create_about(root);
+    link_page = create_link(root);
     show_page(menu_page);
     return root;
 }

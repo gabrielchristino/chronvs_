@@ -300,12 +300,8 @@ bool chronvs_c3_board_timer_wake(void) {
     return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
 }
 
-void chronvs_c3_board_sleep_for(uint32_t seconds) {
-    ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL));
-    chronvs_c3_board_power_off();
-}
-
-void chronvs_c3_board_power_off(void) {
+/* seconds 0: only a touch wakes the watch. */
+static void __attribute__((noreturn)) deep_sleep(uint32_t seconds) {
     /* The lateral switch drives the IP5306, so the touch IRQ is the wake
      * signal while the board remains powered. Keep the touch out of reset. */
     ESP_ERROR_CHECK(esp_deep_sleep_enable_gpio_wakeup(
@@ -318,5 +314,12 @@ void chronvs_c3_board_power_off(void) {
     panel_sleep(true); /* Usually already asleep with the backlight. */
     /* Let the panel settle and the last touch IRQ return high before sleeping. */
     vTaskDelay(pdMS_TO_TICKS(120));
+    /* Only now, with no wait left before the sleep: automatic light sleep uses
+     * the same wake timer, so any wait here leaves it armed for about 0.1 s. */
+    if (seconds) ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL));
+    else esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER); /* Logs an error if it was never armed. */
     esp_deep_sleep_start();
 }
+
+void chronvs_c3_board_sleep_for(uint32_t seconds) { deep_sleep(seconds); }
+void chronvs_c3_board_power_off(void) { deep_sleep(0); }

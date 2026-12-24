@@ -8,7 +8,16 @@ o firmware não tem Wi-Fi.
 
 ## Fluxo
 
-1. Um app provedor no Android envia a leitura ao Gadgetbridge. Em
+1. Desde 24/12/2026 o Gadgetbridge Chronvs busca o clima sozinho
+   (`ChronvsWeather`): quando o relógio pede e a última busca tem 25 min ou
+   mais, ou ao tocar no card **Clima** do app. Depois de uma falha, espera
+   5 min. Usa a localização do celular, arredondada para cerca de 1 km, e a
+   Open-Meteo; o nome da cidade vem do geocodificador do Android. Com o app
+   fechado, precisa da localização **o tempo todo**. A posição não vai para
+   o log. A leitura guardada segue na hora e a nova vai assim que chegar.
+   Compilado e testado no PC; falta o teste no celular.
+   Sem a permissão de localização, vale um app provedor, que envia a leitura
+   ao Gadgetbridge: em
    19/12/2026 funcionou o Breezy Weather do F-Droid (IzzyOnDroid), com a
    fonte Open-Meteo e o envio ao Gadgetbridge ativado em **Widgets**.
 2. A cada conexão pronta, o relógio pede `{"t":"weather","v":1}`. O

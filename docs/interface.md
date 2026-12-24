@@ -227,7 +227,8 @@ relógio dormindo, a troca chega na próxima conexão:
 - **Sempre** (padrão): conexão mantida, com sono leve de tela apagada. Avisos
   chegam na hora.
 - **A cada 2 min**: ao apagar a tela, repouso profundo, com uma conexão curta
-  a cada 2 min. Avisos e chamadas atrasam até cerca de 2 min.
+  a cada 2 min. Avisos e chamadas atrasam até cerca de 2 min. Sem achar o
+  celular 3 vezes seguidas, tenta a cada 5 min até achá-lo ou a tela acender.
 - **Ao ligar a tela**: conecta só com a tela acesa; apagada, repouso profundo
   sem despertar periódico. Avisos aparecem depois do toque. Só um alarme,
   lembrete ou evento do calendário o acorda, e se o IP5306 cortar a
@@ -236,7 +237,7 @@ relógio dormindo, a troca chega na próxima conexão:
 Nos dois últimos, um despertar pelo temporizador mantém a tela apagada e abre
 a janela Bluetooth em 2 s; uma notificação acende a tela, e sem novidades ele
 volta a dormir. Em **A cada 2 min**, um toque conecta em 2 s se a última
-conexão tiver mais de 1 min; senão, mantém a agenda, que fica na memória do
+conexão tiver mais de 1 min ou se a última tentativa falhou; senão, mantém a agenda, que fica na memória do
 RTC. As notificações também sobrevivem ao repouso. A conexão fica aberta enquanto a tela estiver acesa, e o
 toque com a tela apagada leva cerca de 0,7 s (boot). O horário de sono vale em
 todos, mas em **Ao ligar a tela** os despertares de hora em hora só começam

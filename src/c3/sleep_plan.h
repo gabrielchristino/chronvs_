@@ -31,6 +31,15 @@ uint32_t chronvs_sleep_duration(uint32_t to_end, int64_t next_event);
  * boot, stay awake with the display off. */
 #define CHRONVS_LINK_PERIOD_S 120
 #define CHRONVS_LINK_MIN_S 30
+/* PERIODIC away from the phone: after CHRONVS_LINK_AWAY_MISSES windows in a
+ * row without it, the period grows until it answers or the user touches the
+ * display. A window with the display off gives up after CHRONVS_LINK_SEEK_MS
+ * without a connection: Android scans about every 5 s (24/12/2026: six of
+ * seven connections took 0.6-1.3 s, the other, behind walls, 4.5 s). */
+#define CHRONVS_LINK_AWAY_MISSES 3
+#define CHRONVS_LINK_AWAY_PERIOD_S 300
+#define CHRONVS_LINK_SEEK_MS 6000
+uint32_t chronvs_sleep_link_period(unsigned misses);
 uint32_t chronvs_sleep_periodic_duration(int64_t to_window, int64_t next_event);
 /* How the watch keeps in touch with the phone (Ajustes > Conexao).
  * ALWAYS: held link, light sleep. PERIODIC: with the display off, deep sleep

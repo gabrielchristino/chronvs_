@@ -89,6 +89,10 @@ static atomic_bool hold_allowed = true;
 /* Display off: a window that is not held ends once the phone has been silent
  * for QUIET_US, instead of keeping the radio on for the full 15 s. */
 static atomic_bool display_off;
+/* PERIODIC by day: also ends after CHRONVS_LINK_SEEK_MS without the phone. */
+static atomic_bool short_seek;
+/* The last session is over but not yet accounted for by the poll. */
+static bool was_running;
 static _Atomic int64_t traffic_us;
 enum { WINDOW_MIN_READY_US = 6000000, QUIET_US = 4000000 };
 
@@ -102,10 +106,18 @@ static int64_t connect_delay_total_ms;
 /* 3 min since 19/12/2026 (was 5 min); chosen by the user after bench tests. */
 #define CHRONVS_PHONE_PERIOD_MS 180000
 #endif
-/* The period in use: 2 min in the PERIODIC link mode (Ajustes > Conexao). */
+/* Kept across deep sleep: windows in a row that did not find the phone, and
+ * when the calendar was last asked for (wall clock, 0 never). */
+#define LINK_STATE_MAGIC 0x4C4E4B31u /* "LNK1" */
+static RTC_NOINIT_ATTR struct { uint32_t magic, misses, calendar; } link_state;
+enum { CALENDAR_SYNC_S = 6 * 3600 };
+
+/* The period in use: 2 min in the PERIODIC link mode (Ajustes > Conexao),
+ * 5 min while the phone is away. */
 static int64_t period_us(void) {
-    const int64_t normal = CHRONVS_PHONE_PERIOD_MS * 1000LL, periodic = CHRONVS_LINK_PERIOD_S * 1000000LL;
-    return chronvs_link_mode() == CHRONVS_LINK_PERIODIC && periodic < normal ? periodic : normal;
+    if (chronvs_link_mode() == CHRONVS_LINK_PERIODIC)
+        return chronvs_sleep_link_period(link_state.misses) * 1000000LL;
+    return CHRONVS_PHONE_PERIOD_MS * 1000LL;
 }
 
 /* The window schedule in wall-clock seconds, in RTC memory: a deep-sleep
@@ -375,7 +387,8 @@ static void send_pending(uint16_t connection, bool *request_weather) {
         char line[64 + CHRONVS_PHONE_EVENT_LIMIT * 12];
         if (chronvs_phone_calendar_sync_text(line, sizeof(line), ids, count) &&
             send_line(connection, line)) {
-            next_calendar_sync_us = now + 6LL * 3600 * 1000000;
+            next_calendar_sync_us = now + CALENDAR_SYNC_S * 1000000LL;
+            link_state.calendar = (uint32_t)time(NULL);
             ESP_LOGI(TAG, "Calendar sync requested with %u event(s) on the watch", count);
         }
     }
@@ -414,6 +427,9 @@ static bool run_session(unsigned kind) {
             /* Keep mode re-advertises for one window after losing the link. */
             if (keep && ready) expiry = now + (int64_t)PERIODIC_WINDOW_MS * 1000;
             if (now >= expiry && !(foreground && ready)) break;
+            if (short_seek && display_off && !keep && !foreground && kind == SESSION_PERIODIC && !connected_us &&
+                now - window_started_us >= CHRONVS_LINK_SEEK_MS * 1000LL)
+                break;
             /* An app opened the link: in keep mode it stays held after the app
              * closes (23/12/2026: it dropped and waited for the next window). */
             if (kind == SESSION_CONTROLS && !foreground && !keep && !chronvs_phone_outbox_waiting()) break;
@@ -524,6 +540,7 @@ void chronvs_c3_phone_sync_stop(void) {
     requested = false;
     controls_visible = false;
     keep_link = false;
+    was_running = false; /* The poll that clears it stops during the shutdown. */
     stop_requested = true;
     status = CHRONVS_PHONE_IDLE;
     if (timestamps) xQueueReset(timestamps);
@@ -589,6 +606,16 @@ void chronvs_c3_phone_time_poll(void) {
         const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
         const chronvs_link_mode_t mode = chronvs_link_mode();
         const bool slept = cause == ESP_SLEEP_WAKEUP_TIMER || cause == ESP_SLEEP_WAKEUP_GPIO;
+        if (!slept || link_state.magic != LINK_STATE_MAGIC) {
+            memset(&link_state, 0, sizeof(link_state));
+            link_state.magic = LINK_STATE_MAGIC;
+        }
+        const unsigned misses = link_state.misses;
+        if (cause == ESP_SLEEP_WAKEUP_GPIO) link_state.misses = 0; /* A touch: look for the phone again. */
+        /* Not at every wake: the 6 h count from the last request. */
+        const int64_t since_calendar = (int64_t)time(NULL) - link_state.calendar;
+        if (clock_valid && link_state.calendar && since_calendar >= 0 && since_calendar < CALENDAR_SYNC_S)
+            next_calendar_sync_us = now + (CALENDAR_SYNC_S - since_calendar) * 1000000LL;
         if (!clock_valid || chronvs_phone_ota_unconfirmed() || (mode == CHRONVS_LINK_SCREEN && !slept)) {
             /* A new image waits for the hello that confirms it: no 3 min wait. */
             next_window_us = now + 5000000LL;
@@ -598,10 +625,12 @@ void chronvs_c3_phone_time_poll(void) {
             uint32_t delay = chronvs_sleep_window_delay(
                 wall - schedule.last, (int64_t)schedule.next - wall, cause == ESP_SLEEP_WAKEUP_TIMER,
                 touch && !night && mode != CHRONVS_LINK_ALWAYS);
-            if (touch && !night && mode == CHRONVS_LINK_SCREEN) delay = 2; /* Every time the display lights. */
+            /* Every time the display lights; in PERIODIC, at once if the last window failed. */
+            if (touch && !night && (mode == CHRONVS_LINK_SCREEN || (mode == CHRONVS_LINK_PERIODIC && misses)))
+                delay = 2;
             next_window_us = now + delay * 1000000LL;
             wake_window = !touch && (night || mode == CHRONVS_LINK_SCREEN);
-            ESP_LOGI(TAG, "Woke from deep sleep: Bluetooth window in %u s", (unsigned)delay);
+            ESP_LOGI(TAG, "Woke from deep sleep: Bluetooth window in %u s; %u missed before it", (unsigned)delay, misses);
         } else {
             next_window_us = now + period_us();
         }
@@ -611,20 +640,24 @@ void chronvs_c3_phone_time_poll(void) {
     /* In the modes that sleep between windows the period counts from the end of
      * a session, which may have been held for minutes with the display on; and
      * lighting the display connects, when nothing was running. */
-    static bool was_running, was_off;
+    static bool was_off;
     const bool off = chronvs_system_ui_display_is_off();
     display_off = off;
+    if (was_off && !off) link_state.misses = 0;
     const chronvs_link_mode_t mode = chronvs_link_mode();
-    if (mode != CHRONVS_LINK_ALWAYS && !chronvs_sleep_night() && !running) {
+    const bool active = running; /* The session task clears it at any moment. */
+    if (mode != CHRONVS_LINK_ALWAYS && !chronvs_sleep_night() && !active) {
         if (was_running) {
+            if (subscribed_at_us) link_state.misses = 0;
+            else if (link_state.misses < 1000) ++link_state.misses;
             next_window_us = now + period_us();
             schedule_opened();
         }
         if (was_off && !off && !wake_window) next_window_us = now;
     }
-    was_running = running;
+    was_running = active;
     was_off = off;
-    if (running) return;
+    if (active) return;
     const bool queued = chronvs_phone_outbox_discard_expired(now) && now >= next_command_attempt_us;
     bool periodic = now >= next_window_us;
     /* Sleep schedule: no periodic window while the watch waits awake in the
@@ -674,6 +707,8 @@ void chronvs_c3_phone_time_poll(void) {
     received_time = false;
     find_ack = false;
     stop_requested = false;
+    /* The night's hourly window and a new image's keep the full 15 s. */
+    short_seek = mode == CHRONVS_LINK_PERIODIC && !chronvs_sleep_night() && !chronvs_phone_ota_unconfirmed();
     running = true;
     ESP_LOGD(TAG, "Session kind %u starting: free internal=%u largest=%u", kind,
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
@@ -692,7 +727,7 @@ void chronvs_c3_phone_time_poll(void) {
 /* The window of a timer wake still to open counts: the watch must not go back
  * to sleep in the 2 s before it (sleep_schedule.c). */
 bool chronvs_c3_phone_time_active(void) {
-    return requested || running || wake_window || chronvs_phone_outbox_waiting();
+    return requested || running || was_running || wake_window || chronvs_phone_outbox_waiting();
 }
 chronvs_phone_time_status_t chronvs_c3_phone_time_status(void) {
     if (requested) return CHRONVS_PHONE_WAITING;

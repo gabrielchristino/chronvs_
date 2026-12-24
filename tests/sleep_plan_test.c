@@ -36,7 +36,11 @@ int main(void) {
     /* After a touch only the time left to the window: touches never postpone it. */
     assert(chronvs_sleep_periodic_duration(80, -1) == 80);
     assert(chronvs_sleep_periodic_duration(20, -1) == 0); /* The window is near: wait awake. */
-    assert(chronvs_sleep_periodic_duration(900, -1) == CHRONVS_LINK_PERIOD_S);
+    assert(chronvs_sleep_periodic_duration(900, -1) == CHRONVS_LINK_AWAY_PERIOD_S);
+    /* Away from the phone: every 5 min from the third miss in a row. */
+    assert(chronvs_sleep_link_period(0) == 120 && chronvs_sleep_link_period(2) == 120);
+    assert(chronvs_sleep_link_period(3) == 300 && chronvs_sleep_link_period(200) == 300);
+    assert(chronvs_sleep_periodic_duration(300, -1) == 300);
 
     /* First window after a deep-sleep wake. */
     assert(chronvs_sleep_window_delay(185, 0, true, false) == 2);

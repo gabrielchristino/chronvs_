@@ -174,20 +174,21 @@ void chronvs_sleep_poll(void) {
      * night's sleep), then a short Bluetooth window and back to sleep; in
      * PERIODIC until the next Bluetooth window; in SCREEN until a
      * touch or the next alarm. All open a window right after the timer wake. */
-    if (!night && link_mode == CHRONVS_LINK_SCREEN) {
-        int64_t event = chronvs_Relogio_next_event();
+    int64_t event = chronvs_Relogio_next_event();
+    if (!night) { /* By day, calendar alerts too: a nap may last 5 min. */
         const int64_t calendar = chronvs_phone_calendar_next_alert();
         if (calendar >= 0 && (event < 0 || calendar < event)) event = calendar;
+    }
+    if (!night && link_mode == CHRONVS_LINK_SCREEN) {
         const int32_t wait = chronvs_sleep_screen_duration(event);
         if (wait < 0) return; /* Almost time: wait awake, display off. */
         enter_sleep((uint32_t)wait, wait ? "until the next alarm" : "until a touch");
         return;
     }
     const uint32_t seconds = night
-        ? chronvs_sleep_duration(chronvs_sleep_seconds_to_end(&plan, now.hour * 60u + now.minute, now.second),
-                                 chronvs_Relogio_next_event())
-        : chronvs_sleep_periodic_duration(chronvs_c3_phone_time_seconds_to_window(), chronvs_Relogio_next_event());
+        ? chronvs_sleep_duration(chronvs_sleep_seconds_to_end(&plan, now.hour * 60u + now.minute, now.second), event)
+        : chronvs_sleep_periodic_duration(chronvs_c3_phone_time_seconds_to_window(), event);
     if (!seconds) return; /* An alarm or the morning is minutes away: wait awake, display off. */
     if (night) record_sleep(seconds); /* PERIODIC naps would push the night out of the history. */
-    enter_sleep(seconds, night ? "night" : "every 2 min");
+    enter_sleep(seconds, night ? "night" : "until the next window");
 }

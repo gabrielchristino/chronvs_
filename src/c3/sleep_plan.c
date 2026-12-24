@@ -31,8 +31,12 @@ uint32_t chronvs_sleep_window_delay(int64_t since_last, int64_t to_next, bool ti
     return to_next > CHRONVS_LINK_PERIOD_S ? CHRONVS_LINK_PERIOD_S : (uint32_t)to_next;
 }
 
+uint32_t chronvs_sleep_link_period(unsigned misses) {
+    return misses >= CHRONVS_LINK_AWAY_MISSES ? CHRONVS_LINK_AWAY_PERIOD_S : CHRONVS_LINK_PERIOD_S;
+}
+
 uint32_t chronvs_sleep_periodic_duration(int64_t to_window, int64_t next_event) {
-    int64_t target = to_window > CHRONVS_LINK_PERIOD_S ? CHRONVS_LINK_PERIOD_S : to_window;
+    int64_t target = to_window > CHRONVS_LINK_AWAY_PERIOD_S ? CHRONVS_LINK_AWAY_PERIOD_S : to_window;
     if (next_event >= 0 && next_event - CHRONVS_SLEEP_EARLY_S < target) target = next_event - CHRONVS_SLEEP_EARLY_S;
     return target >= CHRONVS_LINK_MIN_S ? (uint32_t)target : 0;
 }

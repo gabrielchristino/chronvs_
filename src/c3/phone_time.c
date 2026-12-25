@@ -120,6 +120,12 @@ static int64_t period_us(void) {
     return CHRONVS_PHONE_PERIOD_MS * 1000LL;
 }
 
+/* Lighting the display connects: always in SCREEN, night included,
+ * and by day in PERIODIC. The PERIODIC night keeps its hourly plan. */
+static bool display_connects(chronvs_link_mode_t mode) {
+    return mode == CHRONVS_LINK_SCREEN || (mode == CHRONVS_LINK_PERIODIC && !chronvs_sleep_night());
+}
+
 /* The window schedule in wall-clock seconds, in RTC memory: a deep-sleep
  * wake (PERIODIC, a touch at night) restarts the firmware, and without it every
  * touch would push the next window three minutes away. */
@@ -624,9 +630,9 @@ void chronvs_c3_phone_time_poll(void) {
             const bool night = chronvs_sleep_night(), touch = cause == ESP_SLEEP_WAKEUP_GPIO;
             uint32_t delay = chronvs_sleep_window_delay(
                 wall - schedule.last, (int64_t)schedule.next - wall, cause == ESP_SLEEP_WAKEUP_TIMER,
-                touch && !night && mode != CHRONVS_LINK_ALWAYS);
+                touch && display_connects(mode));
             /* Every time the display lights; in PERIODIC, at once if the last window failed. */
-            if (touch && !night && (mode == CHRONVS_LINK_SCREEN || (mode == CHRONVS_LINK_PERIODIC && misses)))
+            if (touch && display_connects(mode) && (mode == CHRONVS_LINK_SCREEN || misses))
                 delay = 2;
             next_window_us = now + delay * 1000000LL;
             wake_window = !touch && (night || mode == CHRONVS_LINK_SCREEN);
@@ -646,7 +652,7 @@ void chronvs_c3_phone_time_poll(void) {
     if (was_off && !off) link_state.misses = 0;
     const chronvs_link_mode_t mode = chronvs_link_mode();
     const bool active = running; /* The session task clears it at any moment. */
-    if (mode != CHRONVS_LINK_ALWAYS && !chronvs_sleep_night() && !active) {
+    if (display_connects(mode) && !active) {
         if (was_running) {
             if (subscribed_at_us) link_state.misses = 0;
             else if (link_state.misses < 1000) ++link_state.misses;

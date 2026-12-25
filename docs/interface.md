@@ -229,8 +229,9 @@ relógio dormindo, a troca chega na próxima conexão:
 - **A cada 2 min**: ao apagar a tela, repouso profundo, com uma conexão curta
   a cada 2 min. Avisos e chamadas atrasam até cerca de 2 min. Sem achar o
   celular 3 vezes seguidas, tenta a cada 5 min até achá-lo ou a tela acender.
-- **Ao ligar a tela**: conecta só com a tela acesa; apagada, repouso profundo
-  sem despertar periódico. Avisos aparecem depois do toque. Só um alarme,
+- **Ao ligar a tela**: conecta só com a tela acesa, em 2 s a cada toque, também
+  no horário de sono; apagada, repouso profundo sem despertar periódico. Avisos
+  aparecem depois do toque. Só um alarme,
   lembrete ou evento do calendário o acorda, e se o IP5306 cortar a
   alimentação antes, **o alarme não toca** e é preciso ligar pelo botão.
 

@@ -19,6 +19,7 @@
 #include "ui/layout.h"
 #include "ui/icon_draw.h"
 #include "ui/top_clock.h"
+#include "c3/text_composer.h"
 #include "services/Notas_service.h"
 #include "services/Relogio_service.h"
 #include "services/weather_service.h"
@@ -140,6 +141,30 @@ static void icon_sheet(void) {
     lv_scr_load(sheet);
     run(100);
     save("icons");
+}
+
+static const char *taken(const char *text) { (void)text; return NULL; }
+
+/* The reply keyboard and its emoji panel: first, second and last pages, and
+ * a text with emoji. */
+static void composer_screens(void) {
+    lv_obj_t *page = lv_obj_create(lv_scr_act());
+    lv_obj_remove_style_all(page);
+    lv_obj_set_size(page, SIZE, SIZE);
+    lv_obj_set_style_bg_color(page, lv_color_hex(0x0B1510), 0);
+    lv_obj_set_style_bg_opa(page, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(page, lv_color_hex(CHRONVS_UI_TEXT), 0);
+    chronvs_text_composer_load("");
+    chronvs_text_composer_create(page, "Resposta", 120, "", taken, NULL);
+    drag(105, 215, 105, 215, 1);
+    save("emoji_first");
+    drag(120, 200, 120, 150, 5);
+    drag(100, 136, 100, 136, 1);
+    drag(135, 170, 135, 170, 1);
+    save("emoji_second");
+    for (int i = 0; i < 30; ++i) drag(120, 200, 120, 150, 5);
+    save("emoji_last");
+    lv_obj_del(page);
 }
 
 int main(int argc, char **argv) {
@@ -308,6 +333,7 @@ int main(int argc, char **argv) {
         }
         save("Notas_typed");
     }
+    composer_screens();
     icon_sheet();
     return 0;
 }

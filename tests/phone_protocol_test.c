@@ -94,20 +94,24 @@ static void test_reply(void) {
 
 static void test_emoji_restore(void) {
     /* What Gadgetbridge sends for "Pedido ❤️🍔 🐯🦁🦊 😉 🚀" with Text as Bitmaps off. */
-    char text[97] = "Pedido <3\xef\xb8\x8f:hamburger: :tiger::lion_face::fox_face: ;-) :rocket:";
+    char text[97] = "Pedido <3\xef\xb8\x8f:hamburger: :tiger::lion_face::fox_face: ;-) :rocket: :no_such_name:";
     chronvs_phone_emoji_restore(text, sizeof(text));
     CHECK(!strcmp(text, "Pedido \xe2\x9d\xa4\xef\xb8\x8f\xf0\x9f\x8d\x94 \xf0\x9f\x90\xaf\xf0\x9f\xa6\x81"
-                        "\xf0\x9f\xa6\x8a \xf0\x9f\x98\x89 :rocket:"));
+                        "\xf0\x9f\xa6\x8a \xf0\x9f\x98\x89 \xf0\x9f\x9a\x80 :no_such_name:"));
     char plain[32] = "12:30:45 x<30 O:-) :+1:";
     chronvs_phone_emoji_restore(plain, sizeof(plain));
     CHECK(!strcmp(plain, "12:30:45 x<30 \xf0\x9f\x98\x87 \xf0\x9f\x91\x8d"));
     /* Growth drops whole characters from the end. */
     char tight[6] = ":):)";
     chronvs_phone_emoji_restore(tight, sizeof(tight));
-    CHECK(!strcmp(tight, "\xf0\x9f\x98\x8a:"));
+    CHECK(!strcmp(tight, "\xf0\x9f\x99\x82:"));
     char full[8] = "ab:)c\xc3\xa9";
     chronvs_phone_emoji_restore(full, sizeof(full));
-    CHECK(!strcmp(full, "ab\xf0\x9f\x98\x8a" "c"));
+    CHECK(!strcmp(full, "ab\xf0\x9f\x99\x82" "c"));
+    /* The longest name and the emoticons of the larger set. */
+    char names[128] = ":smiling_face_with_smiling_eyes_and_hand_covering_mouth: :-( (-: :-/ ";
+    chronvs_phone_emoji_restore(names, sizeof(names));
+    CHECK(!strcmp(names, "\xf0\x9f\xa4\xad \xe2\x98\xb9 \xf0\x9f\x99\x83 \xf0\x9f\x98\x95 "));
     char untouched[16] = "Sem emoji";
     chronvs_phone_emoji_restore(untouched, sizeof(untouched));
     CHECK(!strcmp(untouched, "Sem emoji"));

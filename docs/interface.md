@@ -401,8 +401,10 @@ redonda). Tocar de novo ou arrastar para a direita volta ao detalhe.
 **Notificações**, no launcher, guarda as dez mais recentes em RAM, com o
 mesmo detalhe e resposta. Arrastar para a esquerda apaga do relógio.
 
-A grade de emojis tem 4 × 3 células: **abc** com a página (`1/5`) e 11
-emojis por página. Nela, a troca de página exige só 40 px verticais com
+A grade de emojis tem 4 × 3 células: **abc** com a página (`1/28`) e 11
+emojis por página. Os usados vêm primeiro, o último no topo, e os demais seguem
+na ordem do conjunto. A grade não muda enquanto está aberta: o emoji tocado
+sobe na próxima vez que ela abrir, e a ordem fica salva no relógio. Nela, a troca de página exige só 40 px verticais com
 10 px de folga, porque a grade é baixa.
 
 ## SMS, Música e chamadas

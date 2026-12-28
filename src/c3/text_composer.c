@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "c3/emoji_font.h"
+#include "c3/emoji_order.h"
 #include "core/Notas_text.h"
 #include "ui/Notas_font.h"
 #include "ui/Relogio_widgets.h"
@@ -138,8 +139,9 @@ static lv_obj_t *key(const char *caption, int x, int y, unsigned id) {
 
 /* ---- Emoji panel: replaces the keyboard. One object draws a 4 x 3 grid,
  * "abc" plus 11 emoji per page; taps insert, vertical swipes turn pages
- * (up: next), abc or a right swipe returns to the letters. A single object
- * instead of 53 styled buttons keeps the LVGL heap peak low. ------------ */
+ * (up: next), abc or a right swipe returns to the letters. The emoji used
+ * come first (c3/emoji_order.c). A single object instead of styled buttons
+ * keeps the LVGL heap peak low. ----------------------------------------- */
 
 enum { EMOJI_COLUMNS = 4, EMOJI_ROWS = 3, EMOJI_PER_PAGE = EMOJI_COLUMNS * EMOJI_ROWS - 1,
        EMOJI_PAGES = (CHRONVS_EMOJI_COUNT + EMOJI_PER_PAGE - 1) / EMOJI_PER_PAGE, EMOJI_CELL = 56 };
@@ -182,7 +184,8 @@ static void emoji_draw(lv_event_t *event) {
     lv_draw_img_dsc_t image;
     lv_draw_img_dsc_init(&image);
     for (unsigned slot = 0; slot < EMOJI_PER_PAGE; ++slot) {
-        const lv_img_dsc_t *src = chronvs_emoji_picker_image(emoji_page * EMOJI_PER_PAGE + slot);
+        const lv_img_dsc_t *src =
+            chronvs_emoji_picker_image(chronvs_emoji_order_at(emoji_page * EMOJI_PER_PAGE + slot));
         if (!src) break;
         emoji_cell_area(slot + 1, &cell);
         const lv_coord_t inset_x = (lv_area_get_width(&cell) - src->header.w) / 2;
@@ -235,7 +238,8 @@ static void emoji_clicked(lv_event_t *event) {
     if (column < 0 || column >= EMOJI_COLUMNS || row < 0 || row >= EMOJI_ROWS) return;
     const unsigned cell = (unsigned)(row * EMOJI_COLUMNS + column);
     if (!cell) { emoji_show(false); return; }
-    const uint32_t code = chronvs_emoji_code(emoji_page * EMOJI_PER_PAGE + cell - 1);
+    const unsigned index = chronvs_emoji_order_at(emoji_page * EMOJI_PER_PAGE + cell - 1);
+    const uint32_t code = chronvs_emoji_code(index);
     if (!code) return;
     char utf8[5] = {0};
     if (code >= 0x10000) {
@@ -246,8 +250,17 @@ static void emoji_clicked(lv_event_t *event) {
         utf8[2] = (char)(0x80 | (code & 0x3F));
     }
     own_editor();
-    if (room_for_one_more()) Notas_editor_insert(editor, utf8);
+    if (room_for_one_more()) {
+        Notas_editor_insert(editor, utf8);
+        chronvs_emoji_order_use(index);
+    }
     update_text();
+}
+
+/* Also when the host deletes the page with the panel open. */
+static void emoji_deleted(lv_event_t *event) {
+    (void)event;
+    chronvs_emoji_order_close();
 }
 
 static void emoji_show(bool open) {
@@ -258,17 +271,20 @@ static void emoji_show(bool open) {
     lv_obj_add_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
     emoji_page = 0;
     emoji_input.consumed = false;
+    chronvs_emoji_order_open();
     emoji_panel = lv_obj_create(lv_obj_get_parent(keyboard));
     lv_obj_remove_style_all(emoji_panel);
     lv_obj_set_pos(emoji_panel, CHRONVS_PX(94), CHRONVS_PX(206));
-    lv_obj_set_size(emoji_panel, CHRONVS_PX(EMOJI_CELL * EMOJI_COLUMNS - 8),
-                    CHRONVS_PX(EMOJI_CELL * EMOJI_ROWS - 8));
+    /* As emoji_cell_area() places the cells: rounding once would cut the last. */
+    lv_obj_set_size(emoji_panel, CHRONVS_PX(EMOJI_CELL) * (EMOJI_COLUMNS - 1) + CHRONVS_PX(48),
+                    CHRONVS_PX(EMOJI_CELL) * (EMOJI_ROWS - 1) + CHRONVS_PX(48));
     lv_obj_add_flag(emoji_panel, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(emoji_panel, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(emoji_panel, emoji_draw, LV_EVENT_DRAW_MAIN, NULL);
     lv_obj_add_event_cb(emoji_panel, emoji_drag, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(emoji_panel, emoji_drag, LV_EVENT_PRESSING, NULL);
     lv_obj_add_event_cb(emoji_panel, emoji_clicked, LV_EVENT_SHORT_CLICKED, NULL);
+    lv_obj_add_event_cb(emoji_panel, emoji_deleted, LV_EVENT_DELETE, NULL);
     chronvs_ui_app_input_bind(emoji_panel, &emoji_input);
 }
 

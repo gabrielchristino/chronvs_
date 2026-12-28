@@ -140,7 +140,9 @@ posse ou precisa recarregar o próprio texto. `Notas_editor_owned()` só
 consulta.
 
 `c3/text_composer.c` monta título, contador, caixa de texto, teclado e
-painel de emojis dentro da página de quem chama. Há um compositor por vez,
+painel de emojis dentro da página de quem chama. A ordem do painel, com os
+usados primeiro, fica em `c3/emoji_order.c` (NVS `chronvs_emoji`), na RAM só
+enquanto ele está aberto. Há um compositor por vez,
 e o rascunho fica nele entre telas. `chronvs_notification_view_compose()`
 o expõe como editor independente (título, texto inicial, limite e `done()`).
 

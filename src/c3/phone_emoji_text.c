@@ -4,30 +4,12 @@
 #include <stdint.h>
 #include <string.h>
 
-/* aliases[0] of the android-emojify 1.9.7 data used by Gadgetbridge, plus
- * common gemoji spellings for emoji whose first alias was not confirmed.
- * Keep in step with EMOJI in scripts/generate_emoji_font.py. */
+/* The names Gadgetbridge sends (android-emojify 1.9.7), plus common gemoji
+ * spellings. Generated with the glyphs by scripts/generate_emoji_font.py. */
 static const struct { const char *alias; uint32_t code; } aliases[] = {
-    {"grinning", 0x1F600}, {"joy", 0x1F602}, {"rolling_on_the_floor_laughing", 0x1F923},
-    {"rofl", 0x1F923}, {"blush", 0x1F60A}, {"heart_eyes", 0x1F60D},
-    {"smiling_face_with_three_hearts", 0x1F970}, {"smiling_face_with_hearts", 0x1F970},
-    {"kissing_heart", 0x1F618}, {"wink", 0x1F609}, {"sunglasses", 0x1F60E}, {"yum", 0x1F60B},
-    {"hugging", 0x1F917}, {"hugs", 0x1F917}, {"star_struck", 0x1F929},
-    {"grinning_face_with_star_eyes", 0x1F929}, {"partying_face", 0x1F973},
-    {"innocent", 0x1F607}, {"sweat_smile", 0x1F605}, {"thinking", 0x1F914},
-    {"neutral_face", 0x1F610}, {"eye_roll", 0x1F644}, {"roll_eyes", 0x1F644},
-    {"grimacing", 0x1F62C}, {"open_mouth", 0x1F62E}, {"smiling_face_with_tear", 0x1F972},
-    {"cry", 0x1F622}, {"sob", 0x1F62D}, {"rage", 0x1F621}, {"pout", 0x1F621},
-    {"scream", 0x1F631}, {"sleeping", 0x1F634}, {"pray", 0x1F64F},
-    {"+1", 0x1F44D}, {"thumbsup", 0x1F44D}, {"-1", 0x1F44E}, {"thumbsdown", 0x1F44E},
-    {"clap", 0x1F44F}, {"raised_hands", 0x1F64C}, {"wave", 0x1F44B}, {"muscle", 0x1F4AA},
-    {"ok_hand", 0x1F44C}, {"v", 0x270C}, {"handshake", 0x1F91D}, {"heart", 0x2764},
-    {"broken_heart", 0x1F494}, {"fire", 0x1F525}, {"tada", 0x1F389},
-    {"white_check_mark", 0x2705}, {"x", 0x274C}, {"star", 0x2B50}, {"100", 0x1F4AF},
-    {"rose", 0x1F339}, {"coffee", 0x2615}, {"beer", 0x1F37A}, {"birthday", 0x1F382},
-    {"hamburger", 0x1F354}, {"tiger", 0x1F42F}, {"lion_face", 0x1F981}, {"lion", 0x1F981},
-    {"fox_face", 0x1F98A}, {"camera", 0x1F4F7},
+#include "c3/phone_emoji_aliases.inc"
 };
+#define ALIAS_MAX 54 /* The longest name; longer ones cannot match. */
 
 /* EmojiConverter's simple table, reversed to emoji the watch has. Longest
  * first, so "O:-)" wins over ":-)". Shared forms pick one face. */
@@ -35,7 +17,9 @@ static const struct { const char *ascii; uint32_t code; } emoticons[] = {
     {"O:-)", 0x1F607}, {":-D", 0x1F600}, {":'D", 0x1F602}, {"X-D", 0x1F923},
     {";-)", 0x1F609}, {":-)", 0x1F60A}, {":-p", 0x1F60B}, {"B-)", 0x1F60E},
     {";-*", 0x1F618}, {":-*", 0x1F618}, {":-@", 0x1F621}, {":'(", 0x1F622},
-    {":-O", 0x1F62E}, {"<3", 0x2764}, {":*", 0x1F618}, {":)", 0x1F60A},
+    {":-O", 0x1F62E}, {":-/", 0x1F615}, {":-S", 0x1F61E}, {":-P", 0x1F61B},
+    {";-P", 0x1F61C}, {":-(", 0x2639}, {"(-:", 0x1F643}, {"<-@", 0x1F448}, {"@->", 0x1F449},
+    {"<3", 0x2764}, {":*", 0x1F618}, {":)", 0x1F642},
 };
 
 static bool alias_char(char c) {
@@ -60,7 +44,7 @@ static size_t utf8(uint32_t code, char *out) {
 static uint32_t match(const char *p, size_t *length) {
     if (*p == ':') {
         size_t n = 1;
-        while (n <= 32 && alias_char(p[n])) ++n;
+        while (n <= ALIAS_MAX && alias_char(p[n])) ++n;
         if (n > 1 && p[n] == ':') {
             for (size_t i = 0; i < sizeof(aliases) / sizeof(aliases[0]); ++i) {
                 if (strlen(aliases[i].alias) == n - 1 && !strncmp(p + 1, aliases[i].alias, n - 1)) {

@@ -164,9 +164,16 @@ void chronvs_sleep_poll(void) {
         ESP_LOGI(TAG, "Night %s", night ? "started" : "ended");
     }
     const bool display_off = chronvs_system_ui_display_is_off();
-    chronvs_c3_phone_link_allow_hold(!night && (link_mode == CHRONVS_LINK_ALWAYS || !display_off));
+    /* ALWAYS steps down to deep sleep while the phone is away. */
+    const chronvs_link_mode_t mode = chronvs_c3_phone_link_mode();
+    static chronvs_link_mode_t logged = CHRONVS_LINK_COUNT;
+    if (mode != logged) {
+        if (mode != link_mode) ESP_LOGI(TAG, "Phone away: link as %s", link_names[mode]);
+        logged = mode;
+    }
+    chronvs_c3_phone_link_allow_hold(!night && (mode == CHRONVS_LINK_ALWAYS || !display_off));
     /* Sleep only when nothing would be lost or cut short. */
-    if ((!night && link_mode == CHRONVS_LINK_ALWAYS) || !display_off || chronvs_Relogio_busy() ||
+    if ((!night && mode == CHRONVS_LINK_ALWAYS) || !display_off || chronvs_Relogio_busy() ||
         chronvs_c3_phone_time_active() || chronvs_c3_phone_call_active() || chronvs_phone_ota_active() ||
         chronvs_phone_ota_unconfirmed())
         return;
@@ -179,7 +186,7 @@ void chronvs_sleep_poll(void) {
         const int64_t calendar = chronvs_phone_calendar_next_alert();
         if (calendar >= 0 && (event < 0 || calendar < event)) event = calendar;
     }
-    if (!night && link_mode == CHRONVS_LINK_SCREEN) {
+    if (!night && mode == CHRONVS_LINK_SCREEN) {
         const int32_t wait = chronvs_sleep_screen_duration(event);
         if (wait < 0) return; /* Almost time: wait awake, display off. */
         enter_sleep((uint32_t)wait, wait ? "until the next alarm" : "until a touch");

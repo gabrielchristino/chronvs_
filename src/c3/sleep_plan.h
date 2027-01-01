@@ -49,6 +49,16 @@ uint32_t chronvs_sleep_periodic_duration(int64_t to_window, int64_t next_event);
 typedef enum {
     CHRONVS_LINK_ALWAYS, CHRONVS_LINK_PERIODIC, CHRONVS_LINK_SCREEN, CHRONVS_LINK_COUNT,
 } chronvs_link_mode_t;
+/* ALWAYS without the phone: after CHRONVS_LINK_AWAY_S it behaves as PERIODIC,
+ * and after CHRONVS_LINK_HIBERNATE_S it looks for the phone only once per
+ * CHRONVS_LINK_HIBERNATE_PERIOD_S (an hour at most, for the IP5306, as at
+ * night) and whenever the display lights. Finding it restores ALWAYS at once.
+ * away_s: seconds since the first window that missed the phone, 0 if none. */
+#define CHRONVS_LINK_AWAY_S 600
+#define CHRONVS_LINK_HIBERNATE_S 3600
+#define CHRONVS_LINK_HIBERNATE_PERIOD_S 3600
+chronvs_link_mode_t chronvs_sleep_link_effective(chronvs_link_mode_t chosen, int64_t away_s);
+bool chronvs_sleep_link_hibernates(chronvs_link_mode_t chosen, int64_t away_s);
 /* SCREEN: seconds to sleep, 0 for no timer (only a touch wakes), -1 to stay
  * awake because the event is near. The slow clock drifts and nothing corrects
  * it during a long sleep, so the watch wakes 2% of the wait early (at least

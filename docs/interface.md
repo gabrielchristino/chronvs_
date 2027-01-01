@@ -225,7 +225,17 @@ fala com o celular. O app Gadgetbridge Chronvs também troca o modo; com o
 relógio dormindo, a troca chega na próxima conexão:
 
 - **Sempre** (padrão): conexão mantida, com sono leve de tela apagada. Avisos
-  chegam na hora.
+  chegam na hora. Sem o celular, desce de etapa sozinho (pedido de 01/01/2027;
+  compilado, falta testar no relógio). O tempo conta da primeira busca que falha:
+  - até 10 min: sono leve, com uma busca a cada 3 min;
+  - de 10 min a 1 h: como **A cada 2 min** (e a cada 5 min após 3 falhas);
+  - depois de 1 h: hiberna, com uma busca por hora e outra sempre que a tela
+    acende.
+
+  Ao achar o celular, volta na hora à conexão mantida. Se ele voltar a ficar por
+  perto sem ninguém tocar no relógio, os avisos podem demorar até 5 min na
+  segunda etapa e até 1 h na terceira. Alarmes e lembretes continuam valendo.
+  O modo escolhido em Ajustes não muda.
 - **A cada 2 min**: ao apagar a tela, repouso profundo, com uma conexão curta
   a cada 2 min. Avisos e chamadas atrasam até cerca de 2 min. Sem achar o
   celular 3 vezes seguidas, tenta a cada 5 min até achá-lo ou a tela acender.

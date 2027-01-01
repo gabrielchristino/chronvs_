@@ -95,6 +95,8 @@ static atomic_bool short_seek;
 static bool was_running;
 static _Atomic int64_t traffic_us;
 enum { WINDOW_MIN_READY_US = 6000000, QUIET_US = 4000000 };
+/* Turns of the session loop; each one wakes the processor from light sleep. */
+enum { TURN_UPDATE_MS = 10, TURN_MS = 100, TURN_IDLE_MS = 500 };
 
 void chronvs_c3_phone_link_allow_hold(bool allow) { hold_allowed = allow; }
 /* Window statistics for the serial log (session task writes, BLE task stamps). */
@@ -106,16 +108,42 @@ static int64_t connect_delay_total_ms;
 /* 3 min since 19/12/2026 (was 5 min); chosen by the user after bench tests. */
 #define CHRONVS_PHONE_PERIOD_MS 180000
 #endif
-/* Kept across deep sleep: windows in a row that did not find the phone, and
- * when the calendar was last asked for (wall clock, 0 never). */
-#define LINK_STATE_MAGIC 0x4C4E4B31u /* "LNK1" */
-static RTC_NOINIT_ATTR struct { uint32_t magic, misses, calendar; } link_state;
+/* Kept across deep sleep: windows in a row that did not find the phone, when
+ * the calendar was last asked for and when the first of those windows ended
+ * (system clock, 0 never; set or not, it runs through deep sleep). */
+#define LINK_STATE_MAGIC 0x4C4E4B32u /* "LNK2" */
+static RTC_NOINIT_ATTR struct { uint32_t magic, misses, calendar, away_since; } link_state;
 enum { CALENDAR_SYNC_S = 6 * 3600 };
 
+static int64_t away_seconds(void) {
+    if (link_state.magic != LINK_STATE_MAGIC || !link_state.away_since) return 0;
+    const int64_t away = (int64_t)time(NULL) - link_state.away_since;
+    return away > 0 ? away : 0;
+}
+
+chronvs_link_mode_t chronvs_c3_phone_link_mode(void) {
+    return chronvs_sleep_link_effective(chronvs_link_mode(), away_seconds());
+}
+
+/* A session that ended without the phone starts its absence; a ready link
+ * ends it. A link closed on purpose (the night) is no absence. */
+static void track_absence(bool session_ended) {
+    if (chronvs_c3_phone_connected() || (session_ended && subscribed_at_us)) {
+        if (link_state.away_since)
+            ESP_LOGI(TAG, "Phone back after %lld s away", (long long)away_seconds());
+        link_state.away_since = 0;
+    } else if (session_ended && !link_state.away_since) {
+        const time_t now = time(NULL);
+        link_state.away_since = now > 0 ? (uint32_t)now : 1;
+    }
+}
+
 /* The period in use: 2 min in the PERIODIC link mode (Ajustes > Conexao),
- * 5 min while the phone is away. */
+ * 5 min while the phone is away, an hour once ALWAYS gave up on it. */
 static int64_t period_us(void) {
-    if (chronvs_link_mode() == CHRONVS_LINK_PERIODIC)
+    if (chronvs_sleep_link_hibernates(chronvs_link_mode(), away_seconds()))
+        return CHRONVS_LINK_HIBERNATE_PERIOD_S * 1000000LL;
+    if (chronvs_c3_phone_link_mode() == CHRONVS_LINK_PERIODIC)
         return chronvs_sleep_link_period(link_state.misses) * 1000000LL;
     return CHRONVS_PHONE_PERIOD_MS * 1000LL;
 }
@@ -489,8 +517,14 @@ static bool run_session(unsigned kind) {
                 slow_link_requested = false;
                 link_retry_us = 0;
             }
-            /* Acknowledge update chunks promptly; otherwise poll slowly. */
-            vTaskDelay(pdMS_TO_TICKS(chronvs_phone_ota_active() ? 10 : 100));
+            /* Acknowledge update chunks promptly; otherwise poll slowly, and
+             * slower still on a held link with the display off and nothing
+             * moving. The phone's messages do not wait for this loop: they
+             * arrive in the NimBLE task. */
+            const bool idle = ready && keep && display_off && !foreground && slow_link_requested &&
+                now - traffic_us >= QUIET_US && !chronvs_phone_outbox_waiting() &&
+                !chronvs_phone_photo_receiving();
+            vTaskDelay(pdMS_TO_TICKS(chronvs_phone_ota_active() ? TURN_UPDATE_MS : idle ? TURN_IDLE_MS : TURN_MS));
         }
         if (!stop_requested && status != CHRONVS_PHONE_SYNCED && status != CHRONVS_PHONE_ERROR)
             status = CHRONVS_PHONE_EXPIRED;
@@ -610,12 +644,12 @@ void chronvs_c3_phone_time_poll(void) {
     if (!next_window_us) {
         const bool clock_valid = chronvs_c3_time_valid();
         const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
-        const chronvs_link_mode_t mode = chronvs_link_mode();
         const bool slept = cause == ESP_SLEEP_WAKEUP_TIMER || cause == ESP_SLEEP_WAKEUP_GPIO;
         if (!slept || link_state.magic != LINK_STATE_MAGIC) {
             memset(&link_state, 0, sizeof(link_state));
             link_state.magic = LINK_STATE_MAGIC;
         }
+        const chronvs_link_mode_t mode = chronvs_c3_phone_link_mode();
         const unsigned misses = link_state.misses;
         if (cause == ESP_SLEEP_WAKEUP_GPIO) link_state.misses = 0; /* A touch: look for the phone again. */
         /* Not at every wake: the 6 h count from the last request. */
@@ -650,8 +684,9 @@ void chronvs_c3_phone_time_poll(void) {
     const bool off = chronvs_system_ui_display_is_off();
     display_off = off;
     if (was_off && !off) link_state.misses = 0;
-    const chronvs_link_mode_t mode = chronvs_link_mode();
     const bool active = running; /* The session task clears it at any moment. */
+    track_absence(was_running && !active);
+    const chronvs_link_mode_t mode = chronvs_c3_phone_link_mode();
     if (display_connects(mode) && !active) {
         if (was_running) {
             if (subscribed_at_us) link_state.misses = 0;

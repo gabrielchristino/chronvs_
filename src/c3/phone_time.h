@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "c3/sleep_plan.h"
 
 /* Bluetooth LE link to Gadgetbridge (Bangle.js protocol over Nordic UART).
  * A task opens a 15 s window every 3 min, and longer ones while a phone
@@ -67,5 +68,8 @@ int32_t chronvs_c3_phone_time_seconds_to_window(void);
 /* Keep link mode (CHRONVS_PHONE_LINK_MODE 2): false makes a held link end
  * like a normal window (the other link modes, the sleep schedule). Main task. */
 void chronvs_c3_phone_link_allow_hold(bool allow);
+/* The link mode in force: the chosen one, stepped down while ALWAYS cannot
+ * find the phone (c3/sleep_plan.h). */
+chronvs_link_mode_t chronvs_c3_phone_link_mode(void);
 /* Manual sync state; IDLE outside a manual window. */
 chronvs_phone_time_status_t chronvs_c3_phone_time_status(void);

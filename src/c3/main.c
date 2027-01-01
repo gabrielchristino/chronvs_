@@ -70,11 +70,52 @@ static void lvgl_memory_log(void) {
  * and light-sleep between tasks. */
 static esp_pm_lock_handle_t cpu_lock, sleep_lock;
 
+/* Light sleep seen from the inside, for the log: the board cannot measure its
+ * current. Written by the idle task right after each nap. */
+static volatile uint32_t nap_us, nap_count, nap_failed;
+
+static esp_err_t nap_ended(int64_t slept_us, void *arg) {
+    (void)arg;
+    /* Too short to try, or refused by a pending wake source. */
+    if (slept_us < 1000) ++nap_failed;
+    else {
+        nap_us += (uint32_t)slept_us;
+        ++nap_count;
+    }
+    return ESP_OK;
+}
+
+/* One line per 10 min with the display off, or when it lights after 1 min. */
+static void nap_log(int64_t now, bool dark) {
+    enum { REPORT_US = 600000000, MIN_US = 60000000 };
+    static int64_t since;
+    static uint32_t slept, count, failed;
+    if (since && (!dark || now - since >= REPORT_US)) {
+        const uint32_t wall = (uint32_t)(now - since), asleep = nap_us - slept, naps = nap_count - count;
+        if (wall >= MIN_US)
+            ESP_LOGI("chronvs_power", "Dark %u s: asleep %u.%u%%, %u naps (%u.%u/s), awake %u us each, %u refused",
+                     (unsigned)(wall / 1000000), (unsigned)(asleep / (wall / 1000) / 10),
+                     (unsigned)(asleep / (wall / 1000) % 10), (unsigned)naps,
+                     (unsigned)(naps / (wall / 1000000)), (unsigned)(naps * 10ull / (wall / 1000000) % 10),
+                     (unsigned)(naps && wall > asleep ? (wall - asleep) / naps : 0), (unsigned)(nap_failed - failed));
+        since = 0;
+    }
+    if (dark && !since) {
+        since = now;
+        slept = nap_us;
+        count = nap_count;
+        failed = nap_failed;
+    }
+}
+
 static void low_power_init(void) {
     const esp_pm_config_t config = {.max_freq_mhz = 160, .min_freq_mhz = 40, .light_sleep_enable = true};
     esp_err_t result = esp_pm_configure(&config);
     if (result == ESP_OK) result = esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "display", &cpu_lock);
     if (result == ESP_OK) result = esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "display", &sleep_lock);
+    chronvs_c3_board_keep_pins();
+    esp_pm_sleep_cbs_register_config_t naps = {.exit_cb = nap_ended};
+    ESP_ERROR_CHECK_WITHOUT_ABORT(esp_pm_light_sleep_register_cbs(&naps));
     ESP_LOGI("chronvs_power", "Light sleep with the display off: %s", esp_err_to_name(result));
 }
 
@@ -145,6 +186,7 @@ void app_main(void) {
         /* Display off: wait long enough for tickless idle to light-sleep; touch
          * is still polled every 100 ms and the first tap only wakes the display. */
         const bool idle = chronvs_system_ui_display_is_off();
+        nap_log(now, idle);
         low_power_hold(!idle);
         vTaskDelay(idle ? pdMS_TO_TICKS(100) : 1);
 #else

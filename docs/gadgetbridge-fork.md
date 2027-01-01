@@ -181,8 +181,8 @@ Até a v0.5.24 o anel tinha 3 KB (cerca de 40 linhas): o boot sozinho passava
 disso, e com o celular longe as linhas se perdiam em cerca de 15 min. Com
 12 KB e sem as linhas repetidas, a estimativa é de cerca de 2 h longe do
 celular em **Sempre**. O anel não sobrevive ao repouso profundo nem à perda de
-energia. Compilado em 01/01/2027; falta testar no relógio e conferir a RAM
-livre numa janela Bluetooth (são 9 KB a mais de RAM estática).
+energia. Instalado e confirmado no relógio em 01/01/2027, às 15:52 (v0.5.25);
+falta ver o anel em uso longe do celular e conferir a RAM livre numa janela Bluetooth (são 9 KB a mais de RAM estática).
 
 A tela **Diagnóstico** do app (`ChronvsDiagnosticsActivity`, leitura em
 `ChronvsLogHistory`) mostra as últimas 48 horas, com a data em cada linha.

@@ -292,6 +292,15 @@ void chronvs_c3_backlight(unsigned percent) {
     if (off) panel_sleep(true); /* After the light, so the change is not seen. */
 }
 
+/* Floating, the backlight gate, the touch reset and the panel's inputs drift
+ * during every nap with the display off, tens of times a second. */
+void chronvs_c3_board_keep_pins(void) {
+    static const uint8_t pins[] = {LCD_SCLK, LCD_MOSI, LCD_DC, LCD_CS, LCD_BL,
+                                   TOUCH_SDA, TOUCH_SCL, TOUCH_IRQ, TOUCH_RST, BOOT};
+    for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); ++i)
+        ESP_ERROR_CHECK_WITHOUT_ABORT(gpio_sleep_sel_dis(pins[i]));
+}
+
 bool chronvs_c3_boot_pressed(void) {
     return !gpio_get_level(BOOT);
 }

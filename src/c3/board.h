@@ -13,6 +13,9 @@ void chronvs_c3_board_init(void);
 /* Backlight 0..100 %. 0 also pauses LVGL rendering and puts the panel to
  * sleep; leaving 0 wakes it and redraws the whole screen at once. */
 void chronvs_c3_backlight(unsigned percent);
+/* Automatic light sleep: ESP-IDF turns every pin into a floating input for
+ * each nap; this keeps the board's pins as they are. Call once, after init. */
+void chronvs_c3_board_keep_pins(void);
 /* BOOT button (GPIO 9) held down; the main loop treats it as activity. */
 bool chronvs_c3_boot_pressed(void);
 /* Desligar: panel off and deep sleep; a touch wakes the watch, which then

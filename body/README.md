@@ -23,3 +23,10 @@ validam dimensões ou tolerâncias mecânicas.
 [`berco-2424s012c/`](berco-2424s012c/README.md) tem a caixa de pulso para a placa
 sem a carcaça preta de fábrica, com a bateria embaixo e pulseira estilo Apple Watch. A pasta
 inclui as peças de teste e o gerador paramétrico em Blender.
+
+## Caixa compacta, com bateria fina
+
+[`compacta-2424s012c/`](compacta-2424s012c/README.md) tem uma caixa de 11,1 mm
+de altura para o conjunto de tela e bateria de 10 mm, com pulseira comum de
+20 mm presa por pinos, e uma variante com rasgos para pulseira de tecido de
+25 mm. Ainda não foram impressas.

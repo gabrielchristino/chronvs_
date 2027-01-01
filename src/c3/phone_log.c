@@ -9,8 +9,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
-/* 3 KiB of lines: about 40 lines, a few Bluetooth windows of the normal log. */
-enum { RING_BYTES = 3072, LINE_BYTES = 288, SEND_TEXT_BYTES = 480, SEND_LINE_BYTES = 640 };
+/* 12 KiB of lines: about 2 h of failed Bluetooth windows with the phone away
+ * (one line of some 220 bytes every 2.5 min). */
+enum { RING_BYTES = 12288, LINE_BYTES = 288, SEND_TEXT_BYTES = 480, SEND_LINE_BYTES = 640 };
 
 static char ring[RING_BYTES];
 /* Absolute byte positions since boot: [tail, head) is kept, delivered < sent. */
@@ -32,10 +33,11 @@ static void make_room(uint32_t needed) {
 
 /* Info lines left out: NimBLE would echo every notification this log sends,
  * and the Wi-Fi libraries print the network name and addresses. Their
- * warnings and errors are kept. */
+ * warnings and errors are kept. The app list at each boot and the three
+ * controller lines at each window only push useful lines out of the ring. */
 static bool quiet_info(const char *text) {
     static const char *const tags[] = {") NimBLE: ", ") wifi:", ") wifi_init: ", ") phy_init: ",
-                                       ") pp: ", ") net80211: "};
+                                       ") pp: ", ") net80211: ", ") BLE_INIT: ", ") app_manager: Registered app: "};
     for (size_t i = 0; i < sizeof(tags) / sizeof(tags[0]); ++i)
         if (strstr(text, tags[i])) return true;
     return false;

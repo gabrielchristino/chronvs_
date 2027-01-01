@@ -32,6 +32,7 @@ acompanhando o upstream sem conflitos.
 | `main/.../service/devices/chronvs/ChronvsDeviceSupport.java` | Novo. Protocolo Bangle.js mais as mensagens do Chronvs. |
 | `main/.../model/DeviceType.java` | Entrada `CHRONVS(ChronvsCoordinator::new)`. O nome do enum vai para o banco: não renomear. |
 | `main/.../service/devices/chronvs/ChronvsLogWriter.java` | Novo. Grava os logs do relógio em arquivos por dia. |
+| `main/.../devices/chronvs/ChronvsDiagnosticsActivity.java`, `ChronvsLogHistory.java` | Novos. Tela **Diagnóstico**: as últimas 48 h do log, para copiar ou compartilhar em arquivo. Teste em `test/.../devices/chronvs/ChronvsLogHistoryTest.java`. |
 | `main/.../service/devices/chronvs/ChronvsOtaSender.java`, `ChronvsFirmware.java` | Novos. Envio do firmware por OTA e reconhecimento da imagem. |
 | `main/.../devices/chronvs/ChronvsInstallHandler.java` | Novo. Liga o `firmware.bin` do Chronvs ao instalador de firmware do app. |
 | `main/.../service/devices/chronvs/ChronvsFirmwareUpdater.java`, `ChronvsUpdatePolicy.java` | Novos. Busca a última release do firmware no GitHub, baixa, confere e decide se envia (sem repetir uma release que voltou por rollback). |
@@ -148,8 +149,9 @@ A caixa do relógio pode impedir o encaixe do USB-C. Por isso o relógio manda
 ao fork uma cópia da serial. O firmware (`src/c3/phone_log.c`) intercepta a
 saída do `ESP_LOG` com `esp_log_set_vprintf`: tudo continua indo para a
 serial, e as linhas de informação, aviso e erro também ficam num anel de
-3 KB na RAM, onde as mais antigas são sobrescritas. Ficam de fora as linhas
-de depuração, as de informação do NimBLE (cada envio geraria outra linha) e
+12 KB na RAM, onde as mais antigas são sobrescritas. Ficam de fora as linhas
+de depuração, as de informação do NimBLE (cada envio geraria outra linha), a
+lista de apps do boot, as do controlador Bluetooth (`BLE_INIT`) e
 as de informação do Wi-Fi (`wifi`, `wifi_init`, `phy_init`, `pp`,
 `net80211`), que trazem o nome da rede e endereços. Os avisos e erros desses
 módulos ficam. A serial do Chronvs nunca registra texto de notificações nem
@@ -175,9 +177,22 @@ Os arquivos ficam 7 dias. Marcas `-- N bytes perdidos --` e
 & 'C:\Android\sdk\platform-tools\adb.exe' pull /sdcard/Android/data/nodomain.freeyourgadget.gadgetbridge.chronvs/files/chronvs-logs/ .
 ```
 
-O anel cabe em cerca de 40 linhas, ou seja, algumas janelas Bluetooth do uso
-normal. O boot sozinho passa disso, então a primeira entrega depois de ligar
-começa com bytes perdidos. Em 21/12/2026 o primeiro teste com o celular
+Até a v0.5.24 o anel tinha 3 KB (cerca de 40 linhas): o boot sozinho passava
+disso, e com o celular longe as linhas se perdiam em cerca de 15 min. Com
+12 KB e sem as linhas repetidas, a estimativa é de cerca de 2 h longe do
+celular em **Sempre**. O anel não sobrevive ao repouso profundo nem à perda de
+energia. Compilado em 01/01/2027; falta testar no relógio e conferir a RAM
+livre numa janela Bluetooth (são 9 KB a mais de RAM estática).
+
+A tela **Diagnóstico** do app (`ChronvsDiagnosticsActivity`, leitura em
+`ChronvsLogHistory`) mostra as últimas 48 horas, com a data em cada linha.
+**Só o essencial** tira os detalhes repetidos a cada boot e mantém a tela
+acesa e apagada, as conexões e os repousos. A tela e o **Copiar** param em
+150.000 caracteres, porque o Android recusa textos perto de 1 MB, e avisam
+quantas linhas antigas ficaram de fora. **Compartilhar** manda sempre o arquivo
+`tempus-log-48h.txt`, com todas as linhas salvas do período. Antes, a tela parava em
+400 linhas e o arquivo era só o do dia. Falta instalar e testar no celular.
+ Em 21/12/2026 o primeiro teste com o celular
 gravou as linhas no arquivo, entre elas `Gadgetbridge Chronvs v1 connected
 (log on)` e o resumo da janela.
 
